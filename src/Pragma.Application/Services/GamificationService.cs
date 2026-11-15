@@ -147,7 +147,7 @@ public class GamificationService : IGamificationService
                 {
                     UserId = userId,
                     BadgeCode = "QUIZ_MASTER",
-                    BadgeName = "Kviz Çempionu 🏆",
+                    BadgeName = "Test Çempionu 🏆",
                     Description = "İmtahan sınağında 100% mükəmməl nəticə göstərdiniz!",
                     IconName = "trophy"
                 });

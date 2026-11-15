@@ -241,7 +241,7 @@ public class AcademicGradeService : IAcademicGradeService
 
         if (componentType == GradeComponentType.Quiz)
         {
-            return Result<bool>.Failure(Error.Validation("Grade.QuizAutoComputed", "Kviz balı əl ilə daxil edilmir, tələbənin kviz cəhdlərindən avtomatik hesablanır."));
+            return Result<bool>.Failure(Error.Validation("Grade.QuizAutoComputed", "Test balı əl ilə daxil edilmir, tələbənin test cəhdlərindən avtomatik hesablanır."));
         }
 
         var cohort = await _context.Cohorts

@@ -84,7 +84,7 @@ public class SubmitGradeValidator : AbstractValidator<SubmitGradeDto>
         RuleFor(x => x.ComponentType)
             .IsInEnum().WithMessage("Komponent növü keçərli olmalıdır.")
             .Must(c => c != GradeComponentType.Quiz)
-            .WithMessage("Kviz balı əl ilə daxil edilmir, avtomatik hesablanır.");
+            .WithMessage("Test balı əl ilə daxil edilmir, avtomatik hesablanır.");
 
         RuleFor(x => x.Score)
             .InclusiveBetween(0m, 100m)

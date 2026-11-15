@@ -127,7 +127,7 @@ public class LearningProgressAndExcelTests
 
         // Act
         workbook.Worksheets.Add("Tələbələr və Proqres");
-        workbook.Worksheets.Add("Kviz Nəticələri");
+        workbook.Worksheets.Add("Test Nəticələri");
         workbook.Worksheets.Add("Dərs İzlənməsi");
 
         using var ms = new MemoryStream();
@@ -144,7 +144,7 @@ public class LearningProgressAndExcelTests
         using var reloadedWb = new XLWorkbook(reloadedMs);
         Assert.Equal(3, reloadedWb.Worksheets.Count);
         Assert.NotNull(reloadedWb.Worksheet("Tələbələr və Proqres"));
-        Assert.NotNull(reloadedWb.Worksheet("Kviz Nəticələri"));
+        Assert.NotNull(reloadedWb.Worksheet("Test Nəticələri"));
         Assert.NotNull(reloadedWb.Worksheet("Dərs İzlənməsi"));
     }
 

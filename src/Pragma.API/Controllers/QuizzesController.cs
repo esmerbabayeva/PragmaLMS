@@ -67,7 +67,7 @@ public class QuizzesController : BaseApiController
         var targetLessonId = dto.LessonId;
         if (!targetLessonId.HasValue || targetLessonId.Value == Guid.Empty)
         {
-            return HandleResult(Result<Guid>.Failure(Error.Validation("Quiz.InvalidLesson", "Kviz yaratmaq üçün dərs (LessonId) mütləq seçilməlidir.")));
+            return HandleResult(Result<Guid>.Failure(Error.Validation("Quiz.InvalidLesson", "Test yaratmaq üçün dərs (LessonId) mütləq seçilməlidir.")));
         }
 
         var isAdmin = _currentUserService.IsInRole(UserRoles.Admin);

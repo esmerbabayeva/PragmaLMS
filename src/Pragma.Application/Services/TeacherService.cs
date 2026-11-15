@@ -484,50 +484,97 @@ public class TeacherService : ITeacherService
                 var existingRecords = cohort.AttendanceRecords.Where(a => a.StudentId == dto.StudentId && !a.IsDeleted).ToList();
                 var currentAbsents = existingRecords.Where(a => a.Status == AttendanceStatus.Absent).ToList();
                 var currentLates = existingRecords.Where(a => a.Status == AttendanceStatus.Late).ToList();
+                var otherRecords = existingRecords.Where(a => a.Status != AttendanceStatus.Absent && a.Status != AttendanceStatus.Late).ToList();
+
+                var usedDates = existingRecords.Select(r => r.Date).ToHashSet();
 
                 // Qayıbları sinxronlaşdır
                 while (currentAbsents.Count < targetAbsents)
                 {
-                    var newDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-currentAbsents.Count));
-                    var rec = new AttendanceRecord
+                    if (otherRecords.Count > 0)
                     {
-                        CohortId = cohort.Id,
-                        StudentId = dto.StudentId,
-                        Date = newDate,
-                        Status = AttendanceStatus.Absent,
-                        RecordedByUserId = teacherId,
-                        RecordedAtUtc = now
-                    };
-                    _context.AttendanceRecords.Add(rec);
-                    currentAbsents.Add(rec);
+                        var recToReuse = otherRecords[0];
+                        otherRecords.RemoveAt(0);
+                        recToReuse.Status = AttendanceStatus.Absent;
+                        recToReuse.RecordedByUserId = teacherId;
+                        recToReuse.RecordedAtUtc = now;
+                        recToReuse.MarkUpdated();
+                        currentAbsents.Add(recToReuse);
+                    }
+                    else
+                    {
+                        var candidate = DateOnly.FromDateTime(DateTime.UtcNow);
+                        while (usedDates.Contains(candidate))
+                        {
+                            candidate = candidate.AddDays(-1);
+                        }
+                        usedDates.Add(candidate);
+
+                        var rec = new AttendanceRecord
+                        {
+                            CohortId = cohort.Id,
+                            StudentId = dto.StudentId,
+                            Date = candidate,
+                            Status = AttendanceStatus.Absent,
+                            RecordedByUserId = teacherId,
+                            RecordedAtUtc = now
+                        };
+                        _context.AttendanceRecords.Add(rec);
+                        existingRecords.Add(rec);
+                        currentAbsents.Add(rec);
+                    }
                 }
                 while (currentAbsents.Count > targetAbsents && currentAbsents.Count > 0)
                 {
                     var last = currentAbsents[^1];
                     _context.AttendanceRecords.Remove(last);
+                    existingRecords.Remove(last);
+                    usedDates.Remove(last.Date);
                     currentAbsents.RemoveAt(currentAbsents.Count - 1);
                 }
 
                 // Gecikmələri sinxronlaşdır
                 while (currentLates.Count < targetLates)
                 {
-                    var newDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-10 - currentLates.Count));
-                    var rec = new AttendanceRecord
+                    if (otherRecords.Count > 0)
                     {
-                        CohortId = cohort.Id,
-                        StudentId = dto.StudentId,
-                        Date = newDate,
-                        Status = AttendanceStatus.Late,
-                        RecordedByUserId = teacherId,
-                        RecordedAtUtc = now
-                    };
-                    _context.AttendanceRecords.Add(rec);
-                    currentLates.Add(rec);
+                        var recToReuse = otherRecords[0];
+                        otherRecords.RemoveAt(0);
+                        recToReuse.Status = AttendanceStatus.Late;
+                        recToReuse.RecordedByUserId = teacherId;
+                        recToReuse.RecordedAtUtc = now;
+                        recToReuse.MarkUpdated();
+                        currentLates.Add(recToReuse);
+                    }
+                    else
+                    {
+                        var candidate = DateOnly.FromDateTime(DateTime.UtcNow);
+                        while (usedDates.Contains(candidate))
+                        {
+                            candidate = candidate.AddDays(-1);
+                        }
+                        usedDates.Add(candidate);
+
+                        var rec = new AttendanceRecord
+                        {
+                            CohortId = cohort.Id,
+                            StudentId = dto.StudentId,
+                            Date = candidate,
+                            Status = AttendanceStatus.Late,
+                            RecordedByUserId = teacherId,
+                            RecordedAtUtc = now
+                        };
+                        _context.AttendanceRecords.Add(rec);
+                        existingRecords.Add(rec);
+                        currentLates.Add(rec);
+                    }
                 }
                 while (currentLates.Count > targetLates && currentLates.Count > 0)
                 {
                     var last = currentLates[^1];
                     _context.AttendanceRecords.Remove(last);
+                    existingRecords.Remove(last);
+                    usedDates.Remove(last.Date);
                     currentLates.RemoveAt(currentLates.Count - 1);
                 }
 
@@ -653,7 +700,7 @@ public class TeacherService : ITeacherService
             {
                 if (!isAdmin && cohort.TeacherId != teacherId && cohort.Course.InstructorId != teacherId)
                 {
-                    return Result<IReadOnlyCollection<TeacherQuizSummaryDto>>.Failure(Error.Forbidden("Group.Forbidden", "Bu qrupun kvizlərinə baxmaq səlahiyyətiniz yoxdur."));
+                    return Result<IReadOnlyCollection<TeacherQuizSummaryDto>>.Failure(Error.Forbidden("Group.Forbidden", "Bu qrupun testlərinə baxmaq səlahiyyətiniz yoxdur."));
                 }
                 course = cohort.Course;
             }
@@ -672,7 +719,7 @@ public class TeacherService : ITeacherService
                 .AnyAsync(c => c.CourseId == course.Id && c.TeacherId == teacherId && !c.IsDeleted, ct);
             if (!isCohortTeacher)
             {
-                return Result<IReadOnlyCollection<TeacherQuizSummaryDto>>.Failure(Error.Forbidden("Group.Forbidden", "Bu kursun kvizlərinə baxmaq səlahiyyətiniz yoxdur."));
+                return Result<IReadOnlyCollection<TeacherQuizSummaryDto>>.Failure(Error.Forbidden("Group.Forbidden", "Bu kursun testlərinə baxmaq səlahiyyətiniz yoxdur."));
             }
         }
 

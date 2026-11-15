@@ -162,7 +162,7 @@ public class QuizService : IQuizService
         var canManage = await _accessService.CanManageCourseAsync(courseId, userId, isAdmin, cancellationToken);
         if (!canManage)
         {
-            return Result<QuizDetailDto>.Failure(Error.Forbidden("Quiz.Forbidden", "Bu kvizə baxmaq və ya idarə etmək səlahiyyətiniz yoxdur."));
+            return Result<QuizDetailDto>.Failure(Error.Forbidden("Quiz.Forbidden", "Bu testə baxmaq və ya idarə etmək səlahiyyətiniz yoxdur."));
         }
 
         var detail = new QuizDetailDto(
@@ -204,7 +204,7 @@ public class QuizService : IQuizService
         var canManage = await _accessService.CanManageCourseAsync(courseId, userId, isAdmin, cancellationToken);
         if (!canManage)
         {
-            return Result<Guid>.Failure(Error.Forbidden("Quiz.Forbidden", "Bu kvizi redaktə etmək səlahiyyətiniz yoxdur."));
+            return Result<Guid>.Failure(Error.Forbidden("Quiz.Forbidden", "Bu testi redaktə etmək səlahiyyətiniz yoxdur."));
         }
 
         quiz.Title = dto.Title.Trim();
@@ -259,7 +259,7 @@ public class QuizService : IQuizService
         var canManage = await _accessService.CanManageCourseAsync(courseId, userId, isAdmin, cancellationToken);
         if (!canManage)
         {
-            return Result<bool>.Failure(Error.Forbidden("Quiz.Forbidden", "Bu kvizi silmək səlahiyyətiniz yoxdur."));
+            return Result<bool>.Failure(Error.Forbidden("Quiz.Forbidden", "Bu testi silmək səlahiyyətiniz yoxdur."));
         }
 
         quiz.MarkDeleted();
@@ -334,7 +334,7 @@ public class QuizService : IQuizService
 
         if (!quizId.HasValue)
         {
-            return Result<QuizTakingDto>.Failure(Error.NotFound("Quiz.NotFound", "Bu dərs üçün kviz tapılmadı."));
+            return Result<QuizTakingDto>.Failure(Error.NotFound("Quiz.NotFound", "Bu dərs üçün test tapılmadı."));
         }
 
         return await GetQuizForTakingAsync(quizId.Value, studentId, cancellationToken);

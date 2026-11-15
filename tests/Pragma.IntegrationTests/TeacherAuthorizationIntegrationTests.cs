@@ -95,6 +95,54 @@ public class TeacherAuthorizationIntegrationTests : IClassFixture<CustomWebAppli
     }
 
     [Fact]
+    public async Task Teacher_AssignAttendanceForStudent_ShouldSucceed()
+    {
+        var teacherToken = await LoginAsync("teacher@pragma.edu.az", "Password123!");
+
+        var groupsResponse = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Get, "/api/teacher/groups")
+        {
+            Headers = { Authorization = new AuthenticationHeaderValue("Bearer", teacherToken) }
+        });
+        groupsResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        var groups = await groupsResponse.Content.ReadFromJsonAsync<List<AssignedGroupSummaryDto>>();
+        groups.Should().NotBeNull();
+        groups.Should().NotBeEmpty();
+
+        var group = groups!.First();
+
+        var studentsResponse = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Get, $"/api/teacher/groups/{group.Id}/students")
+        {
+            Headers = { Authorization = new AuthenticationHeaderValue("Bearer", teacherToken) }
+        });
+        studentsResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        var students = await studentsResponse.Content.ReadFromJsonAsync<List<GroupStudentDto>>();
+        students.Should().NotBeNull();
+        students.Should().NotBeEmpty();
+
+        var leyla = students!.FirstOrDefault(s => s.FullName.Contains("Leyla")) ?? students!.First();
+
+        var payload = new AssignGradeDto(
+            GroupId: group.Id,
+            StudentId: leyla.StudentId,
+            MiniProjectGrade: null,
+            FinalGrade: null,
+            AbsentCount: 2,
+            LateCount: 1,
+            TeacherFeedback: string.Empty
+        );
+
+        var gradeRequest = new HttpRequestMessage(HttpMethod.Post, "/api/teacher/grades")
+        {
+            Content = JsonContent.Create(payload),
+            Headers = { Authorization = new AuthenticationHeaderValue("Bearer", teacherToken) }
+        };
+
+        var gradeResponse = await _client.SendAsync(gradeRequest);
+        var body = await gradeResponse.Content.ReadAsStringAsync();
+        gradeResponse.StatusCode.Should().Be(HttpStatusCode.OK, because: $"Response body: {body}");
+    }
+
+    [Fact]
     public async Task Student_AttemptingToAccessTeacherGroups_ShouldReturn403Forbidden()
     {
         var studentToken = await LoginAsync("student@pragma.edu.az", "Password123!");
