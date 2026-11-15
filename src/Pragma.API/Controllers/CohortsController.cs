@@ -461,6 +461,7 @@ public class CohortsController : BaseApiController
     /// <summary>
     /// Kohort üçün Final layihənin təhvil müddətini təyin edir və ya təmizləyir.
     /// </summary>
+    [Authorize(Roles = $"{UserRoles.Admin},{UserRoles.Teacher},{UserRoles.Instructor}")]
     [HttpPut("{id:guid}/final-deadline")]
     public async Task<ActionResult<SetFinalDeadlineResultDto>> SetFinalDeadline(
         Guid id,
@@ -478,6 +479,7 @@ public class CohortsController : BaseApiController
     /// <summary>
     /// Tələbənin Final layihə linkini göndərməsi və ya yeniləməsi (Yalnız aktiv tələbə özü üçün).
     /// </summary>
+    [Authorize(Roles = UserRoles.Student)]
     [HttpPut("{id:guid}/final-submission")]
     public async Task<ActionResult<StudentFinalSubmissionDto>> SubmitFinalProject(
         Guid id,
@@ -494,6 +496,7 @@ public class CohortsController : BaseApiController
     /// <summary>
     /// Tələbənin öz Final layihə təhvili məlumatlarını gətirir.
     /// </summary>
+    [Authorize(Roles = UserRoles.Student)]
     [HttpGet("{id:guid}/final-submission")]
     public async Task<ActionResult<StudentFinalSubmissionDto>> GetMyFinalSubmission(
         Guid id,
@@ -509,6 +512,7 @@ public class CohortsController : BaseApiController
     /// <summary>
     /// Kohort üzrə bütün tələbələrin Final layihə təhvili siyahısını gətirir (Admin, Teacher, Instructor).
     /// </summary>
+    [Authorize(Roles = $"{UserRoles.Admin},{UserRoles.Teacher},{UserRoles.Instructor}")]
     [HttpGet("{id:guid}/final-submissions")]
     public async Task<ActionResult<PagedResult<CohortFinalSubmissionItemDto>>> GetCohortFinalSubmissions(
         Guid id,

@@ -116,12 +116,12 @@ public class ClosedXMLExcelExporter : IExcelExporter
         sheetStudents.Columns().AdjustToContents();
 
         // -------------------------------------------------------------
-        // Vərəq 2: Kviz Nəticələri
+        // Vərəq 2: Test Nəticələri
         // -------------------------------------------------------------
-        var sheetQuizzes = workbook.Worksheets.Add("Kviz Nəticələri");
+        var sheetQuizzes = workbook.Worksheets.Add("Test Nəticələri");
         SetupHeaderRow(sheetQuizzes, new[]
         {
-            "Tələbə Adı", "Email", "Kviz Başlığı", "Bal (%)", "Keçid Balı (%)", "Nəticə", "Tarix"
+            "Tələbə Adı", "Email", "Test Başlığı", "Bal (%)", "Keçid Balı (%)", "Nəticə", "Tarix"
         });
 
         rowIdx = 2;
@@ -133,7 +133,7 @@ public class ClosedXMLExcelExporter : IExcelExporter
 
             SetTextSafe(sheetQuizzes.Cell(rowIdx, 1), user?.FullName ?? att.StudentId.ToString());
             SetTextSafe(sheetQuizzes.Cell(rowIdx, 2), user?.Email ?? "");
-            SetTextSafe(sheetQuizzes.Cell(rowIdx, 3), q?.Title ?? "Kviz");
+            SetTextSafe(sheetQuizzes.Cell(rowIdx, 3), q?.Title ?? "Test");
             sheetQuizzes.Cell(rowIdx, 4).SetValue($"{att.ScorePercentage}%");
             sheetQuizzes.Cell(rowIdx, 5).SetValue($"{q?.PassingScorePercentage ?? 70}%");
             sheetQuizzes.Cell(rowIdx, 6).SetValue(att.IsPassed ? "Uğurlu (Keçdi)" : "Uğursuz (Kəsildi)");
@@ -528,9 +528,10 @@ public class ClosedXMLExcelExporter : IExcelExporter
 
     /// <summary>
     /// Excel Formula / CSV Injection təhlükəsizliyi:
-    /// =, +, -, @ ilə başlayan mətnlər Excel açıldıqda komanda kimi icra oluna bilməz.
+    /// =, +, -, @, TAB (\t), CR (\r) ilə başlayan mətnlər Excel açıldıqda komanda kimi icra oluna bilməz.
+    /// QEYD: Dəyər Trim() edilmir, ilkin boşluqlar saxlanılır.
     /// </summary>
-    private static void SetTextSafe(IXLCell cell, string rawValue)
+    public static void SetTextSafe(IXLCell cell, string rawValue)
     {
         if (string.IsNullOrEmpty(rawValue))
         {
@@ -538,12 +539,13 @@ public class ClosedXMLExcelExporter : IExcelExporter
             return;
         }
 
-        var trimmed = rawValue.Trim();
-        if (trimmed.StartsWith("=") || trimmed.StartsWith("+") || trimmed.StartsWith("-") || trimmed.StartsWith("@"))
+        var val = rawValue;
+        char first = val[0];
+        if (first == '=' || first == '+' || first == '-' || first == '@' || first == '\t' || first == '\r')
         {
-            trimmed = "'" + trimmed;
+            val = "'" + val;
         }
 
-        cell.SetValue(trimmed);
+        cell.SetValue(val);
     }
 }

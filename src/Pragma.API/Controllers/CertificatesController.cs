@@ -53,6 +53,21 @@ public class CertificatesController : BaseApiController
     }
 
     /// <summary>
+    /// Sertifikat ID-si üzrə rəsmi PDF sertifikatı endirir (Yalnız sertifikat sahibi və ya Admin).
+    /// </summary>
+    [Authorize]
+    [HttpGet("certificates/{certificateId:guid}/download")]
+    public async Task<IActionResult> DownloadCertificateByIdPdf(Guid certificateId, CancellationToken cancellationToken)
+    {
+        var result = await _certificateService.DownloadCertificateByIdPdfAsync(certificateId, cancellationToken);
+        if (result.IsFailure)
+            return HandleResult(result);
+
+        var fileResult = result.Value;
+        return File(fileResult.Content, fileResult.ContentType, fileResult.FileName);
+    }
+
+    /// <summary>
     /// Sertifikatın unikallığını və rəsmiliyini yoxlayır (İctimai açıq endpoint, rate limited).
     /// </summary>
     [AllowAnonymous]

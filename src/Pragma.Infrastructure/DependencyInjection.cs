@@ -95,6 +95,7 @@ public static class DependencyInjection
         services.AddScoped<IUserLookupService, UserLookupService>();
         services.AddScoped<IExcelExporter, ClosedXMLExcelExporter>();
         services.AddScoped<ICertificateGenerator, QuestPdfCertificateGenerator>();
+        services.AddScoped<ICertificatePublicSettings, CertificatePublicSettings>();
         services.AddScoped<IFileStorage, LocalFileStorage>();
         services.AddScoped<IOtpService, OtpService>();
         services.AddScoped<IGoogleTokenValidator, GoogleTokenValidator>();

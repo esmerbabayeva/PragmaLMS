@@ -534,6 +534,14 @@ namespace Pragma.Infrastructure.Persistence.Migrations
                     b.HasIndex("VerificationCode")
                         .IsUnique();
 
+                    b.HasIndex("StudentId", "CourseId")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0 AND [IsRevoked] = 0 AND [CohortId] IS NULL");
+
+                    b.HasIndex("StudentId", "CohortId", "Type")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0 AND [IsRevoked] = 0 AND [CohortId] IS NOT NULL");
+
                     b.ToTable("Certificates");
                 });
 

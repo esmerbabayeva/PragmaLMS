@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using Pragma.Application.Common;
 using Pragma.Application.Contracts;
@@ -17,6 +18,7 @@ public class CertificateService : ICertificateService
     private readonly ICertificateEligibilityPolicy _eligibilityPolicy;
     private readonly IAuditLogService _auditLog;
     private readonly INotificationService? _notificationService;
+    private readonly ICertificatePublicSettings? _publicSettings;
 
     public CertificateService(
         IAppDbContext context,
@@ -25,7 +27,8 @@ public class CertificateService : ICertificateService
         ICertificateGenerator certificateGenerator,
         ICertificateEligibilityPolicy eligibilityPolicy,
         IAuditLogService auditLog,
-        INotificationService? notificationService = null)
+        INotificationService? notificationService = null,
+        ICertificatePublicSettings? publicSettings = null)
     {
         _context = context;
         _currentUserService = currentUserService;
@@ -34,6 +37,32 @@ public class CertificateService : ICertificateService
         _eligibilityPolicy = eligibilityPolicy;
         _auditLog = auditLog;
         _notificationService = notificationService;
+        _publicSettings = publicSettings;
+    }
+
+    private string? GetPublicBaseUrl()
+    {
+        return _publicSettings?.GetPublicBaseUrl() ?? "https://pragma.edu.az";
+    }
+
+    private static string GenerateRandomHex(int byteCount)
+    {
+        var bytes = new byte[byteCount];
+        RandomNumberGenerator.Fill(bytes);
+        return Convert.ToHexString(bytes).ToUpperInvariant();
+    }
+
+    private static string MaskFullName(string? fullName)
+    {
+        if (string.IsNullOrWhiteSpace(fullName)) return string.Empty;
+        var parts = fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var maskedParts = parts.Select(p =>
+        {
+            if (p.Length <= 1) return p;
+            int maskLength = Math.Max(p.Length - 1, 3);
+            return p[0] + new string('*', maskLength);
+        });
+        return string.Join(" ", maskedParts);
     }
 
     public async Task<Result<CertificateDto>> GenerateCertificateAsync(Guid courseId, CancellationToken cancellationToken = default)
@@ -52,24 +81,12 @@ public class CertificateService : ICertificateService
         var instructorInfo = await _userLookup.GetUserByIdAsync(course.InstructorId, cancellationToken);
         var instructorName = instructorInfo?.FullName ?? "Rəşad Əliyev";
 
-        var existingCert = await _context.Certificates
-            .AsNoTracking()
-            .FirstOrDefaultAsync(c => c.CourseId == courseId && c.StudentId == studentId.Value && !c.IsDeleted, cancellationToken);
-
-        if (existingCert != null)
-        {
-            return Result<CertificateDto>.Success(MapToDto(existingCert, instructorName));
-        }
-
         var enrollment = await _context.Enrollments
             .AsNoTracking()
             .FirstOrDefaultAsync(e => e.CourseId == courseId && e.StudentId == studentId.Value && !e.IsDeleted, cancellationToken);
 
         if (enrollment == null)
             return Result<CertificateDto>.Failure(Error.Forbidden("Bu kursa qeydiyyatınız yoxdur."));
-
-        if (!enrollment.IsCompleted && enrollment.ProgressPercentage < 99.0)
-            return Result<CertificateDto>.Failure(Error.Validation("Certificate.NotEligible", "Sertifikat əldə etmək üçün bütün dərsləri 100% tamamlamalısınız."));
 
         CohortEnrollment? cohortEnr = null;
         var certType = CertificateType.Diploma;
@@ -111,34 +128,89 @@ public class CertificateService : ICertificateService
 
                 certType = eval.Result == CertificateEligibilityResult.Diploma ? CertificateType.Diploma : CertificateType.Attendance;
                 gradePercentage = (double)eval.OfficialGrade;
+
+                // Təkrar verilmə qorunması: mövcud aktiv sertifikat yoxlanılır
+                var existingCohortCert = await _context.Certificates
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(c => c.CohortId == cohortEnr.CohortId && c.StudentId == studentId.Value && c.Type == certType && !c.IsDeleted && !c.IsRevoked, cancellationToken);
+
+                if (existingCohortCert != null)
+                {
+                    var baseU = GetPublicBaseUrl() ?? "https://pragma.edu.az";
+                    return Result<CertificateDto>.Success(MapToDto(existingCohortCert, instructorName, baseU));
+                }
             }
+        }
+        else
+        {
+            if (!enrollment.IsCompleted && enrollment.ProgressPercentage < 99.0)
+                return Result<CertificateDto>.Failure(Error.Validation("Certificate.NotEligible", "Sertifikat əldə etmək üçün bütün dərsləri 100% tamamlamalısınız."));
+
+            var existingSelfPacedCert = await _context.Certificates
+                .AsNoTracking()
+                .FirstOrDefaultAsync(c => c.CourseId == courseId && c.StudentId == studentId.Value && c.CohortId == null && !c.IsDeleted && !c.IsRevoked, cancellationToken);
+
+            if (existingSelfPacedCert != null)
+            {
+                var baseU = GetPublicBaseUrl() ?? "https://pragma.edu.az";
+                return Result<CertificateDto>.Success(MapToDto(existingSelfPacedCert, instructorName, baseU));
+            }
+        }
+
+        var baseUrl = GetPublicBaseUrl();
+        if (baseUrl == null)
+        {
+            return Result<CertificateDto>.Failure(Error.Conflict("Certificates.ConfigurationMissing", "PublicBaseUrl konfiqurasiya olunmayıb."));
         }
 
         var studentInfo = await _userLookup.GetUserByIdAsync(studentId.Value, cancellationToken);
         var fullName = studentInfo?.FullName ?? "Məzun";
 
         var slugPart = course.Slug.Length >= 4 ? course.Slug[..4].ToUpperInvariant() : "LMS";
-        var randomPart = Guid.NewGuid().ToString("N")[..5].ToUpperInvariant();
         var prefix = certType == CertificateType.Diploma ? "PRAGMA-DIP" : "PRAGMA-ATT";
-        var certCode = $"{prefix}-{DateTime.UtcNow.Year}-{slugPart}-{randomPart}";
-        var verifySecret = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N")[..8];
 
-        var cert = new Certificate
+        Certificate? cert = null;
+        int maxRetries = 5;
+
+        for (int attempt = 1; attempt <= maxRetries; attempt++)
         {
-            StudentId = studentId.Value,
-            CourseId = courseId,
-            CohortId = cohortEnr?.CohortId,
-            Type = certType,
-            CertificateCode = certCode,
-            VerificationCode = verifySecret,
-            StudentFullName = fullName,
-            CourseTitle = course.Title,
-            GradePercentage = gradePercentage,
-            IssuedAtUtc = DateTime.UtcNow
-        };
+            var randomHex10 = GenerateRandomHex(5); // 10 hex characters
+            var verifySecret32 = GenerateRandomHex(16); // 32 hex characters
 
-        _context.Certificates.Add(cert);
-        await _context.SaveChangesAsync(cancellationToken);
+            var certCode = course.DeliveryMode == DeliveryMode.Cohort
+                ? $"{prefix}-{DateTime.UtcNow.Year}-{randomHex10}"
+                : $"PRAGMA-{DateTime.UtcNow.Year}-{slugPart}-{randomHex10}";
+
+            cert = new Certificate
+            {
+                StudentId = studentId.Value,
+                CourseId = courseId,
+                CohortId = cohortEnr?.CohortId,
+                Type = certType,
+                CertificateCode = certCode,
+                VerificationCode = verifySecret32,
+                StudentFullName = fullName,
+                CourseTitle = course.Title,
+                GradePercentage = gradePercentage,
+                IssuedAtUtc = DateTime.UtcNow
+            };
+
+            try
+            {
+                _context.Certificates.Add(cert);
+                await _context.SaveChangesAsync(cancellationToken);
+                break;
+            }
+            catch (DbUpdateException) when (attempt < maxRetries)
+            {
+                _context.Certificates.Remove(cert);
+            }
+        }
+
+        if (cert == null || cert.Id == Guid.Empty)
+        {
+            return Result<CertificateDto>.Failure(Error.Conflict("Certificate.Collision", "Sertifikat kodu generasiyası zamanı toqquşma baş verdi."));
+        }
 
         if (_notificationService != null)
         {
@@ -151,7 +223,7 @@ public class CertificateService : ICertificateService
             ), cancellationToken);
         }
 
-        return Result<CertificateDto>.Success(MapToDto(cert, instructorName));
+        return Result<CertificateDto>.Success(MapToDto(cert, instructorName, baseUrl));
     }
 
     public async Task<Result<CertificateFileResult>> DownloadCertificatePdfAsync(Guid courseId, CancellationToken cancellationToken = default)
@@ -160,9 +232,15 @@ public class CertificateService : ICertificateService
         if (!studentId.HasValue)
             return Result<CertificateFileResult>.Failure(Error.Unauthorized("İstifadəçi autentifikasiyadan keçməyib."));
 
+        var baseUrl = GetPublicBaseUrl();
+        if (baseUrl == null)
+        {
+            return Result<CertificateFileResult>.Failure(Error.Conflict("Certificates.ConfigurationMissing", "PublicBaseUrl konfiqurasiya olunmayıb."));
+        }
+
         var cert = await _context.Certificates
             .AsNoTracking()
-            .FirstOrDefaultAsync(c => c.CourseId == courseId && c.StudentId == studentId.Value && !c.IsDeleted, cancellationToken);
+            .FirstOrDefaultAsync(c => c.CourseId == courseId && c.StudentId == studentId.Value && !c.IsDeleted && !c.IsRevoked, cancellationToken);
 
         if (cert == null)
         {
@@ -180,7 +258,7 @@ public class CertificateService : ICertificateService
 
         if (cert.IsRevoked)
         {
-            return Result<CertificateFileResult>.Failure(Error.Forbidden("Certificate.Revoked", "Bu sertifikat ləğv edilmişdir və yüklənə bilməz."));
+            return Result<CertificateFileResult>.Failure(Error.Conflict("Certificate.Revoked", "Bu sertifikat ləğv edilmişdir və yüklənə bilməz."));
         }
 
         var course = await _context.Courses
@@ -196,7 +274,65 @@ public class CertificateService : ICertificateService
             cert.CourseTitle,
             instructorName,
             cert.IssuedAtUtc,
-            $"https://pragma.edu.az/verify/{cert.CertificateCode}",
+            $"{baseUrl}/verify/{cert.VerificationCode}",
+            cert.Type,
+            cert.GradePercentage
+        );
+
+        var pdfBytes = _certificateGenerator.GeneratePdf(renderModel);
+        var fileName = $"Pragma_Certificate_{cert.CertificateCode}.pdf";
+
+        return Result<CertificateFileResult>.Success(new CertificateFileResult(
+            pdfBytes,
+            "application/pdf",
+            fileName
+        ));
+    }
+
+    public async Task<Result<CertificateFileResult>> DownloadCertificateByIdPdfAsync(Guid certificateId, CancellationToken cancellationToken = default)
+    {
+        var currentUserId = _currentUserService.UserId;
+        if (!currentUserId.HasValue)
+            return Result<CertificateFileResult>.Failure(Error.Unauthorized("İstifadəçi autentifikasiyadan keçməyib."));
+
+        var baseUrl = GetPublicBaseUrl();
+        if (baseUrl == null)
+        {
+            return Result<CertificateFileResult>.Failure(Error.Conflict("Certificates.ConfigurationMissing", "PublicBaseUrl konfiqurasiya olunmayıb."));
+        }
+
+        var cert = await _context.Certificates
+            .AsNoTracking()
+            .FirstOrDefaultAsync(c => c.Id == certificateId && !c.IsDeleted, cancellationToken);
+
+        if (cert == null)
+            return Result<CertificateFileResult>.Failure(Error.NotFound("Certificate.NotFound", "Sertifikat tapılmadı."));
+
+        var isAdmin = _currentUserService.IsInRole("Admin");
+        if (!isAdmin && cert.StudentId != currentUserId.Value)
+        {
+            return Result<CertificateFileResult>.Failure(Error.Forbidden("Certificate.Forbidden", "Bu sertifikatı yükləmək hüququnuz yoxdur."));
+        }
+
+        if (cert.IsRevoked)
+        {
+            return Result<CertificateFileResult>.Failure(Error.Conflict("Certificate.Revoked", "Bu sertifikat ləğv edilmişdir və yüklənə bilməz."));
+        }
+
+        var course = await _context.Courses
+            .AsNoTracking()
+            .FirstOrDefaultAsync(c => c.Id == cert.CourseId, cancellationToken);
+
+        var instructorInfo = course != null ? await _userLookup.GetUserByIdAsync(course.InstructorId, cancellationToken) : null;
+        var instructorName = instructorInfo?.FullName ?? "Pragma Tədris Rəhbərliyi";
+
+        var renderModel = new CertificateRenderModel(
+            cert.CertificateCode,
+            cert.StudentFullName,
+            cert.CourseTitle,
+            instructorName,
+            cert.IssuedAtUtc,
+            $"{baseUrl}/verify/{cert.VerificationCode}",
             cert.Type,
             cert.GradePercentage
         );
@@ -257,6 +393,12 @@ public class CertificateService : ICertificateService
             ));
         }
 
+        bool showGrade = _publicSettings?.ShowGrade ?? false;
+        bool showFullName = _publicSettings?.ShowFullName ?? true;
+
+        string studentName = showFullName ? cert.StudentFullName : MaskFullName(cert.StudentFullName);
+        double? grade = showGrade ? cert.GradePercentage : null;
+
         if (cert.IsRevoked)
         {
             return Result<CertificateVerificationDto>.Success(new CertificateVerificationDto(
@@ -266,10 +408,10 @@ public class CertificateService : ICertificateService
                 RevokedAtUtc: cert.RevokedAtUtc,
                 Type: cert.Type,
                 CertificateCode: cert.CertificateCode,
-                VerificationCode: cert.VerificationCode,
-                StudentFullName: cert.StudentFullName,
+                VerificationCode: null,
+                StudentFullName: studentName,
                 CourseTitle: cert.CourseTitle,
-                GradePercentage: cert.GradePercentage,
+                GradePercentage: grade,
                 IssuedAtUtc: cert.IssuedAtUtc,
                 Message: $"DİQQƏT: Bu sertifikat ləğv edilmişdir ({cert.RevokedReason}) və hüquqi qüvvəyə malik deyil."
             ));
@@ -284,12 +426,12 @@ public class CertificateService : ICertificateService
             RevokedAtUtc: null,
             Type: cert.Type,
             CertificateCode: cert.CertificateCode,
-            VerificationCode: cert.VerificationCode,
-            StudentFullName: cert.StudentFullName,
+            VerificationCode: null,
+            StudentFullName: studentName,
             CourseTitle: cert.CourseTitle,
-            GradePercentage: cert.GradePercentage,
+            GradePercentage: grade,
             IssuedAtUtc: cert.IssuedAtUtc,
-            Message: $"Rəsmi Pragma LMS {typeTitle} təsdiq edildi. Məzun: {cert.StudentFullName}, Kurs: {cert.CourseTitle}."
+            Message: $"Rəsmi Pragma LMS {typeTitle} təsdiq edildi. Məzun: {studentName}, Kurs: {cert.CourseTitle}."
         ));
     }
 
@@ -300,7 +442,6 @@ public class CertificateService : ICertificateService
         CancellationToken cancellationToken = default)
     {
         var cohort = await _context.Cohorts
-            .AsNoTracking()
             .Include(c => c.Course)
             .Include(c => c.Enrollments)
             .Include(c => c.AttendanceRecords)
@@ -311,55 +452,65 @@ public class CertificateService : ICertificateService
             return Result<IReadOnlyCollection<CohortStudentEligibilityDto>>.Failure(Error.NotFound("Cohort.NotFound", "Kohort tapılmadı."));
         }
 
-        // Səlahiyyət yoxlanışı
         if (!isAdmin && cohort.TeacherId != currentUserId && cohort.Course?.InstructorId != currentUserId)
         {
-            return Result<IReadOnlyCollection<CohortStudentEligibilityDto>>.Failure(Error.Forbidden("Cohort.Forbidden", "Sertifikat uyğunluq cədvəlinə baxmaq səlahiyyətiniz yoxdur."));
+            return Result<IReadOnlyCollection<CohortStudentEligibilityDto>>.Failure(Error.Forbidden("Cohort.Forbidden", "Bu kohortun sertifikat uyğunluğuna baxmaq səlahiyyətiniz yoxdur."));
         }
 
         var enrollments = cohort.Enrollments.Where(e => !e.IsDeleted).ToList();
         var studentIds = enrollments.Select(e => e.StudentId).Distinct().ToList();
         var userDict = await _userLookup.GetUsersByIdsAsync(studentIds, cancellationToken);
 
-        var existingCerts = await _context.Certificates
+        var finalSubs = await _context.FinalSubmissions
             .AsNoTracking()
-            .Where(c => c.CohortId == cohortId && !c.IsDeleted)
+            .Where(s => s.CohortId == cohortId && !s.IsDeleted)
             .ToListAsync(cancellationToken);
+        var subDict = finalSubs.ToDictionary(s => s.StudentId);
 
-        var certDict = existingCerts.ToDictionary(c => c.StudentId);
-
-        var list = new List<CohortStudentEligibilityDto>();
-        var isCohortFinished = cohort.Status == CohortStatus.Finished;
+        var result = new List<CohortStudentEligibilityDto>();
+        var isFinished = cohort.Status == CohortStatus.Finished;
 
         foreach (var enr in enrollments)
         {
             var user = userDict.TryGetValue(enr.StudentId, out var u) ? u : null;
-            var records = cohort.AttendanceRecords.Where(r => r.StudentId == enr.StudentId && !r.IsDeleted).ToList();
+            var fullName = user?.FullName ?? "Tələbə";
+            var email = user?.Email ?? "";
 
+            var records = cohort.AttendanceRecords.Where(r => r.StudentId == enr.StudentId && !r.IsDeleted).ToList();
             var absents = records.Count(r => r.Status == AttendanceStatus.Absent);
             var lates = records.Count(r => r.Status == AttendanceStatus.Late);
-            var effectiveAbsences = absents + (lates / cohort.LateToAbsenceRatio);
+            var ratio = cohort.LateToAbsenceRatio > 0 ? cohort.LateToAbsenceRatio : 3;
+            var effectiveAbsences = absents + (lates / ratio);
 
             var score = enr.OfficialFinalScore ?? 0m;
-            var eval = _eligibilityPolicy.Evaluate(enr, score, effectiveAbsences, cohort.MaxAbsenceLimit, isCohortFinished);
+            var eval = _eligibilityPolicy.Evaluate(enr, score, effectiveAbsences, cohort.MaxAbsenceLimit, isFinished);
 
-            certDict.TryGetValue(enr.StudentId, out var cert);
+            CertificateType? recommendedType = eval.Result switch
+            {
+                CertificateEligibilityResult.Diploma => CertificateType.Diploma,
+                CertificateEligibilityResult.Attendance => CertificateType.Attendance,
+                _ => null
+            };
 
-            list.Add(new CohortStudentEligibilityDto(
+            var sub = subDict.TryGetValue(enr.StudentId, out var s) ? s : null;
+
+            result.Add(new CohortStudentEligibilityDto(
                 StudentId: enr.StudentId,
-                FullName: user?.FullName ?? "Tələbə",
-                Email: user?.Email ?? string.Empty,
-                OfficialGrade: eval.OfficialGrade,
-                TotalAbsences: effectiveAbsences,
-                MaxAbsenceLimit: cohort.MaxAbsenceLimit,
-                Result: eval.Result,
-                Reason: eval.Reason,
-                HasCertificate: cert != null,
-                CertificateCode: cert?.CertificateCode
+                FullName: fullName,
+                Email: email,
+                Status: enr.Status.ToString(),
+                OfficialScore: eval.OfficialGrade,
+                IsProvisional: enr.IsProvisional,
+                EffectiveAbsences: effectiveAbsences,
+                FinalNotSubmitted: enr.FinalNotSubmitted,
+                FinalSubmissionUrl: sub?.Url,
+                FinalSubmittedAtUtc: sub?.SubmittedAtUtc,
+                RecommendedType: recommendedType,
+                Reason: eval.Reason
             ));
         }
 
-        return Result<IReadOnlyCollection<CohortStudentEligibilityDto>>.Success(list);
+        return Result<IReadOnlyCollection<CohortStudentEligibilityDto>>.Success(result);
     }
 
     public async Task<Result<int>> IssueCohortCertificatesAsync(
@@ -384,12 +535,18 @@ public class CertificateService : ICertificateService
             return Result<int>.Failure(Error.Forbidden("Cohort.Forbidden", "Sertifikatları təqdim etmək səlahiyyətiniz yoxdur."));
         }
 
+        var baseUrl = GetPublicBaseUrl();
+        if (baseUrl == null)
+        {
+            return Result<int>.Failure(Error.Conflict("Certificates.ConfigurationMissing", "PublicBaseUrl konfiqurasiya olunmayıb."));
+        }
+
         var enrollments = cohort.Enrollments.Where(e => !e.IsDeleted).ToList();
         var studentIds = enrollments.Select(e => e.StudentId).Distinct().ToList();
         var userDict = await _userLookup.GetUsersByIdsAsync(studentIds, cancellationToken);
 
         var existingCerts = await _context.Certificates
-            .Where(c => c.CohortId == cohortId && !c.IsDeleted)
+            .Where(c => c.CohortId == cohortId && !c.IsDeleted && !c.IsRevoked)
             .ToListAsync(cancellationToken);
 
         var certDict = existingCerts.ToDictionary(c => c.StudentId);
@@ -399,12 +556,13 @@ public class CertificateService : ICertificateService
 
         foreach (var enr in enrollments)
         {
-            if (certDict.ContainsKey(enr.StudentId)) continue; // Artıq sertifikatı var
+            if (certDict.ContainsKey(enr.StudentId)) continue; // Artıq aktiv sertifikatı var
 
             var records = cohort.AttendanceRecords.Where(r => r.StudentId == enr.StudentId && !r.IsDeleted).ToList();
             var absents = records.Count(r => r.Status == AttendanceStatus.Absent);
             var lates = records.Count(r => r.Status == AttendanceStatus.Late);
-            var effectiveAbsences = absents + (lates / cohort.LateToAbsenceRatio);
+            var ratio = cohort.LateToAbsenceRatio > 0 ? cohort.LateToAbsenceRatio : 3;
+            var effectiveAbsences = absents + (lates / ratio);
 
             var score = enr.OfficialFinalScore ?? 0m;
             var eval = _eligibilityPolicy.Evaluate(enr, score, effectiveAbsences, cohort.MaxAbsenceLimit, isFinished);
@@ -413,10 +571,11 @@ public class CertificateService : ICertificateService
             {
                 var certType = eval.Result == CertificateEligibilityResult.Diploma ? CertificateType.Diploma : CertificateType.Attendance;
                 var studentName = userDict.TryGetValue(enr.StudentId, out var s) ? s.FullName : "Məzun";
-                var randomCode = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
-                var verifySecret = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N")[..8];
                 var prefix = certType == CertificateType.Diploma ? "PRAGMA-DIP" : "PRAGMA-ATT";
-                var certCode = $"{prefix}-{DateTime.UtcNow.Year}-{randomCode}";
+
+                var randomHex10 = GenerateRandomHex(5); // 10 hex characters
+                var verifySecret32 = GenerateRandomHex(16); // 32 hex characters
+                var certCode = $"{prefix}-{DateTime.UtcNow.Year}-{randomHex10}";
 
                 var certificate = new Certificate
                 {
@@ -425,7 +584,7 @@ public class CertificateService : ICertificateService
                     CohortId = cohortId,
                     Type = certType,
                     CertificateCode = certCode,
-                    VerificationCode = verifySecret,
+                    VerificationCode = verifySecret32,
                     StudentFullName = studentName,
                     CourseTitle = cohort.Course?.Title ?? cohort.Name,
                     GradePercentage = (double)eval.OfficialGrade,
@@ -440,19 +599,21 @@ public class CertificateService : ICertificateService
 
         await _context.SaveChangesAsync(cancellationToken);
 
-        if (_notificationService != null)
+        if (_notificationService != null && issuedCertificates.Count > 0)
         {
-            foreach (var (stId, cCode, cType) in issuedCertificates)
+            var notifDtos = issuedCertificates.Select(item =>
             {
-                var docType = cType == CertificateType.Diploma ? "Diplomunuz" : "İştirak Sertifikatınız";
-                await _notificationService.CreateNotificationAsync(new CreateNotificationDto(
-                    UserId: stId,
+                var docType = item.Type == CertificateType.Diploma ? "Diplomunuz" : "İştirak Sertifikatınız";
+                return new CreateNotificationDto(
+                    UserId: item.StudentId,
                     Title: $"Təbriklər! {docType} Hazırdır",
-                    Message: $"{cohort.Name} qrupu üzrə {docType.ToLowerInvariant()} tərtib edildi. Doğrulama kodu: {cCode}.",
+                    Message: $"{cohort.Name} qrupu üzrə {docType.ToLowerInvariant()} tərtib edildi. Doğrulama kodu: {item.Code}.",
                     Type: NotificationType.CertificateReady,
-                    TargetUrl: $"/verify/{cCode}"
-                ), cancellationToken);
-            }
+                    TargetUrl: $"/verify/{item.Code}"
+                );
+            }).ToList();
+
+            await _notificationService.CreateNotificationsAsync(notifDtos, cancellationToken);
         }
 
         return Result<int>.Success(issuedCount);
@@ -469,11 +630,8 @@ public class CertificateService : ICertificateService
             return Result<bool>.Failure(Error.Validation("Certificate.RevokeReasonRequired", "Sertifikatın ləğv edilmə səbəbi qeyd olunmalıdır."));
         }
 
-        var queryCode = code.Trim();
         var cert = await _context.Certificates
-            .FirstOrDefaultAsync(c =>
-                (c.CertificateCode == queryCode || c.VerificationCode == queryCode) && !c.IsDeleted,
-                cancellationToken);
+            .FirstOrDefaultAsync(c => (c.CertificateCode == code || c.VerificationCode == code) && !c.IsDeleted, cancellationToken);
 
         if (cert == null)
         {
@@ -498,7 +656,7 @@ public class CertificateService : ICertificateService
         return Result<bool>.Success(true);
     }
 
-    private static CertificateDto MapToDto(Certificate cert, string instructorName)
+    private static CertificateDto MapToDto(Certificate cert, string instructorName, string publicBaseUrl)
     {
         return new CertificateDto(
             cert.Id,
@@ -512,7 +670,7 @@ public class CertificateService : ICertificateService
             instructorName,
             cert.GradePercentage,
             cert.IssuedAtUtc,
-            $"https://pragma.edu.az/verify/{cert.VerificationCode}",
+            $"{publicBaseUrl}/verify/{cert.VerificationCode}",
             cert.IsRevoked,
             cert.RevokedReason
         );

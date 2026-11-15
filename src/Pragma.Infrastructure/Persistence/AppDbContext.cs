@@ -237,6 +237,14 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
             entity.HasIndex(cert => cert.CertificateCode).IsUnique();
             entity.HasIndex(cert => cert.VerificationCode).IsUnique();
 
+            entity.HasIndex(cert => new { cert.StudentId, cert.CohortId, cert.Type })
+                  .IsUnique()
+                  .HasFilter("[IsDeleted] = 0 AND [IsRevoked] = 0 AND [CohortId] IS NOT NULL");
+
+            entity.HasIndex(cert => new { cert.StudentId, cert.CourseId })
+                  .IsUnique()
+                  .HasFilter("[IsDeleted] = 0 AND [IsRevoked] = 0 AND [CohortId] IS NULL");
+
             entity.HasOne(cert => cert.Course)
                   .WithMany(c => c.Certificates)
                   .HasForeignKey(cert => cert.CourseId)
