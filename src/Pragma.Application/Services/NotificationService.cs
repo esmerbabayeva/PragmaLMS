@@ -16,12 +16,12 @@ public class NotificationService : INotificationService
     private readonly ILogger<NotificationService> _logger;
 
     public NotificationService(
-        IAppDbContext _context,
+        IAppDbContext context,
         IEmailSender emailSender,
         IUserLookupService userLookup,
         ILogger<NotificationService> logger)
     {
-        this._context = _context;
+        _context = context;
         _emailSender = emailSender;
         _userLookup = userLookup;
         _logger = logger;
@@ -34,7 +34,8 @@ public class NotificationService : INotificationService
         CancellationToken ct = default)
     {
         if (page < 1) page = 1;
-        if (pageSize < 1 || pageSize > 100) pageSize = 20;
+        if (pageSize < 1) pageSize = 20;
+        if (pageSize > 100) pageSize = 100;
 
         var query = _context.Notifications
             .AsNoTracking()
@@ -125,7 +126,6 @@ public class NotificationService : INotificationService
         _context.Notifications.Add(notification);
         await _context.SaveChangesAsync(ct);
 
-        // Əgər mühüm bildirişdirsə (AbsenceWarning, CertificateReady, GradePosted, Announcement), e-poçt da göndər
         if (dto.Type is NotificationType.AbsenceWarning or NotificationType.CertificateReady or NotificationType.GradePosted or NotificationType.Announcement)
         {
             try
@@ -154,5 +154,56 @@ public class NotificationService : INotificationService
         }
 
         return Result<Guid>.Success(notification.Id);
+    }
+
+    public async Task<Result<int>> CreateNotificationsAsync(IEnumerable<CreateNotificationDto> dtos, CancellationToken ct = default)
+    {
+        var list = dtos.ToList();
+        if (list.Count == 0) return Result<int>.Success(0);
+
+        var notifications = list.Select(d => new Notification
+        {
+            UserId = d.UserId,
+            Title = d.Title,
+            Message = d.Message,
+            Type = d.Type,
+            TargetUrl = d.TargetUrl,
+            IsRead = false
+        }).ToList();
+
+        _context.Notifications.AddRange(notifications);
+        await _context.SaveChangesAsync(ct);
+
+        foreach (var d in list)
+        {
+            if (d.Type is NotificationType.AbsenceWarning or NotificationType.CertificateReady or NotificationType.GradePosted or NotificationType.Announcement)
+            {
+                try
+                {
+                    var user = await _userLookup.GetUserByIdAsync(d.UserId, ct);
+                    if (user != null && !string.IsNullOrWhiteSpace(user.Email))
+                    {
+                        var subject = $"[Pragma LMS] {d.Title}";
+                        var body = $"""
+                            <div style="font-family: Arial, sans-serif; padding: 20px; color: #1e293b;">
+                                <h2 style="color: #0284c7;">{d.Title}</h2>
+                                <p style="font-size: 15px; line-height: 1.5;">{d.Message}</p>
+                                {(string.IsNullOrWhiteSpace(d.TargetUrl) ? "" : $"<p><a href=\"{d.TargetUrl}\" style=\"display: inline-block; padding: 10px 18px; background-color: #0284c7; color: #fff; text-decoration: none; border-radius: 6px; font-weight: bold;\">Ətraflı bax</a></p>")}
+                                <hr style="border: 0; border-top: 1px solid #e2e8f0; margin-top: 24px;" />
+                                <p style="font-size: 12px; color: #64748b;">Bu avtomatik bildiriş Pragma LMS platformasından göndərilib.</p>
+                            </div>
+                            """;
+
+                        await _emailSender.SendAsync(user.Email, subject, body, ct);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Toplu bildiriş üçün e-poçt göndərilərkən xəta baş verdi. UserId: {UserId}", d.UserId);
+                }
+            }
+        }
+
+        return Result<int>.Success(notifications.Count);
     }
 }

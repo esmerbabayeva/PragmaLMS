@@ -26,13 +26,20 @@ public class LessonQaController : BaseApiController
     /// </summary>
     [HttpGet("api/v1/lessons/{lessonId:guid}/questions")]
     [ProducesResponseType(typeof(PagedResult<LessonQuestionDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<PagedResult<LessonQuestionDto>>> GetLessonQuestions(
         Guid lessonId,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         CancellationToken ct = default)
     {
-        var result = await _qaService.GetLessonQuestionsAsync(lessonId, page, pageSize, ct);
+        var userId = _currentUserService.UserId;
+        if (!userId.HasValue) return Unauthorized();
+
+        if (pageSize > 100) pageSize = 100;
+        var isAdmin = User.IsInRole("Admin");
+        var result = await _qaService.GetLessonQuestionsAsync(lessonId, page, pageSize, userId.Value, isAdmin, ct);
         return HandleResult(result);
     }
 
@@ -42,6 +49,8 @@ public class LessonQaController : BaseApiController
     [HttpPost("api/v1/lessons/{lessonId:guid}/questions")]
     [ProducesResponseType(typeof(LessonQuestionDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<LessonQuestionDto>> AskQuestion(
         Guid lessonId,
         [FromBody] CreateLessonQuestionDto dto,
@@ -50,7 +59,8 @@ public class LessonQaController : BaseApiController
         var userId = _currentUserService.UserId;
         if (!userId.HasValue) return Unauthorized();
 
-        var result = await _qaService.AskQuestionAsync(lessonId, userId.Value, dto, ct);
+        var isAdmin = User.IsInRole("Admin");
+        var result = await _qaService.AskQuestionAsync(lessonId, userId.Value, dto, isAdmin, ct);
         return HandleResult(result);
     }
 
@@ -60,6 +70,7 @@ public class LessonQaController : BaseApiController
     [HttpPost("api/v1/questions/{questionId:guid}/answers")]
     [ProducesResponseType(typeof(LessonAnswerDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<LessonAnswerDto>> AnswerQuestion(
         Guid questionId,
@@ -69,8 +80,9 @@ public class LessonQaController : BaseApiController
         var userId = _currentUserService.UserId;
         if (!userId.HasValue) return Unauthorized();
 
-        var isInstructor = User.IsInRole("Admin") || User.IsInRole("Teacher") || User.IsInRole("Instructor");
-        var result = await _qaService.AnswerQuestionAsync(questionId, userId.Value, isInstructor, dto, ct);
+        var isAdmin = User.IsInRole("Admin");
+        var isInstructor = isAdmin || User.IsInRole("Teacher") || User.IsInRole("Instructor");
+        var result = await _qaService.AnswerQuestionAsync(questionId, userId.Value, isInstructor, dto, isAdmin, ct);
         return HandleResult(result);
     }
 
@@ -88,8 +100,9 @@ public class LessonQaController : BaseApiController
         var userId = _currentUserService.UserId;
         if (!userId.HasValue) return Unauthorized();
 
-        var isInstructor = User.IsInRole("Admin") || User.IsInRole("Teacher") || User.IsInRole("Instructor");
-        var result = await _qaService.ResolveQuestionAsync(questionId, userId.Value, isInstructor, ct);
+        var isAdmin = User.IsInRole("Admin");
+        var isInstructor = isAdmin || User.IsInRole("Teacher") || User.IsInRole("Instructor");
+        var result = await _qaService.ResolveQuestionAsync(questionId, userId.Value, isInstructor, isAdmin, ct);
         return HandleResult(result);
     }
 }

@@ -28,14 +28,87 @@ public class LessonQaService : ILessonQaService
         _logger = logger;
     }
 
+    private async Task<bool> CanAccessLessonQaAsync(Guid courseId, Guid userId, bool isAdmin, CancellationToken ct)
+    {
+        if (isAdmin) return true;
+
+        // 1. Dərsin kursunun Instructor-u
+        var isInstructor = await _context.Courses
+            .AsNoTracking()
+            .AnyAsync(c => c.Id == courseId && c.InstructorId == userId, ct);
+        if (isInstructor) return true;
+
+        // 2. Həmin kursun hər hansı kohortunun Teacher-i
+        var isCohortTeacher = await _context.Cohorts
+            .AsNoTracking()
+            .AnyAsync(c => c.CourseId == courseId && c.TeacherId == userId && !c.IsDeleted, ct);
+        if (isCohortTeacher) return true;
+
+        // 3. Tələbə qeydiyyatı (kohort və ya fərdi kurs)
+        var activeCohortIds = await _context.Cohorts
+            .Where(c => c.CourseId == courseId && !c.IsDeleted)
+            .Select(c => c.Id)
+            .ToListAsync(ct);
+
+        if (activeCohortIds.Count > 0)
+        {
+            var isDroppedInCohort = await _context.CohortEnrollments
+                .AsNoTracking()
+                .AnyAsync(ce => activeCohortIds.Contains(ce.CohortId) 
+                             && ce.StudentId == userId 
+                             && ce.Status == CohortEnrollmentStatus.Dropped 
+                             && !ce.IsDeleted, ct);
+            if (isDroppedInCohort) return false;
+
+            var hasActiveCohortEnrollment = await _context.CohortEnrollments
+                .AsNoTracking()
+                .AnyAsync(ce => activeCohortIds.Contains(ce.CohortId) 
+                             && ce.StudentId == userId 
+                             && ce.Status != CohortEnrollmentStatus.Dropped 
+                             && !ce.IsDeleted, ct);
+            if (hasActiveCohortEnrollment) return true;
+        }
+
+        var hasActiveEnrollment = await _context.Enrollments
+            .AsNoTracking()
+            .AnyAsync(e => e.CourseId == courseId && e.StudentId == userId && !e.IsDeleted, ct);
+        if (hasActiveEnrollment) return true;
+
+        return false;
+    }
+
     public async Task<Result<PagedResult<LessonQuestionDto>>> GetLessonQuestionsAsync(
         Guid lessonId,
         int page = 1,
         int pageSize = 20,
+        Guid? userId = null,
+        bool isAdmin = false,
         CancellationToken ct = default)
     {
         if (page < 1) page = 1;
-        if (pageSize < 1 || pageSize > 100) pageSize = 20;
+        if (pageSize < 1) pageSize = 20;
+        if (pageSize > 100) pageSize = 100;
+
+        var lesson = await _context.Lessons
+            .FirstOrDefaultAsync(l => l.Id == lessonId && !l.IsDeleted, ct);
+
+        if (lesson == null)
+            return Result<PagedResult<LessonQuestionDto>>.Failure(Error.NotFound("Dərs tapılmadı."));
+
+        if (userId.HasValue && userId.Value != Guid.Empty)
+        {
+            var courseId = await _context.Modules
+                .Where(m => m.Id == lesson.ModuleId && !m.IsDeleted)
+                .Select(m => (Guid?)m.CourseId)
+                .FirstOrDefaultAsync(ct);
+
+            if (courseId.HasValue)
+            {
+                var hasAccess = await CanAccessLessonQaAsync(courseId.Value, userId.Value, isAdmin, ct);
+                if (!hasAccess)
+                    return Result<PagedResult<LessonQuestionDto>>.Failure(Error.Forbidden("LessonQa.Forbidden", "Bu dərsin sual-cavab bölməsinə daxil olmaq üçün kursa aktiv qeydiyyatınız və ya tədris səlahiyyətiniz olmalıdır."));
+            }
+        }
 
         var query = _context.LessonQuestions
             .Include(q => q.Answers)
@@ -51,7 +124,6 @@ public class LessonQaService : ILessonQaService
             .Take(pageSize)
             .ToListAsync(ct);
 
-        // İstifadəçi adlarını topla
         var userIds = questions.Select(q => q.StudentId)
             .Concat(questions.SelectMany(q => q.Answers.Select(a => a.AuthorId)))
             .Distinct()
@@ -63,7 +135,7 @@ public class LessonQaService : ILessonQaService
             q.Id,
             q.LessonId,
             q.StudentId,
-            users.TryGetValue(q.StudentId, out var s) ? s.FullName : null,
+            (users != null && users.TryGetValue(q.StudentId, out var s)) ? s.FullName : null,
             q.Title,
             q.Content,
             q.PositionSeconds,
@@ -77,7 +149,7 @@ public class LessonQaService : ILessonQaService
                     a.Id,
                     a.QuestionId,
                     a.AuthorId,
-                    users.TryGetValue(a.AuthorId, out var au) ? au.FullName : null,
+                    (users != null && users.TryGetValue(a.AuthorId, out var au)) ? au.FullName : null,
                     a.Content,
                     a.IsInstructorAnswer,
                     a.CreatedAtUtc
@@ -92,6 +164,7 @@ public class LessonQaService : ILessonQaService
         Guid lessonId,
         Guid studentId,
         CreateLessonQuestionDto dto,
+        bool isAdmin = false,
         CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(dto.Title))
@@ -100,11 +173,26 @@ public class LessonQaService : ILessonQaService
         if (string.IsNullOrWhiteSpace(dto.Content))
             return Result<LessonQuestionDto>.Failure(Error.Validation("Sualın mətni boş ola bilməz."));
 
-        var lessonExists = await _context.Lessons
-            .AnyAsync(l => l.Id == lessonId, ct);
+        var lesson = await _context.Lessons
+            .FirstOrDefaultAsync(l => l.Id == lessonId && !l.IsDeleted, ct);
 
-        if (!lessonExists)
+        if (lesson == null)
             return Result<LessonQuestionDto>.Failure(Error.NotFound("Dərs tapılmadı."));
+
+        if (studentId != Guid.Empty)
+        {
+            var courseId = await _context.Modules
+                .Where(m => m.Id == lesson.ModuleId && !m.IsDeleted)
+                .Select(m => (Guid?)m.CourseId)
+                .FirstOrDefaultAsync(ct);
+
+            if (courseId.HasValue)
+            {
+                var hasAccess = await CanAccessLessonQaAsync(courseId.Value, studentId, isAdmin, ct);
+                if (!hasAccess)
+                    return Result<LessonQuestionDto>.Failure(Error.Forbidden("LessonQa.Forbidden", "Bu dərsin sual-cavab bölməsində sual vermək üçün kursa aktiv qeydiyyatınız və ya tədris səlahiyyətiniz olmalıdır."));
+            }
+        }
 
         var question = new LessonQuestion
         {
@@ -143,6 +231,7 @@ public class LessonQaService : ILessonQaService
         Guid authorId,
         bool isInstructor,
         CreateLessonAnswerDto dto,
+        bool isAdmin = false,
         CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(dto.Content))
@@ -153,6 +242,24 @@ public class LessonQaService : ILessonQaService
 
         if (question == null)
             return Result<LessonAnswerDto>.Failure(Error.NotFound("Sual tapılmadı."));
+
+        var lesson = await _context.Lessons
+            .FirstOrDefaultAsync(l => l.Id == question.LessonId && !l.IsDeleted, ct);
+
+        if (lesson != null && authorId != Guid.Empty)
+        {
+            var courseId = await _context.Modules
+                .Where(m => m.Id == lesson.ModuleId && !m.IsDeleted)
+                .Select(m => (Guid?)m.CourseId)
+                .FirstOrDefaultAsync(ct);
+
+            if (courseId.HasValue)
+            {
+                var hasAccess = await CanAccessLessonQaAsync(courseId.Value, authorId, isAdmin, ct);
+                if (!hasAccess)
+                    return Result<LessonAnswerDto>.Failure(Error.Forbidden("LessonQa.Forbidden", "Bu dərsin sualına cavab yazmaq üçün kursa aktiv qeydiyyatınız və ya tədris səlahiyyətiniz olmalıdır."));
+            }
+        }
 
         var answer = new LessonAnswer
         {
@@ -204,6 +311,7 @@ public class LessonQaService : ILessonQaService
         Guid questionId,
         Guid currentUserId,
         bool isInstructor,
+        bool isAdmin = false,
         CancellationToken ct = default)
     {
         var question = await _context.LessonQuestions
@@ -212,8 +320,26 @@ public class LessonQaService : ILessonQaService
         if (question == null)
             return Result<bool>.Failure(Error.NotFound("Sual tapılmadı."));
 
-        if (!isInstructor && question.StudentId != currentUserId)
-            return Result<bool>.Failure(Error.Forbidden("Yalnız sualı verən tələbə və ya müəllim sualı həll edilmiş kimi qeyd edə bilər."));
+        var lesson = await _context.Lessons
+            .FirstOrDefaultAsync(l => l.Id == question.LessonId && !l.IsDeleted, ct);
+
+        if (lesson != null && currentUserId != Guid.Empty)
+        {
+            var courseId = await _context.Modules
+                .Where(m => m.Id == lesson.ModuleId && !m.IsDeleted)
+                .Select(m => (Guid?)m.CourseId)
+                .FirstOrDefaultAsync(ct);
+
+            if (courseId.HasValue)
+            {
+                var hasAccess = await CanAccessLessonQaAsync(courseId.Value, currentUserId, isAdmin, ct);
+                if (!hasAccess)
+                    return Result<bool>.Failure(Error.Forbidden("LessonQa.Forbidden", "Bu dərsin sualını idarə etmək üçün icazəniz yoxdur."));
+            }
+        }
+
+        if (!isAdmin && !isInstructor && question.StudentId != currentUserId)
+            return Result<bool>.Failure(Error.Forbidden("LessonQa.Forbidden", "Yalnız sualı verən tələbə və ya müəllim sualı həll edilmiş kimi qeyd edə bilər."));
 
         question.IsResolved = !question.IsResolved;
         await _context.SaveChangesAsync(ct);

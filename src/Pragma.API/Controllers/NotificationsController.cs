@@ -36,6 +36,7 @@ public class NotificationsController : BaseApiController
         var userId = _currentUserService.UserId;
         if (!userId.HasValue) return Unauthorized();
 
+        if (pageSize > 100) pageSize = 100;
         var result = await _notificationService.GetUserNotificationsAsync(userId.Value, page, pageSize, ct);
         return HandleResult(result);
     }

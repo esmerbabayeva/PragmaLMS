@@ -27,4 +27,8 @@ public interface INotificationService
     Task<Result<Guid>> CreateNotificationAsync(
         CreateNotificationDto dto,
         CancellationToken ct = default);
+
+    Task<Result<int>> CreateNotificationsAsync(
+        IEnumerable<CreateNotificationDto> dtos,
+        CancellationToken ct = default);
 }

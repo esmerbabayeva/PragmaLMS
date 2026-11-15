@@ -9,12 +9,15 @@ public interface ILessonQaService
         Guid lessonId,
         int page = 1,
         int pageSize = 20,
+        Guid? userId = null,
+        bool isAdmin = false,
         CancellationToken ct = default);
 
     Task<Result<LessonQuestionDto>> AskQuestionAsync(
         Guid lessonId,
         Guid studentId,
         CreateLessonQuestionDto dto,
+        bool isAdmin = false,
         CancellationToken ct = default);
 
     Task<Result<LessonAnswerDto>> AnswerQuestionAsync(
@@ -22,11 +25,13 @@ public interface ILessonQaService
         Guid authorId,
         bool isInstructor,
         CreateLessonAnswerDto dto,
+        bool isAdmin = false,
         CancellationToken ct = default);
 
     Task<Result<bool>> ResolveQuestionAsync(
         Guid questionId,
         Guid currentUserId,
         bool isInstructor,
+        bool isAdmin = false,
         CancellationToken ct = default);
 }

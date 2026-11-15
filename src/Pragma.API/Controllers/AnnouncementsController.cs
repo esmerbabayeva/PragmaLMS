@@ -36,6 +36,7 @@ public class AnnouncementsController : BaseApiController
         var userId = _currentUserService.UserId;
         if (!userId.HasValue) return Unauthorized();
 
+        if (pageSize > 100) pageSize = 100;
         var isAdminOrTeacher = User.IsInRole("Admin") || User.IsInRole("Teacher") || User.IsInRole("Instructor");
         var result = await _announcementService.GetAnnouncementsAsync(cohortId, userId.Value, isAdminOrTeacher, page, pageSize, ct);
         return HandleResult(result);
