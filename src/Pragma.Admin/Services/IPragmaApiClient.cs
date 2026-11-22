@@ -1,22 +1,73 @@
 using Pragma.Application.Common;
+using Pragma.Application.Contracts;
+using Pragma.Application.DTOs.Admin;
 using Pragma.Application.DTOs.Auth;
 using Pragma.Application.DTOs.Categories;
+using Pragma.Application.DTOs.Certificates;
+using Pragma.Application.DTOs.Cohorts;
 using Pragma.Application.DTOs.Courses;
 using Pragma.Application.DTOs.Gamification;
 using Pragma.Application.DTOs.Gradebook;
+using Pragma.Application.DTOs.Lessons;
+using Pragma.Application.DTOs.Modules;
+using Pragma.Domain.Enums;
 
 namespace Pragma.Admin.Services;
 
 public interface IPragmaApiClient
 {
+    // Auth & Dashboard
     Task<AuthResponseDto?> LoginAsync(string email, string password, CancellationToken ct = default);
+    Task<SystemStatisticsDto?> GetSystemStatisticsAsync(CancellationToken ct = default);
+    Task<(byte[] Bytes, string FileName)?> DownloadSystemReportExcelAsync(CancellationToken ct = default);
+
+    // Courses & Categories
     Task<PagedResult<CourseSummaryDto>?> GetCoursesAsync(string? search = null, int pageNumber = 1, int pageSize = 50, CancellationToken ct = default);
     Task<CourseDetailDto?> GetCourseByIdAsync(Guid id, CancellationToken ct = default);
     Task<Guid?> CreateCourseAsync(CreateCourseDto dto, CancellationToken ct = default);
+    Task<bool> DeleteCourseAsync(Guid id, CancellationToken ct = default);
     Task<bool> PublishCourseAsync(Guid id, CancellationToken ct = default);
     Task<bool> UnpublishCourseAsync(Guid id, CancellationToken ct = default);
+    Task<Guid?> CreateModuleAsync(Guid courseId, CreateModuleDto dto, CancellationToken ct = default);
+    Task<bool> UpdateModuleAsync(Guid courseId, Guid moduleId, UpdateModuleDto dto, CancellationToken ct = default);
+    Task<bool> DeleteModuleAsync(Guid courseId, Guid moduleId, CancellationToken ct = default);
+    Task<Guid?> CreateLessonAsync(Guid courseId, Guid moduleId, CreateLessonDto dto, CancellationToken ct = default);
+    Task<bool> UpdateLessonAsync(Guid courseId, Guid moduleId, Guid lessonId, UpdateLessonDto dto, CancellationToken ct = default);
+    Task<bool> DeleteLessonAsync(Guid courseId, Guid moduleId, Guid lessonId, CancellationToken ct = default);
     Task<IReadOnlyList<CategoryDto>?> GetCategoriesAsync(CancellationToken ct = default);
     Task<bool> CreateCategoryAsync(CreateCategoryDto dto, CancellationToken ct = default);
+    Task<bool> UpdateCategoryAsync(Guid id, CreateCategoryDto dto, CancellationToken ct = default);
+    Task<(bool Success, string? ErrorMessage)> DeleteCategoryAsync(Guid id, CancellationToken ct = default);
+
+    // Cohorts (Groups, Schedule & Attendance)
+    Task<PagedResult<CohortSummaryDto>?> GetCohortsAsync(Guid? courseId = null, Guid? teacherId = null, CohortStatus? status = null, int pageNumber = 1, int pageSize = 50, CancellationToken ct = default);
+    Task<CohortDetailDto?> GetCohortByIdAsync(Guid id, CancellationToken ct = default);
+    Task<Guid?> CreateCohortAsync(CreateCohortDto dto, CancellationToken ct = default);
+    Task<bool> UpdateCohortAsync(Guid id, UpdateCohortDto dto, CancellationToken ct = default);
+    Task<bool> DeleteCohortAsync(Guid id, CancellationToken ct = default);
+    Task<bool> EnrollStudentInCohortAsync(Guid cohortId, Guid studentId, CancellationToken ct = default);
+    Task<bool> ReinstateStudentInCohortAsync(Guid cohortId, Guid studentId, string reason, CancellationToken ct = default);
+    Task<bool> AdjustAttendanceAsync(Guid cohortId, Guid studentId, DateOnly date, AttendanceStatus status, CancellationToken ct = default);
+    Task<IReadOnlyCollection<CohortStudentDto>?> GetCohortStudentsAsync(Guid cohortId, CancellationToken ct = default);
+    Task<bool> AdjustGradeAsync(AdjustGradeDto dto, CancellationToken ct = default);
+
+    // Certificates Registry & Revocation
+    Task<PagedResult<CertificateAdminListItemDto>?> GetCertificatesAsync(string? search = null, bool? isRevoked = null, int pageNumber = 1, int pageSize = 20, CancellationToken ct = default);
+    Task<bool> RevokeCertificateAsync(string code, string reason, CancellationToken ct = default);
+
+    // Users & Roles Management
+    Task<PagedResult<AdminUserListItemDto>?> GetUsersAsync(string? search = null, string? role = null, int pageNumber = 1, int pageSize = 20, CancellationToken ct = default);
+    Task<Guid?> CreateUserAsync(CreateAdminUserDto dto, CancellationToken ct = default);
+    Task<bool> UpdateUserAsync(Guid id, UpdateAdminUserDto dto, CancellationToken ct = default);
+    Task<bool> DeleteUserAsync(Guid id, CancellationToken ct = default);
+    Task<bool> ToggleUserLockAsync(Guid id, CancellationToken ct = default);
+    Task<bool> ResetUserPasswordAsync(Guid id, string newPassword, CancellationToken ct = default);
+    Task<bool> AssignUserRolesAsync(Guid id, IReadOnlyList<string> roles, CancellationToken ct = default);
+
+    // Audit Logs
+    Task<PagedResult<AuditLogDto>?> GetAuditLogsAsync(int pageNumber = 1, int pageSize = 20, string? action = null, CancellationToken ct = default);
+
+    // Gradebook & Leaderboard
     Task<CourseGradebookDto?> GetGradebookAsync(Guid courseId, CancellationToken ct = default);
     Task<(byte[] Bytes, string ContentType, string FileName)?> DownloadGradebookExcelAsync(Guid courseId, CancellationToken ct = default);
     Task<IReadOnlyList<LeaderboardEntryDto>?> GetLeaderboardAsync(int top = 10, CancellationToken ct = default);

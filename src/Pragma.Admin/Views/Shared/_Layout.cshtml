@@ -123,6 +123,18 @@
                     <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Categories" ? "active" : "")" asp-controller="Categories" asp-action="Index">
                         <i class="fa-solid fa-layer-group"></i> Kateqoriyalar
                     </a>
+                    <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Cohorts" ? "active" : "")" asp-controller="Cohorts" asp-action="Index">
+                        <i class="fa-solid fa-people-group"></i> Kohortlar & Qruplar
+                    </a>
+                    <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Certificates" ? "active" : "")" asp-controller="Certificates" asp-action="Index">
+                        <i class="fa-solid fa-award"></i> Sertifikat Reyestri
+                    </a>
+                    <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Users" ? "active" : "")" asp-controller="Users" asp-action="Index">
+                        <i class="fa-solid fa-user-shield"></i> İstifadəçilər & Rollar
+                    </a>
+                    <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Audit" ? "active" : "")" asp-controller="Audit" asp-action="Index">
+                        <i class="fa-solid fa-clipboard-list"></i> Audit Jurnalı
+                    </a>
                 </nav>
 
                 <div class="px-3 pt-4 pb-2 text-uppercase text-secondary fw-bold" style="font-size: 11px; letter-spacing: 0.5px;">Xarici Keçidlər</div>

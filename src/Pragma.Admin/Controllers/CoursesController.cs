@@ -4,6 +4,8 @@ using Pragma.Admin.Models;
 using Pragma.Admin.Services;
 using Pragma.Application.Common;
 using Pragma.Application.DTOs.Courses;
+using Pragma.Application.DTOs.Lessons;
+using Pragma.Application.DTOs.Modules;
 using Pragma.Domain.Enums;
 
 namespace Pragma.Admin.Controllers;
@@ -113,6 +115,108 @@ public class CoursesController : Controller
         return RedirectToAction(nameof(Index));
     }
 
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateModule(Guid courseId, CreateModuleDto dto)
+    {
+        if (string.IsNullOrWhiteSpace(dto.Title))
+        {
+            TempData["Error"] = "Fəslin adı mütləq daxil edilməlidir.";
+            return RedirectToAction(nameof(Details), new { id = courseId });
+        }
+
+        var id = await _apiClient.CreateModuleAsync(courseId, dto);
+        if (id.HasValue)
+            TempData["Success"] = "Fəsil uğurla əlavə edildi.";
+        else
+            TempData["Error"] = "Fəsil əlavə edilərkən xəta baş verdi.";
+
+        return RedirectToAction(nameof(Details), new { id = courseId });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> EditModule(Guid courseId, Guid moduleId, UpdateModuleDto dto)
+    {
+        if (string.IsNullOrWhiteSpace(dto.Title))
+        {
+            TempData["Error"] = "Fəslin adı mütləq daxil edilməlidir.";
+            return RedirectToAction(nameof(Details), new { id = courseId });
+        }
+
+        var success = await _apiClient.UpdateModuleAsync(courseId, moduleId, dto);
+        if (success)
+            TempData["Success"] = "Fəsil uğurla yeniləndi.";
+        else
+            TempData["Error"] = "Fəsil yenilənərkən xəta baş verdi.";
+
+        return RedirectToAction(nameof(Details), new { id = courseId });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteModule(Guid courseId, Guid moduleId)
+    {
+        var success = await _apiClient.DeleteModuleAsync(courseId, moduleId);
+        if (success)
+            TempData["Success"] = "Fəsil və tərkibindəki dərslər uğurla silindi.";
+        else
+            TempData["Error"] = "Fəsil silinərkən xəta baş verdi.";
+
+        return RedirectToAction(nameof(Details), new { id = courseId });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateLesson(Guid courseId, Guid moduleId, CreateLessonDto dto)
+    {
+        if (string.IsNullOrWhiteSpace(dto.Title))
+        {
+            TempData["Error"] = "Dərsin adı mütləq daxil edilməlidir.";
+            return RedirectToAction(nameof(Details), new { id = courseId });
+        }
+
+        var id = await _apiClient.CreateLessonAsync(courseId, moduleId, dto);
+        if (id.HasValue)
+            TempData["Success"] = "Dərs uğurla əlavə edildi.";
+        else
+            TempData["Error"] = "Dərs əlavə edilərkən xəta baş verdi.";
+
+        return RedirectToAction(nameof(Details), new { id = courseId });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> EditLesson(Guid courseId, Guid moduleId, Guid lessonId, UpdateLessonDto dto)
+    {
+        if (string.IsNullOrWhiteSpace(dto.Title))
+        {
+            TempData["Error"] = "Dərsin adı mütləq daxil edilməlidir.";
+            return RedirectToAction(nameof(Details), new { id = courseId });
+        }
+
+        var success = await _apiClient.UpdateLessonAsync(courseId, moduleId, lessonId, dto);
+        if (success)
+            TempData["Success"] = "Dərs uğurla yeniləndi.";
+        else
+            TempData["Error"] = "Dərs yenilənərkən xəta baş verdi.";
+
+        return RedirectToAction(nameof(Details), new { id = courseId });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteLesson(Guid courseId, Guid moduleId, Guid lessonId)
+    {
+        var success = await _apiClient.DeleteLessonAsync(courseId, moduleId, lessonId);
+        if (success)
+            TempData["Success"] = "Dərs uğurla silindi.";
+        else
+            TempData["Error"] = "Dərs silinərkən xəta baş verdi.";
+
+        return RedirectToAction(nameof(Details), new { id = courseId });
+    }
+
     [HttpGet]
     public async Task<IActionResult> Gradebook(Guid id)
     {
@@ -137,5 +241,22 @@ public class CoursesController : Controller
         }
 
         return File(file.Value.Bytes, file.Value.ContentType, file.Value.FileName);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delete(Guid id)
+    {
+        var success = await _apiClient.DeleteCourseAsync(id);
+        if (success)
+        {
+            if (TempData != null) TempData["Success"] = "Kurs uğurla silindi.";
+        }
+        else
+        {
+            if (TempData != null) TempData["Error"] = "Aktiv kohortu və ya qeydiyyatlı tələbəsi olan kurs silinə bilməz.";
+        }
+
+        return RedirectToAction(nameof(Index));
     }
 }

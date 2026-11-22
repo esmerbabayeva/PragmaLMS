@@ -1,0 +1,244 @@
+extern alias AdminApp;
+
+using System.Net;
+using System.Text.RegularExpressions;
+using FluentAssertions;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Moq;
+using AdminApp::Pragma.Admin;
+using AdminApp::Pragma.Admin.Services;
+using AdminApp::Pragma.Admin.Models;
+using Pragma.Application.DTOs.Auth;
+using Pragma.Application.DTOs.Categories;
+using Pragma.Domain.Enums;
+using Xunit;
+
+namespace Pragma.IntegrationTests;
+
+public class AdminMvcWebApplicationFactory : WebApplicationFactory<AdminAppMarker>
+{
+    public Mock<IPragmaApiClient> ApiClientMock { get; } = new();
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Development");
+        builder.ConfigureTestServices(services =>
+        {
+            var descriptor = services.SingleOrDefault(d => d.ServiceType == typeof(IPragmaApiClient));
+            if (descriptor != null)
+            {
+                services.Remove(descriptor);
+            }
+            services.AddSingleton(ApiClientMock.Object);
+        });
+    }
+}
+
+public class AdminMvcIntegrationTests : IClassFixture<AdminMvcWebApplicationFactory>
+{
+    private readonly AdminMvcWebApplicationFactory _factory;
+
+    public AdminMvcIntegrationTests(AdminMvcWebApplicationFactory factory)
+    {
+        _factory = factory;
+    }
+
+    private static string ExtractAntiForgeryToken(string html)
+    {
+        var match = Regex.Match(html, @"name=""__RequestVerificationToken""\s+type=""hidden""\s+value=""([^""]+)""");
+        if (!match.Success)
+        {
+            match = Regex.Match(html, @"value=""([^""]+)""\s+name=""__RequestVerificationToken""");
+        }
+        if (!match.Success)
+        {
+            throw new InvalidOperationException("Anti-forgery token not found in HTML response.");
+        }
+        return match.Groups[1].Value;
+    }
+
+    [Fact]
+    public async Task Scenario1_UnauthenticatedGet_RedirectsToLogin()
+    {
+        var client = _factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false
+        });
+
+        var response = await client.GetAsync("/Courses");
+
+        response.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        response.Headers.Location?.ToString().Should().Contain("/Account/Login");
+    }
+
+    [Fact]
+    public async Task Scenario2_NonAdminRole_CannotAccessAdminOrLogin()
+    {
+        var client = _factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+            HandleCookies = true
+        });
+
+        // 1. GET Login page for Antiforgery token
+        var getLogin = await client.GetAsync("/Account/Login");
+        getLogin.StatusCode.Should().Be(HttpStatusCode.OK);
+        var html = await getLogin.Content.ReadAsStringAsync();
+        var token = ExtractAntiForgeryToken(html);
+
+        // 2. Mock API client to return Teacher role (not Admin)
+        _factory.ApiClientMock.Setup(x => x.LoginAsync("teacher@pragma.edu.az", "TestPassword123!", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AuthResponseDto(
+                "fake-teacher-jwt",
+                120,
+                new UserDto(
+                    Guid.NewGuid(),
+                    "teacher@pragma.edu.az",
+                    "Teacher",
+                    "User",
+                    "Teacher User",
+                    null,
+                    [UserRoles.Teacher]
+                )
+            ));
+
+        // 3. POST login
+        var postContent = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["Email"] = "teacher@pragma.edu.az",
+            ["Password"] = "TestPassword123!",
+            ["__RequestVerificationToken"] = token
+        });
+
+        var postLogin = await client.PostAsync("/Account/Login", postContent);
+        postLogin.StatusCode.Should().Be(HttpStatusCode.OK); // Re-renders Login view with error
+        var postHtml = await postLogin.Content.ReadAsStringAsync();
+        WebUtility.HtmlDecode(postHtml).Should().Contain("Bu panelə daxil olmaq üçün yalnız Admin hüququnuz olmalıdır.");
+
+        // 4. Verification that protected page still redirects to login
+        var getProtected = await client.GetAsync("/Courses");
+        getProtected.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        getProtected.Headers.Location?.ToString().Should().Contain("/Account/Login");
+    }
+
+    [Fact]
+    public async Task Scenario3_PostWithoutAntiforgeryToken_Returns400BadRequest()
+    {
+        var client = _factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+            HandleCookies = true
+        });
+
+        // 1. Authenticate as Admin first
+        var getLogin = await client.GetAsync("/Account/Login");
+        var html = await getLogin.Content.ReadAsStringAsync();
+        var token = ExtractAntiForgeryToken(html);
+
+        _factory.ApiClientMock.Setup(x => x.LoginAsync("admin@pragma.edu.az", "AdminPass123!", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AuthResponseDto(
+                "fake-admin-jwt",
+                120,
+                new UserDto(
+                    Guid.NewGuid(),
+                    "admin@pragma.edu.az",
+                    "Admin",
+                    "Super",
+                    "Admin Super",
+                    null,
+                    [UserRoles.Admin]
+                )
+            ));
+
+        var loginContent = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["Email"] = "admin@pragma.edu.az",
+            ["Password"] = "AdminPass123!",
+            ["__RequestVerificationToken"] = token
+        });
+        var loginResponse = await client.PostAsync("/Account/Login", loginContent);
+        loginResponse.StatusCode.Should().Be(HttpStatusCode.Redirect); // Successfully authenticated!
+
+        // 2. Now attempt POST without antiforgery token
+        var postWithoutToken = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["Name"] = "Category Without Token"
+        });
+
+        var response = await client.PostAsync("/Categories/Create", postWithoutToken);
+
+        // AutoValidateAntiforgeryTokenAttribute MUST return 400 Bad Request
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Scenario4_ValidTokenAndAdminCookie_PostSucceeds()
+    {
+        var client = _factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+            HandleCookies = true
+        });
+
+        // 1. Authenticate as Admin
+        var getLogin = await client.GetAsync("/Account/Login");
+        var loginHtml = await getLogin.Content.ReadAsStringAsync();
+        var loginToken = ExtractAntiForgeryToken(loginHtml);
+
+        _factory.ApiClientMock.Setup(x => x.LoginAsync("admin@pragma.edu.az", "AdminPass123!", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AuthResponseDto(
+                "fake-admin-jwt",
+                120,
+                new UserDto(
+                    Guid.NewGuid(),
+                    "admin@pragma.edu.az",
+                    "Admin",
+                    "Super",
+                    "Admin Super",
+                    null,
+                    [UserRoles.Admin]
+                )
+            ));
+
+        var loginContent = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["Email"] = "admin@pragma.edu.az",
+            ["Password"] = "AdminPass123!",
+            ["__RequestVerificationToken"] = loginToken
+        });
+        var loginResponse = await client.PostAsync("/Account/Login", loginContent);
+        loginResponse.StatusCode.Should().Be(HttpStatusCode.Redirect);
+
+        // 2. GET Categories page to get antiforgery token for Create
+        _factory.ApiClientMock.Setup(x => x.GetCategoriesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
+
+        var getCategories = await client.GetAsync("/Categories");
+        var categoriesHtml = await getCategories.Content.ReadAsStringAsync();
+        getCategories.StatusCode.Should().Be(HttpStatusCode.OK, because: categoriesHtml);
+        var createToken = ExtractAntiForgeryToken(categoriesHtml);
+
+        // 3. Setup mock for CreateCategoryAsync
+        _factory.ApiClientMock.Setup(x => x.CreateCategoryAsync(It.IsAny<CreateCategoryDto>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
+        var validPost = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["Name"] = "Proqramlaşdırma",
+            ["NameEn"] = "Programming",
+            ["NameRu"] = "Программирование",
+            ["SortOrder"] = "1",
+            ["__RequestVerificationToken"] = createToken
+        });
+
+        var createResponse = await client.PostAsync("/Categories/Create", validPost);
+
+        // Successfully created -> redirects back to Categories Index
+        createResponse.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        createResponse.Headers.Location?.ToString().Should().Be("/Categories");
+        _factory.ApiClientMock.Verify(x => x.CreateCategoryAsync(It.IsAny<CreateCategoryDto>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+}

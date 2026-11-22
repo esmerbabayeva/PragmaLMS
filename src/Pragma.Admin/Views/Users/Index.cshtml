@@ -1,0 +1,306 @@
+@model Pragma.Admin.Models.UserListViewModel
+@{
+    ViewData["Title"] = "İstifadəçilər və Rollar";
+}
+
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <div>
+        <h4 class="fw-bold mb-1">İstifadəçilər və Rollar 🛡️</h4>
+        <p class="text-muted small mb-0">Platforma istifadəçilərinin idarə edilməsi, rol təyinatı və təhlükəsizlik tənzimləmələri.</p>
+    </div>
+    <button type="button" class="btn btn-primary btn-sm rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#createUserModal">
+        <i class="fa-solid fa-user-plus me-1"></i> Yeni İstifadəçi Yarat
+    </button>
+</div>
+
+<!-- Filtirlər -->
+<div class="card p-3 mb-4 shadow-sm border-0">
+    <form method="get" class="row g-3 align-items-end">
+        <div class="col-12 col-md-6">
+            <label class="form-label small fw-semibold">Axtarış (Ad və ya Email)</label>
+            <input type="text" name="search" value="@Model.Search" class="form-control form-control-sm rounded-3" placeholder="məs: Əli Məmmədov və ya email@pragma.edu.az..." />
+        </div>
+        <div class="col-12 col-md-4">
+            <label class="form-label small fw-semibold">Rol Filteri</label>
+            <select name="role" class="form-select form-select-sm rounded-3">
+                <option value="">Bütün Rollar</option>
+                <option value="Admin" selected="@(Model.Role == "Admin")">Admin</option>
+                <option value="Instructor" selected="@(Model.Role == "Instructor")">Instructor</option>
+                <option value="Teacher" selected="@(Model.Role == "Teacher")">Teacher</option>
+                <option value="Student" selected="@(Model.Role == "Student")">Student</option>
+            </select>
+        </div>
+        <div class="col-12 col-md-2 d-flex gap-2">
+            <button type="submit" class="btn btn-outline-primary btn-sm rounded-3 w-100">
+                <i class="fa-solid fa-magnifying-glass me-1"></i> Axtar
+            </button>
+            <a asp-action="Index" class="btn btn-outline-secondary btn-sm rounded-3">Sıfırla</a>
+        </div>
+    </form>
+</div>
+
+<!-- İstifadəçilər Cədvəli -->
+<div class="card shadow-sm border-0 overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 text-nowrap">
+            <thead class="table-light text-uppercase font-monospace" style="font-size: 11px;">
+                <tr>
+                    <th class="ps-4">İstifadəçi</th>
+                    <th>Email</th>
+                    <th>Rollar</th>
+                    <th>Qeydiyyat Tarixi</th>
+                    <th class="text-center">Status</th>
+                    <th class="text-end pe-4">Əməliyyatlar</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Users.Items.Count == 0)
+                {
+                    <tr>
+                        <td colspan="6" class="text-center py-5 text-muted">
+                            <i class="fa-solid fa-users fa-2xl mb-3 opacity-50"></i>
+                            <p class="small mb-0">Heç bir istifadəçi tapılmadı.</p>
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var user in Model.Users.Items)
+                    {
+                        <tr>
+                            <td class="ps-4">
+                                <div class="d-flex align-items-center gap-2">
+                                    <div class="bg-primary bg-opacity-10 text-primary rounded-circle d-flex align-items-center justify-content-center fw-bold font-monospace" style="width: 32px; height: 32px; font-size: 12px;">
+                                        @(user.FullName.Length > 0 ? user.FullName.Substring(0, 1).ToUpper() : "U")
+                                    </div>
+                                    <span class="fw-bold">@user.FullName</span>
+                                </div>
+                            </td>
+                            <td class="font-monospace small">@user.Email</td>
+                            <td>
+                                @foreach (var r in user.Roles)
+                                {
+                                    @if (r == "Admin")
+                                    {
+                                        <span class="badge bg-danger bg-opacity-10 text-danger font-monospace me-1">Admin</span>
+                                    }
+                                    else if (r == "Instructor")
+                                    {
+                                        <span class="badge bg-warning bg-opacity-10 text-warning font-monospace me-1">Instructor</span>
+                                    }
+                                    else if (r == "Teacher")
+                                    {
+                                        <span class="badge bg-info bg-opacity-10 text-info font-monospace me-1">Teacher</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary bg-opacity-10 text-secondary font-monospace me-1">Student</span>
+                                    }
+                                }
+                            </td>
+                            <td class="small font-monospace">@user.CreatedAtUtc.ToString("dd.MM.yyyy")</td>
+                            <td class="text-center">
+                                @if (user.IsLockedOut)
+                                {
+                                    <span class="badge bg-danger bg-opacity-10 text-danger fw-semibold px-2 py-0.5">Bloklanıb</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-success bg-opacity-10 text-success fw-semibold px-2 py-0.5">Aktiv</span>
+                                }
+                            </td>
+                            <td class="text-end pe-4">
+                                <div class="d-flex align-items-center justify-content-end gap-1.5">
+                                    <!-- Rol dəyiş düyməsi -->
+                                    <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-2.5" title="Rollarını dəyiş"
+                                            onclick="openRolesModal('@user.Id', '@user.FullName', '@string.Join(",", user.Roles)')">
+                                        <i class="fa-solid fa-shield"></i>
+                                    </button>
+
+                                    <!-- Şifrə sıfırla -->
+                                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-2.5" title="Şifrəni sıfırla"
+                                            onclick="openResetPasswordModal('@user.Id', '@user.FullName')">
+                                        <i class="fa-solid fa-key"></i>
+                                    </button>
+
+                                    <!-- Blokla / Blokdan çıxar -->
+                                    <form asp-action="ToggleLock" asp-route-id="@user.Id" method="post" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn @(user.IsLockedOut ? "btn-outline-success" : "btn-outline-warning") btn-sm rounded-pill px-2.5" title="@(user.IsLockedOut ? "Blokdan çıxar" : "Blokla")">
+                                            <i class="fa-solid @(user.IsLockedOut ? "fa-unlock" : "fa-lock")"></i>
+                                        </button>
+                                    </form>
+
+                                    <!-- Sil -->
+                                    <form asp-action="Delete" asp-route-id="@user.Id" method="post" class="d-inline" onsubmit="return confirm('Bu istifadəçini silmək istədiyinizdən əminsiniz?');">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-2.5" title="İstifadəçini sil">
+                                            <i class="fa-solid fa-trash"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Səhifələmə -->
+    @if (Model.Users.TotalPages > 1)
+    {
+        <div class="p-3 border-top d-flex align-items-center justify-content-between">
+            <span class="small text-muted">Cəmi: <strong>@Model.Users.TotalCount</strong> istifadəçi</span>
+            <ul class="pagination pagination-sm mb-0">
+                @for (int p = 1; p <= Model.Users.TotalPages; p++)
+                {
+                    <li class="page-item @(p == Model.Users.PageNumber ? "active" : "")">
+                        <a class="page-link" asp-action="Index" asp-route-pageNumber="@p" asp-route-search="@Model.Search" asp-route-role="@Model.Role">@p</a>
+                    </li>
+                }
+            </ul>
+        </div>
+    }
+</div>
+
+<!-- MODAL 1: YENİ İSTİFADƏÇİ YARAT -->
+<div class="modal fade" id="createUserModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-bottom-0 pb-0">
+                <h5 class="modal-title fw-bold">Yeni İstifadəçi Əlavə Et</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form asp-action="Create" method="post">
+                @Html.AntiForgeryToken()
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label asp-for="NewUser.FullName" class="form-label small fw-semibold">Ad və Soyad *</label>
+                        <input asp-for="NewUser.FullName" class="form-control rounded-3" placeholder="məs: Rəşad Əliyev" required />
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="NewUser.Email" class="form-label small fw-semibold">Email Ünvanı *</label>
+                        <input asp-for="NewUser.Email" type="email" class="form-control rounded-3" placeholder="email@pragma.edu.az" required />
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="NewUser.Password" class="form-label small fw-semibold">İlkin Şifrə *</label>
+                        <input asp-for="NewUser.Password" type="password" class="form-control rounded-3" required />
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="NewUser.Role" class="form-label small fw-semibold">İlkin Rol *</label>
+                        <select asp-for="NewUser.Role" class="form-select rounded-3">
+                            <option value="Student">Student (Tələbə)</option>
+                            <option value="Teacher">Teacher (Müəllim)</option>
+                            <option value="Instructor">Instructor (Baş Təlimçi)</option>
+                            <option value="Admin">Admin (İnzibatçı)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer border-top-0 pt-0">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Ləğv et</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4">Yarat</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL 2: ROLLAR TƏYİNATI -->
+<div class="modal fade" id="rolesModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-bottom-0 pb-0">
+                <h5 class="modal-title fw-bold">Rolların Təyini</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form asp-action="AssignRoles" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="rolesUserId" name="id" />
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <span class="text-muted small">İstifadəçi:</span>
+                        <div id="rolesUserName" class="fw-bold"></div>
+                    </div>
+
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" name="roles" value="Student" id="roleStudent">
+                        <label class="form-check-label fw-semibold" for="roleStudent">Student (Tələbə)</label>
+                    </div>
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" name="roles" value="Teacher" id="roleTeacher">
+                        <label class="form-check-label fw-semibold" for="roleTeacher">Teacher (Müəllim / Qrup rəhbəri)</label>
+                    </div>
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" name="roles" value="Instructor" id="roleInstructor">
+                        <label class="form-check-label fw-semibold" for="roleInstructor">Instructor (Kurs Müəllifi)</label>
+                    </div>
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" name="roles" value="Admin" id="roleAdmin">
+                        <label class="form-check-label fw-semibold text-danger" for="roleAdmin">Admin (Tam Sistem Səlahiyyəti)</label>
+                    </div>
+                </div>
+                <div class="modal-footer border-top-0 pt-0">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Ləğv et</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4">Rollarını Saxla</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL 3: ŞİFRƏ SIFIRLAMA -->
+<div class="modal fade" id="resetPasswordModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-bottom-0 pb-0">
+                <h5 class="modal-title fw-bold">Şifrənin Sıfırlanması 🔑</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form asp-action="ResetPassword" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="resetUserId" name="id" />
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <span class="text-muted small">İstifadəçi:</span>
+                        <div id="resetUserName" class="fw-bold"></div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Yeni Şifrə * (Minimum 6 simvol)</label>
+                        <input type="password" name="newPassword" class="form-control rounded-3" placeholder="Yeni şifrə..." required minlength="6" />
+                    </div>
+                </div>
+                <div class="modal-footer border-top-0 pt-0">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Ləğv et</button>
+                    <button type="submit" class="btn btn-warning rounded-pill px-4 fw-semibold">Şifrəni Dəyiş</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function openRolesModal(userId, fullName, rolesStr) {
+            document.getElementById('rolesUserId').value = userId;
+            document.getElementById('rolesUserName').textContent = fullName;
+
+            const roles = rolesStr ? rolesStr.split(',') : [];
+            document.getElementById('roleStudent').checked = roles.includes('Student');
+            document.getElementById('roleTeacher').checked = roles.includes('Teacher');
+            document.getElementById('roleInstructor').checked = roles.includes('Instructor');
+            document.getElementById('roleAdmin').checked = roles.includes('Admin');
+
+            var modal = new bootstrap.Modal(document.getElementById('rolesModal'));
+            modal.show();
+        }
+
+        function openResetPasswordModal(userId, fullName) {
+            document.getElementById('resetUserId').value = userId;
+            document.getElementById('resetUserName').textContent = fullName;
+
+            var modal = new bootstrap.Modal(document.getElementById('resetPasswordModal'));
+            modal.show();
+        }
+    </script>
+}

@@ -65,4 +65,61 @@ public class CategoriesController : Controller
 
         return RedirectToAction(nameof(Index));
     }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(EditCategoryViewModel model)
+    {
+        if (!ModelState.IsValid)
+        {
+            if (TempData != null) TempData["Error"] = "Kateqoriya məlumatları natamamdır.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var translations = new List<CategoryTranslationDto>
+        {
+            new("az", model.Name.Trim(), model.Description?.Trim())
+        };
+        if (!string.IsNullOrWhiteSpace(model.NameEn))
+            translations.Add(new("en", model.NameEn.Trim(), model.DescriptionEn?.Trim()));
+        if (!string.IsNullOrWhiteSpace(model.NameRu))
+            translations.Add(new("ru", model.NameRu.Trim(), model.DescriptionRu?.Trim()));
+
+        var dto = new CreateCategoryDto(
+            Name: model.Name.Trim(),
+            Description: model.Description?.Trim(),
+            IconName: model.IconName?.Trim(),
+            SortOrder: model.SortOrder,
+            Translations: translations
+        );
+
+        var success = await _apiClient.UpdateCategoryAsync(model.Id, dto);
+        if (success)
+        {
+            if (TempData != null) TempData["Success"] = $"'{model.Name}' kateqoriyası uğurla yeniləndi!";
+        }
+        else
+        {
+            if (TempData != null) TempData["Error"] = "Kateqoriya yenilənərkən xəta baş verdi.";
+        }
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delete(Guid id)
+    {
+        var (success, errorMessage) = await _apiClient.DeleteCategoryAsync(id);
+        if (success)
+        {
+            if (TempData != null) TempData["Success"] = "Kateqoriya uğurla silindi.";
+        }
+        else
+        {
+            if (TempData != null) TempData["Error"] = errorMessage ?? "Bu kateqoriyaya bağlı aktiv kurslar mövcuddur. Silinə bilməz.";
+        }
+
+        return RedirectToAction(nameof(Index));
+    }
 }
