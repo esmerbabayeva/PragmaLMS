@@ -15,10 +15,15 @@ public class UserLookupService : IUserLookupService
 
     public async Task<UserBasicInfoDto?> GetUserByIdAsync(Guid userId, CancellationToken ct = default)
     {
+        var now = DateTime.UtcNow;
         var user = await _context.Users
             .AsNoTracking()
             .Where(u => u.Id == userId)
-            .Select(u => new UserBasicInfoDto(u.Id, u.FullName, u.Email ?? string.Empty))
+            .Select(u => new UserBasicInfoDto(
+                u.Id,
+                u.FullName,
+                u.Email ?? string.Empty,
+                u.IsPro && (u.ProExpiresAtUtc == null || u.ProExpiresAtUtc > now)))
             .FirstOrDefaultAsync(ct);
 
         return user;
@@ -30,10 +35,15 @@ public class UserLookupService : IUserLookupService
         if (idList.Count == 0)
             return new Dictionary<Guid, UserBasicInfoDto>();
 
+        var now = DateTime.UtcNow;
         var users = await _context.Users
             .AsNoTracking()
             .Where(u => idList.Contains(u.Id))
-            .Select(u => new UserBasicInfoDto(u.Id, u.FullName, u.Email ?? string.Empty))
+            .Select(u => new UserBasicInfoDto(
+                u.Id,
+                u.FullName,
+                u.Email ?? string.Empty,
+                u.IsPro && (u.ProExpiresAtUtc == null || u.ProExpiresAtUtc > now)))
             .ToDictionaryAsync(u => u.Id, u => u, ct);
 
         return users;

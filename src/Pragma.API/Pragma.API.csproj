@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -6,6 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);1591;AV0013;AV0015;AV0029;AV0030</NoWarn>
+    <UserSecretsId>82be14d1-d4cd-4539-bc1c-81688a1d16aa</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>

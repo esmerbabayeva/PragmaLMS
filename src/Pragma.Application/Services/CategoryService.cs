@@ -76,6 +76,10 @@ public class CategoryService : ICategoryService
     {
         var name = dto.Name.Trim();
         var slug = GenerateSlug(name);
+        if (await _context.Categories.AnyAsync(c => c.Slug == slug && !c.IsDeleted, ct))
+        {
+            slug = $"{slug}-{Guid.NewGuid().ToString()[..6]}";
+        }
 
         var category = new Category
         {
@@ -136,7 +140,12 @@ public class CategoryService : ICategoryService
 
         var name = dto.Name.Trim();
         category.Name = name;
-        category.Slug = GenerateSlug(name);
+        var updatedSlug = GenerateSlug(name);
+        if (await _context.Categories.AnyAsync(c => c.Slug == updatedSlug && c.Id != id && !c.IsDeleted, ct))
+        {
+            updatedSlug = $"{updatedSlug}-{Guid.NewGuid().ToString()[..6]}";
+        }
+        category.Slug = updatedSlug;
         category.Description = dto.Description?.Trim();
         category.IconName = dto.IconName?.Trim();
         category.SortOrder = dto.SortOrder;

@@ -42,7 +42,7 @@ public class CategoryIntegrationTests : IClassFixture<CustomWebApplicationFactor
     [Fact]
     public async Task PostCategory_AsAdmin_Returns201Created_AndGetByIdReturnsTranslations()
     {
-        var adminToken = await LoginAsync("admin@pragma.edu.az", "PragmaAdmin2026!");
+        var adminToken = await LoginAsync("admin@pragma.edu.az", CustomWebApplicationFactory.TestAdminPassword);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
 
         var createDto = new CreateCategoryDto(
@@ -97,7 +97,7 @@ public class CategoryIntegrationTests : IClassFixture<CustomWebApplicationFactor
     [Fact]
     public async Task PostCategory_AsStudent_Returns403Forbidden()
     {
-        var studentToken = await LoginAsync("student@pragma.edu.az", "Password123!");
+        var studentToken = await LoginAsync("student@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", studentToken);
 
         var createDto = new CreateCategoryDto("İcazəsiz", null, null, 1);
@@ -110,7 +110,7 @@ public class CategoryIntegrationTests : IClassFixture<CustomWebApplicationFactor
     [Fact]
     public async Task PutCategory_AsAdmin_WhenValid_Returns200Ok_AndUpdatesCategory()
     {
-        var adminToken = await LoginAsync("admin@pragma.edu.az", "PragmaAdmin2026!");
+        var adminToken = await LoginAsync("admin@pragma.edu.az", CustomWebApplicationFactory.TestAdminPassword);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
 
         // 1. Kateqoriya yarat
@@ -149,7 +149,7 @@ public class CategoryIntegrationTests : IClassFixture<CustomWebApplicationFactor
     [Fact]
     public async Task PutCategory_AsAdmin_WhenNotFound_Returns404ProblemDetails()
     {
-        var adminToken = await LoginAsync("admin@pragma.edu.az", "PragmaAdmin2026!");
+        var adminToken = await LoginAsync("admin@pragma.edu.az", CustomWebApplicationFactory.TestAdminPassword);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
 
         var nonExistentId = Guid.NewGuid();
@@ -168,7 +168,7 @@ public class CategoryIntegrationTests : IClassFixture<CustomWebApplicationFactor
     [Fact]
     public async Task DeleteCategory_AsAdmin_WhenNoLinkedCourses_ReturnsSuccess_AndCategoryIsNoLongerReturned()
     {
-        var adminToken = await LoginAsync("admin@pragma.edu.az", "PragmaAdmin2026!");
+        var adminToken = await LoginAsync("admin@pragma.edu.az", CustomWebApplicationFactory.TestAdminPassword);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
 
         // 1. Kursu olmayan kateqoriya yarat
@@ -191,7 +191,7 @@ public class CategoryIntegrationTests : IClassFixture<CustomWebApplicationFactor
     [Fact]
     public async Task DeleteCategory_AsAdmin_WhenHasLinkedCourses_Returns409ConflictProblemDetails()
     {
-        var adminToken = await LoginAsync("admin@pragma.edu.az", "PragmaAdmin2026!");
+        var adminToken = await LoginAsync("admin@pragma.edu.az", CustomWebApplicationFactory.TestAdminPassword);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
 
         // 1. Kateqoriya yarat
@@ -229,7 +229,7 @@ public class CategoryIntegrationTests : IClassFixture<CustomWebApplicationFactor
     public async Task PutCategory_And_DeleteCategory_AsInstructorTeacherOrStudent_Returns403Forbidden()
     {
         // 1. Admin kimi kateqoriya yarat
-        var adminToken = await LoginAsync("admin@pragma.edu.az", "PragmaAdmin2026!");
+        var adminToken = await LoginAsync("admin@pragma.edu.az", CustomWebApplicationFactory.TestAdminPassword);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
 
         var createDto = new CreateCategoryDto("Yetki Test Cat", null, null, 1);
@@ -239,7 +239,7 @@ public class CategoryIntegrationTests : IClassFixture<CustomWebApplicationFactor
         var updateDto = new UpdateCategoryDto("Yetkisiz Dəyişiklik", null, null, 1);
 
         // 2. Instructor kimi PUT və DELETE etməyə cəhd et -> 403 (RequireAdmin siyasəti Admin tələb edir)
-        var instructorToken = await LoginAsync("instructor@pragma.edu.az", "Password123!");
+        var instructorToken = await LoginAsync("instructor@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", instructorToken);
 
         var instructorPutResponse = await _client.PutAsJsonAsync($"/api/categories/{categoryId}", updateDto);
@@ -249,7 +249,7 @@ public class CategoryIntegrationTests : IClassFixture<CustomWebApplicationFactor
         instructorDeleteResponse.StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
         // 3. Müəllim (Teacher) kimi PUT və DELETE etməyə cəhd et -> 403
-        var teacherToken = await LoginAsync("teacher@pragma.edu.az", "Password123!");
+        var teacherToken = await LoginAsync("teacher@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", teacherToken);
 
         var teacherPutResponse = await _client.PutAsJsonAsync($"/api/categories/{categoryId}", updateDto);
@@ -259,7 +259,7 @@ public class CategoryIntegrationTests : IClassFixture<CustomWebApplicationFactor
         teacherDeleteResponse.StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
         // 4. Tələbə (Student) kimi PUT və DELETE etməyə cəhd et -> 403
-        var studentToken = await LoginAsync("student@pragma.edu.az", "Password123!");
+        var studentToken = await LoginAsync("student@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", studentToken);
 
         var studentPutResponse = await _client.PutAsJsonAsync($"/api/categories/{categoryId}", updateDto);
@@ -274,7 +274,7 @@ public class CategoryIntegrationTests : IClassFixture<CustomWebApplicationFactor
     [Fact]
     public async Task PostCategory_And_PutCategory_WithInvalidDto_Returns400BadRequestProblemDetails()
     {
-        var adminToken = await LoginAsync("admin@pragma.edu.az", "PragmaAdmin2026!");
+        var adminToken = await LoginAsync("admin@pragma.edu.az", CustomWebApplicationFactory.TestAdminPassword);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
 
         // 1. Ad çox qısa (< 2 simvol)

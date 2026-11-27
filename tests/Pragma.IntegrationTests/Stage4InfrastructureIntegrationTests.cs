@@ -30,7 +30,7 @@ public class Stage4InfrastructureIntegrationTests : IClassFixture<CustomWebAppli
     public async Task Student_AttemptingToUpdateFinalDeadline_Returns403Forbidden()
     {
         // 1. Tələbə kimi daxil ol
-        var studentToken = await LoginAsync("student@pragma.edu.az", "Password123!");
+        var studentToken = await LoginAsync("student@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
 
         // 2. Final layihə müddətini dəyişməyə cəhd et
         var cohortId = Guid.NewGuid();
@@ -50,7 +50,7 @@ public class Stage4InfrastructureIntegrationTests : IClassFixture<CustomWebAppli
     public async Task Teacher_AttemptingToSubmitFinalProject_Returns403Forbidden()
     {
         // 1. Müəllim kimi daxil ol
-        var teacherToken = await LoginAsync("teacher@pragma.edu.az", "Password123!");
+        var teacherToken = await LoginAsync("teacher@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
 
         // 2. Tələbə kimi final layihə təhvil verməyə cəhd et
         var cohortId = Guid.NewGuid();

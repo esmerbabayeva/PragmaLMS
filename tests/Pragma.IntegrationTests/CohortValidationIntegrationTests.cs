@@ -20,7 +20,7 @@ public class CohortValidationIntegrationTests : IClassFixture<CustomWebApplicati
 
     private async Task<string> LoginAsAdminAsync()
     {
-        var loginResponse = await _client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto("admin@pragma.edu.az", "PragmaAdmin2026!"));
+        var loginResponse = await _client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto("admin@pragma.edu.az", CustomWebApplicationFactory.TestAdminPassword));
         loginResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         var tokenResult = await loginResponse.Content.ReadFromJsonAsync<TokenResultDto>();
         tokenResult.Should().NotBeNull();

@@ -50,7 +50,7 @@ public class ClosedXMLExcelExporter : IExcelExporter
             return Result<ExcelFileResult>.Failure(Error.NotFound("Kurs tapılmadı."));
 
         var isAdmin = _currentUserService.IsInRole(UserRoles.Admin);
-        var isInstructorOwner = _currentUserService.IsInRole(UserRoles.Instructor) && course.InstructorId == currentUserId.Value;
+        var isInstructorOwner = (_currentUserService.IsInRole(UserRoles.Instructor) || _currentUserService.IsInRole(UserRoles.Teacher)) && course.InstructorId == currentUserId.Value;
 
         if (!isAdmin && !isInstructorOwner)
             return Result<ExcelFileResult>.Failure(Error.Forbidden("Bu kursun qiymət cədvəlini ixrac etmək səlahiyyətiniz yoxdur."));

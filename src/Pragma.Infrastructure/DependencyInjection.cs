@@ -42,14 +42,15 @@ public static class DependencyInjection
 
         services.AddScoped<IAppDbContext>(provider => provider.GetRequiredService<AppDbContext>());
 
-        // 2. ASP.NET Identity (Guid əsaslı)
+        // 2. ASP.NET Identity (Guid əsaslı) - Vahid PasswordPolicy siyasəti
         services.AddIdentity<ApplicationUser, ApplicationRole>(options =>
         {
-            options.Password.RequireDigit = false;
-            options.Password.RequireLowercase = false;
-            options.Password.RequireUppercase = false;
-            options.Password.RequireNonAlphanumeric = false;
-            options.Password.RequiredLength = 6;
+            options.Password.RequireDigit = PasswordPolicy.RequireDigit;
+            options.Password.RequireLowercase = PasswordPolicy.RequireLowercase;
+            options.Password.RequireUppercase = PasswordPolicy.RequireUppercase;
+            options.Password.RequireNonAlphanumeric = PasswordPolicy.RequireNonAlphanumeric;
+            options.Password.RequiredLength = PasswordPolicy.RequiredLength;
+            options.Password.RequiredUniqueChars = 1;
             options.User.RequireUniqueEmail = true;
         })
         .AddEntityFrameworkStores<AppDbContext>()
@@ -104,10 +105,37 @@ public static class DependencyInjection
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IAuditLogService, AuditLogService>();
         services.AddScoped<IAdminService, AdminService>();
+        services.AddScoped<ISubscriptionService, SubscriptionService>();
+
+        services.AddScoped<JitsiLiveRoomProvider>();
+        services.AddHttpClient<DailyLiveRoomProvider>(client =>
+        {
+            client.BaseAddress = new Uri("https://api.daily.co/v1/");
+            client.Timeout = TimeSpan.FromSeconds(30);
+        });
+
+        var liveProvider = configuration["LiveSessions:Provider"]?.Trim().ToLowerInvariant();
+        var dailyApiKey = configuration["Daily:ApiKey"] ?? Environment.GetEnvironmentVariable("DAILY_API_KEY");
+
+        if (liveProvider == "daily" || (liveProvider != "jitsi" && !string.IsNullOrWhiteSpace(dailyApiKey)))
+        {
+            services.AddHttpClient<ILiveRoomProvider, DailyLiveRoomProvider>(client =>
+            {
+                client.BaseAddress = new Uri("https://api.daily.co/v1/");
+                client.Timeout = TimeSpan.FromSeconds(30);
+            });
+        }
+        else
+        {
+            services.AddScoped<ILiveRoomProvider, JitsiLiveRoomProvider>();
+        }
 
         var aiSettings = new AiSettings
         {
-            GeminiApiKey = configuration["Gemini:ApiKey"]
+            Provider = configuration["Ai:Provider"] ?? "Gemini",
+            GeminiApiKey = configuration["Gemini:ApiKey"] ?? configuration["Ai:GeminiApiKey"],
+            Local7BEndpoint = configuration["Ai:Local7BEndpoint"] ?? "http://localhost:11434/api/generate",
+            Local7BModel = configuration["Ai:Local7BModel"] ?? "llama3:8b"
         };
         services.AddSingleton(aiSettings);
 

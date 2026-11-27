@@ -33,7 +33,7 @@ public abstract class BaseApiController : ControllerBase
         {
             Title = error.Code,
             Detail = error.Message,
-            Instance = HttpContext.Request.Path
+            Instance = HttpContext?.Request?.Path
         };
 
         return error.Type switch

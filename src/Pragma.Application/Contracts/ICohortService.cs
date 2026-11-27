@@ -69,6 +69,14 @@ public interface ICohortService
         bool isAdmin,
         CancellationToken ct = default);
 
+    Task<Result<bool>> ReinstateStudentAsync(
+        Guid cohortId,
+        Guid studentId,
+        string reason,
+        Guid currentUserId,
+        bool isAdmin,
+        CancellationToken ct = default);
+
     Task<Result<IReadOnlyCollection<CohortStudentDto>>> GetCohortStudentsAsync(
         Guid cohortId,
         Guid currentUserId,

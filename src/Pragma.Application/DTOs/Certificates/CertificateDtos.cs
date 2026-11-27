@@ -61,3 +61,17 @@ public record CertificateFileResult(
     string ContentType,
     string FileName
 );
+
+public record CertificateAdminListItemDto(
+    Guid Id,
+    string CertificateCode,
+    string StudentName,
+    string StudentEmail,
+    string CourseTitle,
+    string? CohortName,
+    CertificateType Type,
+    DateTime IssueDate,
+    bool IsRevoked,
+    string? RevocationReason,
+    DateTime? RevocationDate
+);

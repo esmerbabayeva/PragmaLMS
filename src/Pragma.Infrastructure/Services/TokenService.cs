@@ -30,6 +30,12 @@ public class TokenService : ITokenService
         _configuration = configuration;
     }
 
+    private string GetSecretKey()
+    {
+        var env = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Production";
+        return JwtKeyValidator.ValidateAndGetKey(_configuration["Jwt:SecretKey"], env);
+    }
+
     private int GetPasswordlessExpiryMinutes()
     {
         // Google/OTP və token fırlanması (refresh) üçün təhlükəsizlik standartı: 15 dəqiqə
@@ -52,9 +58,7 @@ public class TokenService : ITokenService
         int? customExpiryMinutes = null,
         CancellationToken cancellationToken = default)
     {
-        var secretKey = string.IsNullOrWhiteSpace(_configuration["Jwt:SecretKey"])
-            ? JwtKeyValidator.DefaultFallbackKey
-            : _configuration["Jwt:SecretKey"]!;
+        var secretKey = GetSecretKey();
         var issuer = _configuration["Jwt:Issuer"] ?? "PragmaAPI";
         var audience = _configuration["Jwt:Audience"] ?? "PragmaClient";
 
@@ -105,6 +109,9 @@ public class TokenService : ITokenService
         _context.RefreshTokens.Add(refreshTokenEntity);
         await _context.SaveChangesAsync(cancellationToken);
 
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+        var isPro = user != null && user.IsPro && (user.ProExpiresAtUtc == null || user.ProExpiresAtUtc > DateTime.UtcNow);
+
         var nameParts = fullName.Split(' ', 2);
         var userDto = new UserDto(
             Id: userId,
@@ -112,8 +119,9 @@ public class TokenService : ITokenService
             FirstName: nameParts[0],
             LastName: nameParts.Length > 1 ? nameParts[1] : string.Empty,
             FullName: fullName,
-            ProfilePictureUrl: null,
-            Roles: roles);
+            ProfilePictureUrl: user?.ProfilePictureUrl,
+            Roles: roles,
+            IsPro: isPro);
 
         return new TokenResultDto(
             AccessToken: accessToken,
@@ -192,9 +200,7 @@ public class TokenService : ITokenService
 
         var roles = await _userManager.GetRolesAsync(user);
 
-        var secretKey = string.IsNullOrWhiteSpace(_configuration["Jwt:SecretKey"])
-            ? JwtKeyValidator.DefaultFallbackKey
-            : _configuration["Jwt:SecretKey"]!;
+        var secretKey = GetSecretKey();
         var issuer = _configuration["Jwt:Issuer"] ?? "PragmaAPI";
         var audience = _configuration["Jwt:Audience"] ?? "PragmaClient";
 
@@ -228,6 +234,7 @@ public class TokenService : ITokenService
 
         var newAccessToken = new JwtSecurityTokenHandler().WriteToken(jwt);
 
+        var isPro = user.IsPro && (user.ProExpiresAtUtc == null || user.ProExpiresAtUtc > DateTime.UtcNow);
         var userDto = new UserDto(
             Id: user.Id,
             Email: user.Email ?? string.Empty,
@@ -235,7 +242,8 @@ public class TokenService : ITokenService
             LastName: user.LastName,
             FullName: user.FullName,
             ProfilePictureUrl: user.ProfilePictureUrl,
-            Roles: roles);
+            Roles: roles,
+            IsPro: isPro);
 
         return Result<TokenResultDto>.Success(new TokenResultDto(
             AccessToken: newAccessToken,

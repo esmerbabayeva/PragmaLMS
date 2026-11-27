@@ -352,6 +352,12 @@ public class QuizService : IQuizService
             return Result<QuizResultDto>.Failure(Error.NotFound("Quiz.NotFound", "Quiz tapılmadı."));
         }
 
+        var canAccess = await _accessService.CanAccessLessonAsync(quiz.LessonId, studentId, cancellationToken);
+        if (!canAccess)
+        {
+            return Result<QuizResultDto>.Failure(Error.Forbidden("Quiz.Forbidden", "Bu quiz-i təhvil vermək üçün kursa aktiv giriş icazəniz olmalıdır."));
+        }
+
         var attemptCount = await _context.QuizAttempts
             .CountAsync(a => a.QuizId == quizId && a.StudentId == studentId && a.Status == QuizAttemptStatus.Completed, cancellationToken);
 

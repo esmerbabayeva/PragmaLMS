@@ -132,6 +132,10 @@ public record EnrollStudentInCohortDto(
     Guid StudentId
 );
 
+public record ReinstateStudentDto(
+    string Reason
+);
+
 public record CohortStudentDto(
     Guid StudentId,
     string FullName,

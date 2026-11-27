@@ -69,6 +69,20 @@ public class LessonQaService : ILessonQaService
             if (hasActiveCohortEnrollment) return true;
         }
 
+        var course = await _context.Courses
+            .AsNoTracking()
+            .FirstOrDefaultAsync(c => c.Id == courseId && !c.IsDeleted, ct);
+
+        // Pro kursdursa, aktiv Pro abunəliyi tələb olunur
+        if (course != null && course.IsPro)
+        {
+            var userInfo = await _userLookup.GetUserByIdAsync(userId, ct);
+            if (userInfo == null || !userInfo.IsPro)
+            {
+                return false;
+            }
+        }
+
         var hasActiveEnrollment = await _context.Enrollments
             .AsNoTracking()
             .AnyAsync(e => e.CourseId == courseId && e.StudentId == userId && !e.IsDeleted, ct);

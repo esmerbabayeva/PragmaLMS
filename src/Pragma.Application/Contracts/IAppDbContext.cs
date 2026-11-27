@@ -40,6 +40,7 @@ public interface IAppDbContext
     DbSet<QuizTemplate> QuizTemplates { get; }
     DbSet<QuizAssignment> QuizAssignments { get; }
     DbSet<FinalSubmission> FinalSubmissions { get; }
+    DbSet<LiveSession> LiveSessions { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

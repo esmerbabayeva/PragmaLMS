@@ -4,6 +4,7 @@ using Pragma.Application.Common;
 using Pragma.Application.Contracts;
 using Pragma.Application.DTOs.Courses;
 using Pragma.Application.DTOs.Enrollments;
+using Pragma.Application.DTOs.Lessons;
 using Pragma.Application.DTOs.Modules;
 using Pragma.Domain.Enums;
 
@@ -162,6 +163,96 @@ public class CoursesController : BaseApiController
 
         var isAdmin = _currentUserService.IsInRole(UserRoles.Admin);
         var result = await _courseService.UnpublishCourseAsync(id, currentUserId.Value, isAdmin, cancellationToken);
+        return HandleResult(result);
+    }
+
+    /// <summary>
+    /// Kursa yeni fəsil (modul) əlavə edir (Admin və Moderator üçün).
+    /// </summary>
+    [Authorize(Policy = AuthorizationPolicies.CanManageCourses)]
+    [HttpPost("{id:guid}/modules")]
+    public async Task<ActionResult<Guid>> CreateModule(Guid id, [FromBody] CreateModuleDto dto, CancellationToken cancellationToken)
+    {
+        var currentUserId = _currentUserService.UserId;
+        if (!currentUserId.HasValue) return Unauthorized();
+
+        var isAdmin = _currentUserService.IsInRole(UserRoles.Admin);
+        var result = await _courseService.CreateModuleAsync(id, dto, currentUserId.Value, isAdmin, cancellationToken);
+        return HandleResult(result);
+    }
+
+    /// <summary>
+    /// Fəsil (modul) məlumatlarını yeniləyir (Admin və Moderator üçün).
+    /// </summary>
+    [Authorize(Policy = AuthorizationPolicies.CanManageCourses)]
+    [HttpPut("{id:guid}/modules/{moduleId:guid}")]
+    public async Task<ActionResult> UpdateModule(Guid id, Guid moduleId, [FromBody] UpdateModuleDto dto, CancellationToken cancellationToken)
+    {
+        var currentUserId = _currentUserService.UserId;
+        if (!currentUserId.HasValue) return Unauthorized();
+
+        var isAdmin = _currentUserService.IsInRole(UserRoles.Admin);
+        var result = await _courseService.UpdateModuleAsync(id, moduleId, dto, currentUserId.Value, isAdmin, cancellationToken);
+        return HandleResult(result);
+    }
+
+    /// <summary>
+    /// Fəsli (modul) silir (Soft delete, Admin və Moderator üçün).
+    /// </summary>
+    [Authorize(Policy = AuthorizationPolicies.CanManageCourses)]
+    [HttpDelete("{id:guid}/modules/{moduleId:guid}")]
+    public async Task<ActionResult> DeleteModule(Guid id, Guid moduleId, CancellationToken cancellationToken)
+    {
+        var currentUserId = _currentUserService.UserId;
+        if (!currentUserId.HasValue) return Unauthorized();
+
+        var isAdmin = _currentUserService.IsInRole(UserRoles.Admin);
+        var result = await _courseService.DeleteModuleAsync(id, moduleId, currentUserId.Value, isAdmin, cancellationToken);
+        return HandleResult(result);
+    }
+
+    /// <summary>
+    /// Fəslə yeni dərs əlavə edir (Admin və Moderator üçün).
+    /// </summary>
+    [Authorize(Policy = AuthorizationPolicies.CanManageCourses)]
+    [HttpPost("{id:guid}/modules/{moduleId:guid}/lessons")]
+    public async Task<ActionResult<Guid>> CreateLesson(Guid id, Guid moduleId, [FromBody] CreateLessonDto dto, CancellationToken cancellationToken)
+    {
+        var currentUserId = _currentUserService.UserId;
+        if (!currentUserId.HasValue) return Unauthorized();
+
+        var isAdmin = _currentUserService.IsInRole(UserRoles.Admin);
+        var result = await _courseService.CreateLessonAsync(id, moduleId, dto, currentUserId.Value, isAdmin, cancellationToken);
+        return HandleResult(result);
+    }
+
+    /// <summary>
+    /// Dərs məlumatlarını yeniləyir (Admin və Moderator üçün).
+    /// </summary>
+    [Authorize(Policy = AuthorizationPolicies.CanManageCourses)]
+    [HttpPut("{id:guid}/modules/{moduleId:guid}/lessons/{lessonId:guid}")]
+    public async Task<ActionResult> UpdateLesson(Guid id, Guid moduleId, Guid lessonId, [FromBody] UpdateLessonDto dto, CancellationToken cancellationToken)
+    {
+        var currentUserId = _currentUserService.UserId;
+        if (!currentUserId.HasValue) return Unauthorized();
+
+        var isAdmin = _currentUserService.IsInRole(UserRoles.Admin);
+        var result = await _courseService.UpdateLessonAsync(id, moduleId, lessonId, dto, currentUserId.Value, isAdmin, cancellationToken);
+        return HandleResult(result);
+    }
+
+    /// <summary>
+    /// Dərsi silir (Soft delete, Admin və Moderator üçün).
+    /// </summary>
+    [Authorize(Policy = AuthorizationPolicies.CanManageCourses)]
+    [HttpDelete("{id:guid}/modules/{moduleId:guid}/lessons/{lessonId:guid}")]
+    public async Task<ActionResult> DeleteLesson(Guid id, Guid moduleId, Guid lessonId, CancellationToken cancellationToken)
+    {
+        var currentUserId = _currentUserService.UserId;
+        if (!currentUserId.HasValue) return Unauthorized();
+
+        var isAdmin = _currentUserService.IsInRole(UserRoles.Admin);
+        var result = await _courseService.DeleteLessonAsync(id, moduleId, lessonId, currentUserId.Value, isAdmin, cancellationToken);
         return HandleResult(result);
     }
 

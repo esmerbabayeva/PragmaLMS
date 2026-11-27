@@ -90,7 +90,8 @@ public class AdminMvcIntegrationTests : IClassFixture<AdminMvcWebApplicationFact
         var token = ExtractAntiForgeryToken(html);
 
         // 2. Mock API client to return Teacher role (not Admin)
-        _factory.ApiClientMock.Setup(x => x.LoginAsync("teacher@pragma.edu.az", "TestPassword123!", It.IsAny<CancellationToken>()))
+        var testPassword = $"TestPw!{Guid.NewGuid():N}1a";
+        _factory.ApiClientMock.Setup(x => x.LoginAsync("teacher@pragma.edu.az", testPassword, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new AuthResponseDto(
                 "fake-teacher-jwt",
                 120,
@@ -109,7 +110,7 @@ public class AdminMvcIntegrationTests : IClassFixture<AdminMvcWebApplicationFact
         var postContent = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["Email"] = "teacher@pragma.edu.az",
-            ["Password"] = "TestPassword123!",
+            ["Password"] = testPassword,
             ["__RequestVerificationToken"] = token
         });
 

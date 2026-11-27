@@ -8,6 +8,7 @@ namespace Pragma.UnitTests;
 
 public class RegisterRequestValidatorTests
 {
+    private static readonly string RuntimeValidPassword = $"TestDef!{Guid.NewGuid():N}1a";
     private readonly RegisterRequestValidator _validator = new();
 
     [Fact]
@@ -17,7 +18,7 @@ public class RegisterRequestValidatorTests
             FirstName: "Murad",
             LastName: "Hüseynov",
             Email: "murad@pragma.az",
-            Password: "Password123!"
+            Password: RuntimeValidPassword
         );
 
         var result = _validator.Validate(dto);
@@ -33,8 +34,8 @@ public class RegisterRequestValidatorTests
             FirstName: "Murad",
             LastName: "Hüseynov",
             Email: "murad@pragma.az",
-            Password: "Password123!",
-            ConfirmPassword: "Password123!",
+            Password: RuntimeValidPassword,
+            ConfirmPassword: RuntimeValidPassword,
             Role: UserRoles.Student
         );
 
@@ -55,7 +56,7 @@ public class RegisterRequestValidatorTests
             FirstName: "Murad",
             LastName: "Hüseynov",
             Email: "murad@pragma.az",
-            Password: "Password123!",
+            Password: RuntimeValidPassword,
             Role: attemptedRole
         );
 
@@ -89,7 +90,7 @@ public class RegisterRequestValidatorTests
             FirstName: "Murad",
             LastName: "Hüseynov",
             Email: "murad@pragma.az",
-            Password: "password123!"
+            Password: $"noupper!{Guid.NewGuid():N}1".ToLowerInvariant()
         );
 
         var result = _validator.Validate(dto);
@@ -105,7 +106,7 @@ public class RegisterRequestValidatorTests
             FirstName: "Murad",
             LastName: "Hüseynov",
             Email: "murad@pragma.az",
-            Password: "PASSWORD123!"
+            Password: $"NOLOWER!{Guid.NewGuid():N}1".ToUpperInvariant()
         );
 
         var result = _validator.Validate(dto);
@@ -137,7 +138,7 @@ public class RegisterRequestValidatorTests
             FirstName: "Murad",
             LastName: "Hüseynov",
             Email: "murad@pragma.az",
-            Password: "Password123"
+            Password: $"NoSpecial{Guid.NewGuid():N}1A"
         );
 
         var result = _validator.Validate(dto);
@@ -175,8 +176,8 @@ public class RegisterRequestValidatorTests
             FirstName: "Murad",
             LastName: "Hüseynov",
             Email: "murad@pragma.az",
-            Password: "Password123!",
-            ConfirmPassword: "DifferentPassword123!"
+            Password: RuntimeValidPassword,
+            ConfirmPassword: $"DiffPw!{Guid.NewGuid():N}1a"
         );
 
         var result = _validator.Validate(dto);

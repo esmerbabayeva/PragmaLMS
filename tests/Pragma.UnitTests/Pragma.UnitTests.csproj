@@ -29,6 +29,8 @@
     <ProjectReference Include="..\..\src\Pragma.Domain\Pragma.Domain.csproj" />
     <ProjectReference Include="..\..\src\Pragma.Application\Pragma.Application.csproj" />
     <ProjectReference Include="..\..\src\Pragma.Infrastructure\Pragma.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Pragma.Admin\Pragma.Admin.csproj" />
+    <ProjectReference Include="..\..\src\Pragma.API\Pragma.API.csproj" />
   </ItemGroup>
 
 </Project>

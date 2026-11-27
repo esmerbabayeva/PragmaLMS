@@ -12,4 +12,5 @@ public interface ICertificateService
     Task<Result<IReadOnlyCollection<CohortStudentEligibilityDto>>> GetCohortCertificateEligibilityAsync(Guid cohortId, Guid currentUserId, bool isAdmin, CancellationToken cancellationToken = default);
     Task<Result<int>> IssueCohortCertificatesAsync(Guid cohortId, Guid currentUserId, bool isAdmin, CancellationToken cancellationToken = default);
     Task<Result<bool>> RevokeCertificateAsync(string code, string reason, Guid adminUserId, CancellationToken cancellationToken = default);
+    Task<PagedResult<CertificateAdminListItemDto>> GetCertificatesAsync(string? search = null, bool? isRevoked = null, int pageNumber = 1, int pageSize = 20, CancellationToken cancellationToken = default);
 }

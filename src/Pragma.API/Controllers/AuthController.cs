@@ -59,14 +59,68 @@ public class AuthController : BaseApiController
         var validationResult = await _registerValidator.ValidateAsync(request);
         if (!validationResult.IsValid)
         {
-            var errors = string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage));
-            return HandleResult(Result<AuthResponseDto>.Failure(Error.Validation("Auth.ValidationFailed", errors)));
+            var problemDetails = new ValidationProblemDetails
+            {
+                Status = StatusCodes.Status400BadRequest,
+                Title = "Validation Error",
+                Detail = "Daxil edilən məlumatlarda uyğunsuzluq var.",
+                Instance = HttpContext.Request.Path
+            };
+
+            foreach (var failure in validationResult.Errors)
+            {
+                var fieldName = failure.PropertyName;
+                var formattedError = string.IsNullOrWhiteSpace(failure.ErrorCode) || failure.ErrorCode == failure.ErrorMessage
+                    ? failure.ErrorMessage
+                    : $"{failure.ErrorCode}: {failure.ErrorMessage}";
+
+                if (problemDetails.Errors.TryGetValue(fieldName, out var existing))
+                {
+                    problemDetails.Errors[fieldName] = existing.Append(formattedError).ToArray();
+                }
+                else
+                {
+                    problemDetails.Errors[fieldName] = new[] { formattedError };
+                }
+            }
+
+            problemDetails.Extensions["traceId"] = HttpContext.TraceIdentifier;
+            return BadRequest(problemDetails);
+        }
+
+        // Təhlükəsizlik qaydası: İctimai qeydiyyat yalnız Student yaradır.
+        // Role Student-dən fərqli göndərilərsə 400 Bad Request qaytarılır.
+        if (!string.IsNullOrWhiteSpace(request.Role) && !string.Equals(request.Role, UserRoles.Student, StringComparison.OrdinalIgnoreCase))
+        {
+            var problemDetails = new ValidationProblemDetails(new Dictionary<string, string[]>
+            {
+                ["Role"] = new[] { $"{PasswordPolicy.CodeInvalidRole}: İctimai qeydiyyat yalnız 'Student' rolunu qəbul edir." }
+            })
+            {
+                Status = StatusCodes.Status400BadRequest,
+                Title = "Auth.InvalidRole",
+                Detail = "İctimai qeydiyyat yalnız 'Student' rolunu qəbul edir.",
+                Instance = HttpContext.Request.Path
+            };
+            problemDetails.Extensions["traceId"] = HttpContext.TraceIdentifier;
+            return BadRequest(problemDetails);
         }
 
         var existingUser = await _userManager.FindByEmailAsync(request.Email);
         if (existingUser != null)
         {
-            return HandleResult(Result<AuthResponseDto>.Failure(Error.Conflict("Auth.EmailExists", "Bu email ünvanı ilə artıq qeydiyyatdan keçilib.")));
+            var problemDetails = new ValidationProblemDetails(new Dictionary<string, string[]>
+            {
+                ["Email"] = new[] { $"{PasswordPolicy.CodeEmailExists}: Bu email ünvanı ilə artıq qeydiyyatdan keçilib." }
+            })
+            {
+                Status = StatusCodes.Status400BadRequest,
+                Title = "Auth.EmailExists",
+                Detail = "Bu email ünvanı ilə artıq qeydiyyatdan keçilib.",
+                Instance = HttpContext.Request.Path
+            };
+            problemDetails.Extensions["traceId"] = HttpContext.TraceIdentifier;
+            return BadRequest(problemDetails);
         }
 
         var user = new ApplicationUser
@@ -82,11 +136,37 @@ public class AuthController : BaseApiController
         var createResult = await _userManager.CreateAsync(user, request.Password);
         if (!createResult.Succeeded)
         {
-            var errors = string.Join("; ", createResult.Errors.Select(e => e.Description));
-            return HandleResult(Result<AuthResponseDto>.Failure(Error.Failure("Auth.CreationFailed", errors)));
+            var problemDetails = new ValidationProblemDetails
+            {
+                Status = StatusCodes.Status400BadRequest,
+                Title = "Auth.CreationFailed",
+                Detail = "İstifadəçi yaradılarkən xəta baş verdi.",
+                Instance = HttpContext.Request.Path
+            };
+
+            foreach (var err in createResult.Errors)
+            {
+                var key = err.Code.Contains("Password", StringComparison.OrdinalIgnoreCase) ? "Password"
+                    : err.Code.Contains("Email", StringComparison.OrdinalIgnoreCase) ? "Email"
+                    : err.Code.Contains("UserName", StringComparison.OrdinalIgnoreCase) ? "Email"
+                    : "General";
+
+                if (problemDetails.Errors.TryGetValue(key, out var existing))
+                {
+                    problemDetails.Errors[key] = existing.Append(err.Description).ToArray();
+                }
+                else
+                {
+                    problemDetails.Errors[key] = new[] { err.Description };
+                }
+            }
+
+            problemDetails.Extensions["traceId"] = HttpContext.TraceIdentifier;
+            return BadRequest(problemDetails);
         }
 
-        var role = request.Role == UserRoles.Instructor ? UserRoles.Instructor : UserRoles.Student;
+        // Təhlükəsizlik qaydası: İctimai qeydiyyat yalnız Student yarada bilər.
+        var role = UserRoles.Student;
         if (!await _roleManager.RoleExistsAsync(role))
         {
             await _roleManager.CreateAsync(new ApplicationRole(role));
@@ -114,7 +194,7 @@ public class AuthController : BaseApiController
         var response = new AuthResponseDto(
             AccessToken: tokenResult.AccessToken,
             ExpiresInMinutes: tokenResult.ExpiresInMinutes,
-            User: new UserDto(user.Id, user.Email!, user.FirstName, user.LastName, user.FullName, user.ProfilePictureUrl, roles),
+            User: new UserDto(user.Id, user.Email!, user.FirstName, user.LastName, user.FullName, user.ProfilePictureUrl, roles, user.IsPro && (user.ProExpiresAtUtc == null || user.ProExpiresAtUtc > DateTime.UtcNow)),
             RefreshToken: tokenResult.RefreshToken
         );
 
@@ -143,10 +223,24 @@ public class AuthController : BaseApiController
             return HandleResult(Result<AuthResponseDto>.Failure(Error.Forbidden("Auth.Deactivated", "Hesab deaktiv edilib.")));
         }
 
+        if (user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTimeOffset.UtcNow)
+        {
+            return HandleResult(Result<AuthResponseDto>.Failure(Error.Forbidden("Auth.LockedOut", "Hesab təhlükəsizlik səbəbilə müvəqqəti kilidlənib.")));
+        }
+
         var isPasswordValid = await _userManager.CheckPasswordAsync(user, request.Password);
         if (!isPasswordValid)
         {
+            if (user.LockoutEnabled)
+            {
+                await _userManager.AccessFailedAsync(user);
+            }
             return HandleResult(Result<AuthResponseDto>.Failure(Error.Unauthorized("Auth.InvalidCredentials", "Email və ya şifrə yanlışdır.")));
+        }
+
+        if (user.LockoutEnabled && user.AccessFailedCount > 0)
+        {
+            await _userManager.ResetAccessFailedCountAsync(user);
         }
 
         var roles = await _userManager.GetRolesAsync(user);
@@ -169,7 +263,7 @@ public class AuthController : BaseApiController
         var response = new AuthResponseDto(
             AccessToken: tokenResult.AccessToken,
             ExpiresInMinutes: tokenResult.ExpiresInMinutes,
-            User: new UserDto(user.Id, user.Email!, user.FirstName, user.LastName, user.FullName, user.ProfilePictureUrl, roles),
+            User: new UserDto(user.Id, user.Email!, user.FirstName, user.LastName, user.FullName, user.ProfilePictureUrl, roles, user.IsPro && (user.ProExpiresAtUtc == null || user.ProExpiresAtUtc > DateTime.UtcNow)),
             RefreshToken: tokenResult.RefreshToken
         );
 

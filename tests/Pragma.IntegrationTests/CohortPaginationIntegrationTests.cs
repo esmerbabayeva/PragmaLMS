@@ -32,7 +32,7 @@ public class CohortPaginationIntegrationTests : IClassFixture<CustomWebApplicati
     [Fact]
     public async Task GetCohorts_DefaultPagination_ReturnsPagedResultObject()
     {
-        var adminToken = await LoginAsync("admin@pragma.edu.az", "PragmaAdmin2026!");
+        var adminToken = await LoginAsync("admin@pragma.edu.az", CustomWebApplicationFactory.TestAdminPassword);
         var request = new HttpRequestMessage(HttpMethod.Get, "/api/cohorts");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
 
@@ -52,7 +52,7 @@ public class CohortPaginationIntegrationTests : IClassFixture<CustomWebApplicati
     [Fact]
     public async Task GetCohorts_WithPageSize2_ReturnsPagesWithDisjointCohorts()
     {
-        var adminToken = await LoginAsync("admin@pragma.edu.az", "PragmaAdmin2026!");
+        var adminToken = await LoginAsync("admin@pragma.edu.az", CustomWebApplicationFactory.TestAdminPassword);
 
         // Page 1
         var req1 = new HttpRequestMessage(HttpMethod.Get, "/api/cohorts?pageNumber=1&pageSize=2");
@@ -86,7 +86,7 @@ public class CohortPaginationIntegrationTests : IClassFixture<CustomWebApplicati
     [Fact]
     public async Task GetCohorts_WithPageSizeGreaterThan100_ClampsTo100()
     {
-        var adminToken = await LoginAsync("admin@pragma.edu.az", "PragmaAdmin2026!");
+        var adminToken = await LoginAsync("admin@pragma.edu.az", CustomWebApplicationFactory.TestAdminPassword);
         var request = new HttpRequestMessage(HttpMethod.Get, "/api/cohorts?pageSize=500");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
 
@@ -104,7 +104,7 @@ public class CohortPaginationIntegrationTests : IClassFixture<CustomWebApplicati
     [InlineData(-1)]
     public async Task GetCohorts_WithInvalidPageNumber_Returns400ProblemDetails(int invalidPage)
     {
-        var adminToken = await LoginAsync("admin@pragma.edu.az", "PragmaAdmin2026!");
+        var adminToken = await LoginAsync("admin@pragma.edu.az", CustomWebApplicationFactory.TestAdminPassword);
         var request = new HttpRequestMessage(HttpMethod.Get, $"/api/cohorts?pageNumber={invalidPage}");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
 
@@ -122,7 +122,7 @@ public class CohortPaginationIntegrationTests : IClassFixture<CustomWebApplicati
     [InlineData(-5)]
     public async Task GetCohorts_WithInvalidPageSize_Returns400ProblemDetails(int invalidPageSize)
     {
-        var adminToken = await LoginAsync("admin@pragma.edu.az", "PragmaAdmin2026!");
+        var adminToken = await LoginAsync("admin@pragma.edu.az", CustomWebApplicationFactory.TestAdminPassword);
         var request = new HttpRequestMessage(HttpMethod.Get, $"/api/cohorts?pageSize={invalidPageSize}");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
 
@@ -139,7 +139,7 @@ public class CohortPaginationIntegrationTests : IClassFixture<CustomWebApplicati
     public async Task GetCohorts_RoleVisibility_PreservesVisibilityRules()
     {
         // 1. Admin bütün kohortları görür
-        var adminToken = await LoginAsync("admin@pragma.edu.az", "PragmaAdmin2026!");
+        var adminToken = await LoginAsync("admin@pragma.edu.az", CustomWebApplicationFactory.TestAdminPassword);
         var adminReq = new HttpRequestMessage(HttpMethod.Get, "/api/cohorts");
         adminReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
         var adminRes = await _client.SendAsync(adminReq);
@@ -149,7 +149,7 @@ public class CohortPaginationIntegrationTests : IClassFixture<CustomWebApplicati
         var adminTotal = adminPaged!.TotalCount;
 
         // 2. Müəllim yalnız təhkim olunduğu kohortları görür
-        var teacherToken = await LoginAsync("teacher@pragma.edu.az", "Password123!");
+        var teacherToken = await LoginAsync("teacher@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
         var teacherReq = new HttpRequestMessage(HttpMethod.Get, "/api/cohorts");
         teacherReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", teacherToken);
         var teacherRes = await _client.SendAsync(teacherReq);
@@ -159,7 +159,7 @@ public class CohortPaginationIntegrationTests : IClassFixture<CustomWebApplicati
         teacherPaged!.TotalCount.Should().BeLessThanOrEqualTo(adminTotal);
 
         // 3. Tələbə yalnız yazıldığı kohortları görür
-        var studentToken = await LoginAsync("student@pragma.edu.az", "Password123!");
+        var studentToken = await LoginAsync("student@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
         var studentReq = new HttpRequestMessage(HttpMethod.Get, "/api/cohorts");
         studentReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", studentToken);
         var studentRes = await _client.SendAsync(studentReq);

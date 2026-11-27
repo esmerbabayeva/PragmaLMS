@@ -113,7 +113,8 @@ public class AcademicGradeService : IAcademicGradeService
             quizWeight: cohort.QuizWeight,
             miniWeight: cohort.MiniProjectWeight,
             finalWeight: cohort.FinalWeight,
-            isCohortFinished: cohort.Status == CohortStatus.Finished
+            isCohortFinished: cohort.Status == CohortStatus.Finished,
+            hasCourseQuizzes: totalQuizzes > 0
         );
 
         return new StudentAcademicGradeSummary(
@@ -504,7 +505,8 @@ public class AcademicGradeService : IAcademicGradeService
                         quizWeight: cohort.QuizWeight,
                         miniWeight: cohort.MiniProjectWeight,
                         finalWeight: cohort.FinalWeight,
-                        isCohortFinished: cohort.Status == CohortStatus.Finished
+                        isCohortFinished: cohort.Status == CohortStatus.Finished,
+                        hasCourseQuizzes: totalQuizzes > 0
                     );
 
                     enrollment.OfficialFinalScore = officialScore;
@@ -533,7 +535,7 @@ public class AcademicGradeService : IAcademicGradeService
             return Result<bool>.Failure(Error.NotFound("Cohort.NotFound", "Kohort tapılmadı."));
         }
 
-        if (!isAdmin && cohort.Course?.InstructorId != requestingUserId)
+        if (!isAdmin && cohort.TeacherId != requestingUserId && cohort.Course?.InstructorId != requestingUserId)
         {
             return Result<bool>.Failure(Error.Forbidden("Cohort.Forbidden", "Kohort ballarını rəsmiləşdirmək səlahiyyətiniz yoxdur."));
         }
@@ -632,13 +634,15 @@ public class AcademicGradeService : IAcademicGradeService
                     quizWeight: cohort.QuizWeight,
                     miniWeight: cohort.MiniProjectWeight,
                     finalWeight: cohort.FinalWeight,
-                    isCohortFinished: true
+                    isCohortFinished: true,
+                    hasCourseQuizzes: totalQuizzes > 0
                 );
 
                 enr.OfficialFinalScore = officialScore;
                 enr.IsProvisional = isProvisional;
             }
 
+            // Bütün ballar və status yeniləmələri EF Core SaveChangesAsync vasitəsilə vahid atomik tranzaksiya daxilində saxlanılır
             await _context.SaveChangesAsync(ct);
         }
 
@@ -658,7 +662,8 @@ public class AcademicGradeService : IAcademicGradeService
         decimal quizWeight,
         decimal miniWeight,
         decimal finalWeight,
-        bool isCohortFinished)
+        bool isCohortFinished,
+        bool hasCourseQuizzes = true)
     {
         var hasQuiz = quizAvg.HasValue;
         var hasMini = miniScore.HasValue;
@@ -700,13 +705,18 @@ public class AcademicGradeService : IAcademicGradeService
 
         if (totalPresentWeight == 0m)
         {
-            return (0.0m, !isCohortFinished);
+            return (0.0m, true);
         }
 
         var proportionalScore = (weightedSum / (totalPresentWeight / 100m));
         var resultScore = Math.Round(proportionalScore, 1, MidpointRounding.AwayFromZero);
 
-        return (resultScore, !isCohortFinished);
+        var requiresQuiz = hasCourseQuizzes && quizWeight > 0m;
+        var hasAllWeightedComponents = (!requiresQuiz || hasQuiz) &&
+                                       (miniWeight <= 0m || hasMini) &&
+                                       (finalWeight <= 0m || hasFinal);
+
+        return (resultScore, !hasAllWeightedComponents);
     }
 
     private async Task<List<Guid>> GetCourseQuizIdsAsync(Guid courseId, CancellationToken ct)

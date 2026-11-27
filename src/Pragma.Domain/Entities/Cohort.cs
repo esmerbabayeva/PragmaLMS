@@ -70,4 +70,5 @@ public class Cohort : BaseEntity
     public ICollection<AttendanceRecord> AttendanceRecords { get; set; } = new List<AttendanceRecord>();
     public ICollection<CohortGradeEntry> GradeEntries { get; set; } = new List<CohortGradeEntry>();
     public ICollection<CohortNote> Notes { get; set; } = new List<CohortNote>();
+    public ICollection<LiveSession> LiveSessions { get; set; } = new List<LiveSession>();
 }

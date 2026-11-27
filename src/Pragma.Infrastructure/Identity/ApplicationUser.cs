@@ -17,6 +17,10 @@ public class ApplicationUser : IdentityUser<Guid>
     }
 
     public bool IsActive { get; set; } = true;
+    public bool IsPro { get; set; } = false;
+    public DateTime? ProExpiresAtUtc { get; set; }
+
+    public bool IsProActive => IsPro && (!ProExpiresAtUtc.HasValue || ProExpiresAtUtc.Value > DateTime.UtcNow);
 
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
     public DateTime? UpdatedAtUtc { get; set; }

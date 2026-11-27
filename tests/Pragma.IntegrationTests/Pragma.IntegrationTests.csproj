@@ -15,10 +15,12 @@
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
     <PackageReference Include="FluentAssertions" Version="8.0.1" />
+    <PackageReference Include="Moq" Version="4.21.0" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Pragma.API\Pragma.API.csproj" />
+    <ProjectReference Include="..\..\src\Pragma.Admin\Pragma.Admin.csproj" Aliases="AdminApp" />
   </ItemGroup>
 
 </Project>

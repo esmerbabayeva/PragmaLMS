@@ -80,6 +80,10 @@ public class LessonService : ILessonService
         var canAccess = await _accessService.CanAccessLessonAsync(lessonId, userId, cancellationToken);
         if (!canAccess)
         {
+            if (!userId.HasValue)
+            {
+                return Result<LessonDetailDto>.Failure(Error.Unauthorized("Lesson.Unauthorized", "Bu dərsi izləmək üçün daxil olmalısınız."));
+            }
             return Result<LessonDetailDto>.Failure(Error.Forbidden("Lesson.AccessDenied", "Bu dərsi izləmək üçün kursa qeydiyyatdan keçməlisiniz."));
         }
 

@@ -15,7 +15,7 @@
                 userFullName: localStorage.getItem('pragma-user-fullname') || '',
                 userRoles: JSON.parse(localStorage.getItem('pragma-user-roles') || '[]'),
                 loginEmail: 'student@pragma.edu.az',
-                loginPassword: 'Password123!',
+                loginPassword: '',
                 loginLoading: false
             };
         },

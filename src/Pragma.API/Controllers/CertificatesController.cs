@@ -110,6 +110,22 @@ public class CertificatesController : BaseApiController
     }
 
     /// <summary>
+    /// Sistemdə mövcud olan bütün sertifikatların axtarış, ləğv statusu və səhifələmə ilə inzibati siyahısı (Yalnız Admin).
+    /// </summary>
+    [Authorize(Policy = AuthorizationPolicies.RequireAdmin)]
+    [HttpGet("certificates")]
+    public async Task<ActionResult<PagedResult<CertificateAdminListItemDto>>> GetCertificates(
+        [FromQuery] string? search,
+        [FromQuery] bool? isRevoked,
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _certificateService.GetCertificatesAsync(search, isRevoked, pageNumber, pageSize, cancellationToken);
+        return Ok(result);
+    }
+
+    /// <summary>
     /// Saxtakarlıq və ya inzibati səbəbdən sertifikatı ləğv edir (Yalnız Admin).
     /// </summary>
     [Authorize(Policy = AuthorizationPolicies.RequireAdmin)]

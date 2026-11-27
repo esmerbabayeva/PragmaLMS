@@ -17,6 +17,7 @@ public class CohortService : ICohortService
     private readonly IValidator<CreateCohortScheduleDto> _scheduleValidator;
     private readonly IAcademicGradeService _gradeService;
     private readonly ICertificateEligibilityPolicy _eligibilityPolicy;
+    private readonly IAuditLogService? _auditLog;
 
     public CohortService(
         IAppDbContext context,
@@ -25,7 +26,8 @@ public class CohortService : ICohortService
         IValidator<UpdateCohortDto> updateValidator,
         IValidator<CreateCohortScheduleDto> scheduleValidator,
         IAcademicGradeService gradeService,
-        ICertificateEligibilityPolicy eligibilityPolicy)
+        ICertificateEligibilityPolicy eligibilityPolicy,
+        IAuditLogService? auditLog = null)
     {
         _context = context;
         _userLookup = userLookup;
@@ -34,6 +36,7 @@ public class CohortService : ICohortService
         _scheduleValidator = scheduleValidator;
         _gradeService = gradeService;
         _eligibilityPolicy = eligibilityPolicy;
+        _auditLog = auditLog;
     }
 
     public async Task<Result<Guid>> CreateCohortAsync(
@@ -270,6 +273,12 @@ public class CohortService : ICohortService
             return Result<bool>.Failure(Error.Forbidden("Cohort.Forbidden", "Kohort parametrini redaktə etmək səlahiyyətiniz yoxdur."));
         }
 
+        var hasStarted = cohort.Status == CohortStatus.Active || cohort.Status == CohortStatus.Finished || cohort.StartDate <= DateTime.UtcNow;
+        if (hasStarted && (cohort.QuizWeight != dto.QuizWeight || cohort.MiniProjectWeight != dto.MiniProjectWeight || cohort.FinalWeight != dto.FinalWeight))
+        {
+            return Result<bool>.Failure(Error.Conflict("Cohort.WeightsLocked", "Kohort başladıqdan sonra qiymətləndirmə çəkiləri (Quiz, Mini layihə, Final) dəyişdirilə bilməz."));
+        }
+
         cohort.Name = dto.Name.Trim();
         cohort.TeacherId = dto.TeacherId;
         cohort.StartDate = dto.StartDate;
@@ -400,6 +409,12 @@ public class CohortService : ICohortService
             return Result<bool>.Failure(Error.Forbidden("Cohort.Forbidden", "Kohorta tələbə əlavə etmək səlahiyyətiniz yoxdur."));
         }
 
+        var studentUser = await _userLookup.GetUserByIdAsync(studentId, ct);
+        if (studentUser == null)
+        {
+            return Result<bool>.Failure(Error.NotFound("Cohort.StudentNotFound", "Göstərilən tələbə tapılmadı."));
+        }
+
         var existingEnrollment = await _context.CohortEnrollments
             .FirstOrDefaultAsync(ce => ce.CohortId == cohortId && ce.StudentId == studentId && !ce.IsDeleted, ct);
 
@@ -472,6 +487,63 @@ public class CohortService : ICohortService
         enrollment.Status = CohortEnrollmentStatus.Dropped;
         enrollment.DroppedAtUtc = DateTime.UtcNow;
         enrollment.DroppedReason = "Rəhbərlik tərəfindən qrupdan çıxarıldı.";
+
+        await _context.SaveChangesAsync(ct);
+        return Result<bool>.Success(true);
+    }
+
+    public async Task<Result<bool>> ReinstateStudentAsync(
+        Guid cohortId,
+        Guid studentId,
+        string reason,
+        Guid currentUserId,
+        bool isAdmin,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            return Result<bool>.Failure(Error.Validation("Cohort.ReasonRequired", "Tələbəni bərpa etmək üçün məcburi əsaslandırma səbəbi daxil edilməlidir."));
+        }
+
+        var cohort = await _context.Cohorts
+            .Include(c => c.Course)
+            .FirstOrDefaultAsync(c => c.Id == cohortId && !c.IsDeleted, ct);
+
+        if (cohort == null) return Result<bool>.Failure(Error.NotFound("Cohort.NotFound", "Kohort tapılmadı."));
+
+        if (!isAdmin && cohort.Course?.InstructorId != currentUserId)
+        {
+            return Result<bool>.Failure(Error.Forbidden("Cohort.Forbidden", "Tələbəni bərpa etmək səlahiyyətiniz yoxdur."));
+        }
+
+        var enrollment = await _context.CohortEnrollments
+            .FirstOrDefaultAsync(ce => ce.CohortId == cohortId && ce.StudentId == studentId && !ce.IsDeleted, ct);
+
+        if (enrollment == null)
+        {
+            return Result<bool>.Failure(Error.NotFound("Cohort.EnrollmentNotFound", "Tələbənin bu kohortda qeydiyyatı tapılmadı."));
+        }
+
+        if (enrollment.Status != CohortEnrollmentStatus.Dropped)
+        {
+            return Result<bool>.Failure(Error.Conflict("Cohort.NotDropped", "Yalnız qrupdan xaric edilmiş (Dropped) tələbə bərpa edilə bilər."));
+        }
+
+        enrollment.Status = CohortEnrollmentStatus.Enrolled;
+        enrollment.DroppedAtUtc = null;
+        enrollment.DroppedReason = null;
+
+        if (_auditLog != null)
+        {
+            await _auditLog.LogAsync(
+                userId: currentUserId,
+                userEmail: isAdmin ? "Admin" : "Instructor",
+                action: "ReinstateStudent",
+                entityName: nameof(CohortEnrollment),
+                entityId: enrollment.Id.ToString(),
+                details: $"Tələbə (ID: {studentId}) kohorta bərpa edildi. Səbəb: {reason.Trim()}",
+                cancellationToken: ct);
+        }
 
         await _context.SaveChangesAsync(ct);
         return Result<bool>.Success(true);

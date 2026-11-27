@@ -130,11 +130,6 @@ public class QuestPdfCertificateGenerator : ICertificateGenerator
                             .FontSize(8.5f)
                             .SemiBold()
                             .FontColor(Color.FromHex("#15803D"));
-
-                        c.Item().PaddingTop(3).Text("Elektron sənəd qanuni hüquqi qüvvəyə malikdir.")
-                            .FontSize(7.5f)
-                            .Italic()
-                            .FontColor(Color.FromHex("#94A3B8"));
                     });
 
                     // Mərkəz: QR Kod və Doğrulama
@@ -279,11 +274,6 @@ public class QuestPdfCertificateGenerator : ICertificateGenerator
                             .FontSize(8.5f)
                             .SemiBold()
                             .FontColor(Color.FromHex("#047857"));
-
-                        c.Item().PaddingTop(3).Text("Elektron sənəd qanuni hüquqi qüvvəyə malikdir.")
-                            .FontSize(7.5f)
-                            .Italic()
-                            .FontColor(Color.FromHex("#94A3B8"));
                     });
 
                     // Mərkəz: QR Kod və Doğrulama

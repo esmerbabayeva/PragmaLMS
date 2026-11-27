@@ -8,10 +8,13 @@ namespace Pragma.IntegrationTests;
 
 public class ProductionWebApplicationFactory : CustomWebApplicationFactory
 {
+    private readonly string _prodDbName = "ProdDb_" + Guid.NewGuid().ToString("N");
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         base.ConfigureWebHost(builder);
         builder.UseEnvironment("Production");
+        builder.UseSetting("InMemoryDbName", _prodDbName);
     }
 }
 

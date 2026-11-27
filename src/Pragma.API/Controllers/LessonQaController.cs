@@ -24,7 +24,8 @@ public class LessonQaController : BaseApiController
     /// <summary>
     /// Dərs üzrə verilmiş suallar və onların cavabları siyahısı (səhifələnmiş).
     /// </summary>
-    [HttpGet("api/v1/lessons/{lessonId:guid}/questions")]
+    [HttpGet("/api/v1/lessons/{lessonId:guid}/questions")]
+    [HttpGet("/api/lessons/{lessonId:guid}/questions")]
     [ProducesResponseType(typeof(PagedResult<LessonQuestionDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -46,7 +47,8 @@ public class LessonQaController : BaseApiController
     /// <summary>
     /// Dərs üzrə yeni sual vermək (Video vaxtı - PositionSeconds ilə).
     /// </summary>
-    [HttpPost("api/v1/lessons/{lessonId:guid}/questions")]
+    [HttpPost("/api/v1/lessons/{lessonId:guid}/questions")]
+    [HttpPost("/api/lessons/{lessonId:guid}/questions")]
     [ProducesResponseType(typeof(LessonQuestionDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
@@ -67,7 +69,8 @@ public class LessonQaController : BaseApiController
     /// <summary>
     /// Mövcud suala cavab yazmaq (Müəllim və ya digər tələbələr tərəfindən).
     /// </summary>
-    [HttpPost("api/v1/questions/{questionId:guid}/answers")]
+    [HttpPost("/api/v1/questions/{questionId:guid}/answers")]
+    [HttpPost("/api/questions/{questionId:guid}/answers")]
     [ProducesResponseType(typeof(LessonAnswerDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
@@ -89,7 +92,8 @@ public class LessonQaController : BaseApiController
     /// <summary>
     /// Sualı həll edilmiş (Resolved) kimi qeyd etmək və ya statusunu dəyişmək.
     /// </summary>
-    [HttpPut("api/v1/questions/{questionId:guid}/resolve")]
+    [HttpPut("/api/v1/questions/{questionId:guid}/resolve")]
+    [HttpPut("/api/questions/{questionId:guid}/resolve")]
     [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]

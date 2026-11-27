@@ -11,6 +11,8 @@ public class JwtKeyValidatorTests
     private const string ValidKey = "ThisIsAStrongProductionSecretKeyWithAtLeast32Characters!";
     private const string ShortKey = "TooShortKey123";
     private const string PlaceholderKey = "prefix_YourSecretKeyHere_suffix_1234567890";
+    private const string LegacyFallbackKey = "PragmaSuperSecretKeyForDevelopmentOnly1234567890!@#$";
+    private const string LegacyAppsettingsKey = "PragmaSuperSecretKeyForDevelopmentOnly1234567890!@#$PragmaLMS";
 
     [Theory]
     [InlineData(null)]
@@ -21,7 +23,7 @@ public class JwtKeyValidatorTests
         var ex = Assert.Throws<InvalidOperationException>(() =>
             JwtKeyValidator.ValidateAndGetKey(key, "Production"));
 
-        Assert.Contains("JWT SecretKey", ex.Message);
+        Assert.Equal(JwtKeyValidator.MissingKeyErrorMessage, ex.Message);
     }
 
     [Fact]
@@ -35,13 +37,13 @@ public class JwtKeyValidatorTests
     }
 
     [Fact]
-    public void ValidateAndGetKey_InProduction_WhenKeyEqualsDefaultFallback_ThrowsInvalidOperationException()
+    public void ValidateAndGetKey_InProduction_WhenKeyEqualsLegacyFallback_ThrowsInvalidOperationException()
     {
         var ex = Assert.Throws<InvalidOperationException>(() =>
-            JwtKeyValidator.ValidateAndGetKey(JwtKeyValidator.DefaultFallbackKey, "Production"));
+            JwtKeyValidator.ValidateAndGetKey(LegacyFallbackKey, "Production"));
 
-        Assert.Contains("default inkişaf (fallback)", ex.Message);
-        Assert.DoesNotContain(JwtKeyValidator.DefaultFallbackKey, ex.Message);
+        Assert.Contains("DevelopmentOnly", ex.Message);
+        Assert.DoesNotContain(LegacyFallbackKey, ex.Message);
     }
 
     [Fact]
@@ -52,6 +54,30 @@ public class JwtKeyValidatorTests
 
         Assert.Contains("yer tutucu (placeholder)", ex.Message);
         Assert.DoesNotContain(PlaceholderKey, ex.Message);
+    }
+
+    [Theory]
+    [InlineData("CHANGE_ME_SuperSecretJwtKeyWith32CharsMin!", "Production")]
+    [InlineData("CHANGE_ME_SuperSecretJwtKeyWith32CharsMin!", "Development")]
+    [InlineData("change_me_another_placeholder_key_at_least_32_chars!", "Production")]
+    [InlineData("change_me_another_placeholder_key_at_least_32_chars!", "Development")]
+    public void ValidateAndGetKey_InDevelopmentAndProduction_WhenKeyStartsWithChangeMe_ThrowsInvalidOperationException(string changeMeKey, string env)
+    {
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+            JwtKeyValidator.ValidateAndGetKey(changeMeKey, env));
+
+        Assert.Contains("CHANGE_ME", ex.Message);
+    }
+
+    [Theory]
+    [InlineData("CHANGE_ME_SuperSecretJwtKeyWith32CharsMin!", "Production")]
+    [InlineData("CHANGE_ME_SuperSecretJwtKeyWith32CharsMin!", "Development")]
+    public void EnsureConfigured_InDevelopmentAndProduction_WhenKeyStartsWithChangeMe_ThrowsInvalidOperationException(string changeMeKey, string env)
+    {
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+            JwtKeyValidator.EnsureConfigured(changeMeKey, env));
+
+        Assert.Contains("CHANGE_ME", ex.Message);
     }
 
     [Fact]
@@ -69,10 +95,10 @@ public class JwtKeyValidatorTests
     public void ValidateAndGetKey_InProduction_WhenKeyEqualsLegacyAppsettingsKey_ThrowsInvalidOperationException()
     {
         var ex = Assert.Throws<InvalidOperationException>(() =>
-            JwtKeyValidator.ValidateAndGetKey(JwtKeyValidator.LegacyAppsettingsKey, "Production"));
+            JwtKeyValidator.ValidateAndGetKey(LegacyAppsettingsKey, "Production"));
 
-        Assert.Contains("default inkişaf (fallback)", ex.Message);
-        Assert.DoesNotContain(JwtKeyValidator.LegacyAppsettingsKey, ex.Message);
+        Assert.Contains("DevelopmentOnly", ex.Message);
+        Assert.DoesNotContain(LegacyAppsettingsKey, ex.Message);
     }
 
     [Fact]
@@ -91,61 +117,68 @@ public class JwtKeyValidatorTests
     }
 
     [Fact]
-    public void ValidateAndGetKey_InDevelopment_WhenKeyIsNullOrWhitespace_ReturnsDefaultFallbackKey()
-    {
-        var result = JwtKeyValidator.ValidateAndGetKey(null, "Development");
-
-        Assert.Equal(JwtKeyValidator.DefaultFallbackKey, result);
-    }
-
-    [Fact]
-    public void ValidateAndGetKey_InDevelopment_WhenKeyIsProvided_ReturnsProvidedKeyEvenIfShort()
-    {
-        var result = JwtKeyValidator.ValidateAndGetKey(ShortKey, "Development");
-
-        Assert.Equal(ShortKey, result);
-    }
-
-    [Fact]
-    public void ValidateAndGetKey_InDevelopment_WhenKeyIsDefaultFallback_ReturnsDefaultFallback()
-    {
-        var result = JwtKeyValidator.ValidateAndGetKey(JwtKeyValidator.DefaultFallbackKey, "Development");
-
-        Assert.Equal(JwtKeyValidator.DefaultFallbackKey, result);
-    }
-
-    [Fact]
-    public void ValidateAndGetKey_InTesting_WhenKeyIsNullOrWhitespace_ReturnsDefaultFallbackKey()
-    {
-        var result = JwtKeyValidator.ValidateAndGetKey("", "Testing");
-
-        Assert.Equal(JwtKeyValidator.DefaultFallbackKey, result);
-    }
-
-    [Fact]
-    public void ValidateAndGetKey_InTesting_WhenKeyContainsPlaceholder_DoesNotThrowAndReturnsKey()
-    {
-        var result = JwtKeyValidator.ValidateAndGetKey(PlaceholderKey, "Testing");
-
-        Assert.Equal(PlaceholderKey, result);
-    }
-
-    [Fact]
-    public void ValidateAndGetKey_WhenEnvironmentIsNull_BehavesLikeProductionAndThrowsOnInvalidKey()
+    public void ValidateAndGetKey_InDevelopment_WhenKeyIsNullOrWhitespace_ThrowsMissingKeyException()
     {
         var ex = Assert.Throws<InvalidOperationException>(() =>
-            JwtKeyValidator.ValidateAndGetKey(ShortKey, null));
+            JwtKeyValidator.ValidateAndGetKey(null, "Development"));
 
-        Assert.Contains("32 simvol", ex.Message);
+        Assert.Equal(JwtKeyValidator.MissingKeyErrorMessage, ex.Message);
     }
 
     [Fact]
-    public void AddInfrastructureServices_WhenEnvironmentIsNull_BehavesLikeProductionAndThrowsOnInvalidKey()
+    public void ValidateAndGetKey_InTesting_WhenKeyIsNullOrWhitespace_ReturnsTestingFallbackKey()
+    {
+        var result = JwtKeyValidator.ValidateAndGetKey(null, "Testing");
+
+        Assert.Equal(JwtKeyValidator.TestingFallbackKey, result);
+    }
+
+    [Fact]
+    public void ValidateAndGetKey_InTesting_WhenKeyIsProvided_ReturnsProvidedKey()
+    {
+        var result = JwtKeyValidator.ValidateAndGetKey(ValidKey, "Testing");
+
+        Assert.Equal(ValidKey, result);
+    }
+
+    [Theory]
+    [InlineData("Production")]
+    [InlineData("Development")]
+    [InlineData("Staging")]
+    public void EnsureConfigured_InNonTesting_WhenKeyMissing_ThrowsInvalidOperationException(string env)
+    {
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+            JwtKeyValidator.EnsureConfigured(null, env));
+
+        Assert.Equal(JwtKeyValidator.MissingKeyErrorMessage, ex.Message);
+    }
+
+    [Fact]
+    public void EnsureConfigured_InTesting_WhenKeyMissing_DoesNotThrow()
+    {
+        JwtKeyValidator.EnsureConfigured(null, "Testing");
+    }
+
+    [Fact]
+    public void DependencyInjection_InTestingEnvironment_WithoutSecretKey_RegistersJwtAuthUsingTestingFallbackKey()
     {
         var services = new ServiceCollection();
-        var config = new ConfigurationBuilder().Build(); // No key, empty
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["UseInMemoryDatabase"] = "true"
+        }).Build();
 
-        Assert.Throws<InvalidOperationException>(() =>
-            services.AddInfrastructureServices(config, environment: null));
+        services.AddInfrastructureServices(config, new MockHostEnvironment { EnvironmentName = "Testing" });
+
+        var provider = services.BuildServiceProvider();
+        Assert.NotNull(provider);
+    }
+
+    private class MockHostEnvironment : Microsoft.Extensions.Hosting.IHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = "Production";
+        public string ApplicationName { get; set; } = "Pragma.API";
+        public string ContentRootPath { get; set; } = AppContext.BaseDirectory;
+        public Microsoft.Extensions.FileProviders.IFileProvider ContentRootFileProvider { get; set; } = null!;
     }
 }

@@ -27,8 +27,24 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Host.UseSerilog();
 
+// Təhlükəsizlik: Jwt:SecretKey ilkin yoxlanışı (boş olduqda aydın xəta mesajı ilə dayanır)
+try
+{
+    JwtKeyValidator.EnsureConfigured(builder.Configuration["Jwt:SecretKey"], builder.Environment.EnvironmentName);
+}
+catch (InvalidOperationException ex)
+{
+    Log.Fatal("XƏTA: {ErrorMessage}", ex.Message);
+    Console.ForegroundColor = ConsoleColor.Red;
+    Console.Error.WriteLine($"\n[BAŞLANĞIC XƏTASI] {ex.Message}\n");
+    Console.ResetColor();
+    Environment.ExitCode = 1;
+    return;
+}
+
 builder.Services.AddApplicationServices();
 builder.Services.AddInfrastructureServices(builder.Configuration, builder.Environment);
+builder.Services.AddMemoryCache();
 
 builder.Services.AddRouting(options => options.LowercaseUrls = true);
 
@@ -198,35 +214,97 @@ builder.Services.AddAuthorization(options =>
 });
 
 var allowedOrigins = builder.Configuration.GetSection("AllowedOrigins").Get<string[]>() ?? [];
+if (allowedOrigins.Length == 0)
+{
+    allowedOrigins = ["http://localhost:5089", "http://localhost:5000", "http://localhost:5298", "https://localhost:5001"];
+}
 
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAll", policy =>
     {
-        if (builder.Environment.IsDevelopment())
-        {
-            policy.AllowAnyOrigin()
-                  .AllowAnyHeader()
-                  .AllowAnyMethod();
-        }
-        else
-        {
-            if (allowedOrigins.Length > 0)
-            {
-                policy.WithOrigins(allowedOrigins)
-                      .AllowAnyHeader()
-                      .AllowAnyMethod()
-                      .AllowCredentials();
-            }
-            else
-            {
-                policy.SetIsOriginAllowed(_ => false);
-            }
-        }
+        policy.WithOrigins(allowedOrigins)
+              .AllowAnyHeader()
+              .AllowAnyMethod()
+              .AllowCredentials();
     });
 });
 
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options =>
+{
+    options.AddDocumentTransformer((document, context, cancellationToken) =>
+    {
+        document.Info = new Microsoft.OpenApi.Models.OpenApiInfo
+        {
+            Title = "Pragma LMS RESTful API",
+            Version = "v1",
+            Description = "Code Academy Final Layihəsi #20 · .NET 10 Onion Architecture LMS RESTful API.\n\n" +
+                          "Əsas funksionallıqlar:\n" +
+                          "• Kohort əsaslı akademik tədris axını və cədvəl idarəetməsi\n" +
+                          "• 30/30/40 akademik qiymətləndirmə (Kviz ortalaması 30%, Mini layihələr 30%, Final layihə 40%)\n" +
+                          "• 7 günlük server-tərəfli davamiyyət qaydası (3 gecikmə = 1 qayıb, limit 6 qayıb)\n" +
+                          "• QuestPDF ilə 2 növ vektorlu sertifikat (Diplom və Dərsdə iştirak) və QR kod doğrulaması\n" +
+                          "• ClosedXML ilə 3 vərəqli Excel dərəcə jurnalı ixracı (Qiymətlər, Davamiyyət, Xülasə)\n" +
+                          "• Google Gemini və Local 7B AI mentoru (Sokratik tədris, fallback dəstəyi)\n" +
+                          "• Pro abunəlik və ödənişli kursların məzmun qoruması\n" +
+                          "• Daily.co və Jitsi Meet ilə canlı video dərslər (10 dəqiqəlik giriş pəncərəsi qaydası)\n" +
+                          "• JWT Bearer access + refresh token rotation və Google Sign-In dəstəyi",
+            Contact = new Microsoft.OpenApi.Models.OpenApiContact
+            {
+                Name = "Pragma LMS Dəstək Xidməti",
+                Email = "support@pragma.edu.az"
+            }
+        };
+
+        document.Components ??= new Microsoft.OpenApi.Models.OpenApiComponents();
+        document.Components.SecuritySchemes["Bearer"] = new Microsoft.OpenApi.Models.OpenApiSecurityScheme
+        {
+            Name = "Authorization",
+            Type = Microsoft.OpenApi.Models.SecuritySchemeType.Http,
+            Scheme = "bearer",
+            BearerFormat = "JWT",
+            In = Microsoft.OpenApi.Models.ParameterLocation.Header,
+            Description = "JWT Bearer access token daxil edin. Nümunə: Bearer {token}"
+        };
+
+        return Task.CompletedTask;
+    });
+
+    options.AddOperationTransformer((operation, context, cancellationToken) =>
+    {
+        var metadata = context.Description.ActionDescriptor.EndpointMetadata;
+        var hasAuthorize = metadata.OfType<Microsoft.AspNetCore.Authorization.IAuthorizeData>().Any();
+        var allowAnonymous = metadata.OfType<Microsoft.AspNetCore.Authorization.IAllowAnonymous>().Any();
+
+        if (hasAuthorize && !allowAnonymous)
+        {
+            operation.Security ??= new List<Microsoft.OpenApi.Models.OpenApiSecurityRequirement>();
+            operation.Security.Add(new Microsoft.OpenApi.Models.OpenApiSecurityRequirement
+            {
+                [new Microsoft.OpenApi.Models.OpenApiSecurityScheme
+                {
+                    Reference = new Microsoft.OpenApi.Models.OpenApiReference
+                    {
+                        Type = Microsoft.OpenApi.Models.ReferenceType.SecurityScheme,
+                        Id = "Bearer"
+                    }
+                }] = Array.Empty<string>()
+            });
+
+            operation.Responses.TryAdd("401", new Microsoft.OpenApi.Models.OpenApiResponse
+            {
+                Description = "Autentifikasiya tələb olunur (Token daxil edilməyib, etibarsızdır və ya vaxtı bitib)."
+            });
+
+            operation.Responses.TryAdd("403", new Microsoft.OpenApi.Models.OpenApiResponse
+            {
+                Description = "Giriş qadağandır (İstifadəçinin tələb olunan rolu və ya resurs mülkiyyəti hüququ çatmır)."
+            });
+        }
+
+        return Task.CompletedTask;
+    });
+});
 
 var app = builder.Build();
 
@@ -243,12 +321,12 @@ app.UseRateLimiter();
 
 app.MapHealthChecks("/health");
 
-if (app.Environment.IsDevelopment())
+if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
 {
     app.MapOpenApi();
     app.MapScalarApiReference(options =>
     {
-        options.WithTitle("Pragma LMS API Documentation")
+        options.WithTitle("Pragma LMS API Documentation - Scalar OpenAPI")
                .WithTheme(ScalarTheme.DeepSpace)
                .WithDefaultHttpClient(ScalarTarget.CSharp, ScalarClient.HttpClient);
 
@@ -256,6 +334,7 @@ if (app.Environment.IsDevelopment())
     });
 
     app.MapGet("/scalar", () => Results.Redirect("/scalar/v1"));
+    app.MapGet("/docs", () => Results.Redirect("/scalar/v1"));
 }
 
 app.MapGet("/api/config", (IConfiguration configuration, IWebHostEnvironment environment) =>
@@ -331,7 +410,30 @@ using (var scope = app.Services.CreateScope())
     }
     else if (context.Database.IsRelational())
     {
-        await context.Database.MigrateAsync();
+        const int maxRetries = 30;
+        for (int retry = 1; retry <= maxRetries; retry++)
+        {
+            try
+            {
+                logger.LogInformation("Verilənlər bazası miqrasiyası tətbiq olunur (Cəhd {Retry}/{MaxRetries})...", retry, maxRetries);
+                await context.Database.MigrateAsync();
+                logger.LogInformation("Verilənlər bazası miqrasiyası uğurla tamamlandı.");
+                break;
+            }
+            catch (Exception ex)
+            {
+                if (retry < maxRetries)
+                {
+                    logger.LogWarning(ex, "Verilənlər bazasına qoşulmaq mümkün olmadı. 5 saniyə sonra yenidən cəhd ediləcək ({Retry}/{MaxRetries}).", retry, maxRetries);
+                    await Task.Delay(TimeSpan.FromSeconds(5));
+                }
+                else
+                {
+                    logger.LogCritical(ex, "FATAL: {MaxRetries} cəhddən sonra verilənlər bazasına qoşulmaq və miqrasiyanı tətbiq etmək mümkün olmadı.", maxRetries);
+                    throw new InvalidOperationException($"FATAL: Database migration failed after {maxRetries} attempts.", ex);
+                }
+            }
+        }
     }
 
     await PragmaDbSeeder.SeedAsync(context, userManager, roleManager, logger, app.Configuration, app.Environment);

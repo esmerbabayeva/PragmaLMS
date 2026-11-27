@@ -3,7 +3,8 @@ namespace Pragma.Application.Contracts;
 public record UserBasicInfoDto(
     Guid Id,
     string FullName,
-    string Email
+    string Email,
+    bool IsPro = false
 );
 
 public interface IUserLookupService

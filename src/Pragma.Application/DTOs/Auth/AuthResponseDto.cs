@@ -7,7 +7,8 @@ public record UserDto(
     string LastName,
     string FullName,
     string? ProfilePictureUrl,
-    IEnumerable<string> Roles
+    IEnumerable<string> Roles,
+    bool IsPro = false
 );
 
 public record AuthResponseDto(

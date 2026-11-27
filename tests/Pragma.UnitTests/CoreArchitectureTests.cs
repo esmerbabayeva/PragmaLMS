@@ -77,8 +77,8 @@ public class CoreArchitectureTests
             FirstName: "Ali",
             LastName: "Aliyev",
             Email: "invalid-email-format",
-            Password: "Password123!",
-            ConfirmPassword: "Password123!",
+            Password: $"TestDef!{Guid.NewGuid():N}1a",
+            ConfirmPassword: $"TestDef!{Guid.NewGuid():N}1a",
             Role: UserRoles.Student
         );
 

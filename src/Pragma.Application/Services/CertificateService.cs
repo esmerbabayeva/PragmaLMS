@@ -656,6 +656,77 @@ public class CertificateService : ICertificateService
         return Result<bool>.Success(true);
     }
 
+    public async Task<PagedResult<CertificateAdminListItemDto>> GetCertificatesAsync(
+        string? search = null,
+        bool? isRevoked = null,
+        int pageNumber = 1,
+        int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        var effectivePageNumber = Math.Max(1, pageNumber);
+        var effectivePageSize = Math.Clamp(pageSize, 1, 100);
+
+        var query = _context.Certificates
+            .AsNoTracking()
+            .Include(c => c.Cohort)
+            .Where(c => !c.IsDeleted);
+
+        if (isRevoked.HasValue)
+        {
+            query = query.Where(c => c.IsRevoked == isRevoked.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var s = search.Trim();
+            query = query.Where(c =>
+                c.CertificateCode.Contains(s) ||
+                c.StudentFullName.Contains(s) ||
+                c.CourseTitle.Contains(s));
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        var rawItems = await query
+            .OrderByDescending(c => c.IssuedAtUtc)
+            .Skip((effectivePageNumber - 1) * effectivePageSize)
+            .Take(effectivePageSize)
+            .Select(c => new
+            {
+                c.Id,
+                c.StudentId,
+                c.CertificateCode,
+                c.StudentFullName,
+                c.CourseTitle,
+                CohortName = c.Cohort != null ? c.Cohort.Name : null,
+                c.Type,
+                c.IssuedAtUtc,
+                c.IsRevoked,
+                c.RevokedReason,
+                c.RevokedAtUtc
+            })
+            .ToListAsync(cancellationToken);
+
+        var studentIds = rawItems.Select(x => x.StudentId).Distinct().ToList();
+        var userDict = await _userLookup.GetUsersByIdsAsync(studentIds, cancellationToken);
+
+        var items = rawItems.Select(c => new CertificateAdminListItemDto(
+            c.Id,
+            c.CertificateCode,
+            c.StudentFullName,
+            userDict.TryGetValue(c.StudentId, out var u) ? u.Email : string.Empty,
+            c.CourseTitle,
+            c.CohortName,
+            c.Type,
+            c.IssuedAtUtc,
+            c.IsRevoked,
+            c.RevokedReason,
+            c.RevokedAtUtc
+        )).ToList();
+
+        return new PagedResult<CertificateAdminListItemDto>(items, totalCount, effectivePageNumber, effectivePageSize);
+    }
+
     private static CertificateDto MapToDto(Certificate cert, string instructorName, string publicBaseUrl)
     {
         return new CertificateDto(

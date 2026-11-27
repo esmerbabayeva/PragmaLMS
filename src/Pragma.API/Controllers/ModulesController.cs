@@ -28,7 +28,7 @@ public class ModulesController : BaseApiController
     /// Kurs daxilində yeni modul yaradır (Nested sub-resource, Admin və Moderator üçün).
     /// </summary>
     [Authorize(Policy = AuthorizationPolicies.CanManageCourses)]
-    [HttpPost("/api/courses/{courseId:guid}/modules")]
+    [HttpPost("courses/{courseId:guid}")]
     public async Task<ActionResult<Guid>> CreateModule(Guid courseId, [FromBody] CreateModuleDto dto, CancellationToken cancellationToken)
     {
         var currentUserId = _currentUserService.UserId;
@@ -72,7 +72,7 @@ public class ModulesController : BaseApiController
     /// <summary>
     /// SortableJS ilə modul daxilindəki dərslərin ardıcıllığını (OrderIndex) nizamlayır.
     /// </summary>
-    [Authorize(Roles = $"{UserRoles.Instructor},{UserRoles.Admin}")]
+    [Authorize(Policy = AuthorizationPolicies.CanManageCourses)]
     [HttpPut("{id:guid}/lessons/reorder")]
     public async Task<ActionResult> ReorderLessons(Guid id, [FromBody] ReorderItemsRequestDto dto, CancellationToken cancellationToken)
     {

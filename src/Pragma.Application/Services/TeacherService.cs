@@ -857,7 +857,6 @@ public class TeacherService : ITeacherService
         }
 
         var provisional = currentWeightedSum / currentTotalWeight;
-        var isProvisional = !isCohortFinished;
-        return (Math.Round(provisional, 1, MidpointRounding.AwayFromZero), isProvisional);
+        return (Math.Round(provisional, 1, MidpointRounding.AwayFromZero), true);
     }
 }

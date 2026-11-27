@@ -35,7 +35,7 @@ public class TeacherAuthorizationIntegrationTests : IClassFixture<CustomWebAppli
     public async Task Teacher_AttemptingToCreateCourse_ShouldReturn403Forbidden()
     {
         // 1. Müəllim kimi daxil ol
-        var teacherToken = await LoginAsync("teacher@pragma.edu.az", "Password123!");
+        var teacherToken = await LoginAsync("teacher@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
 
         // 2. Kurs yaratmağa cəhd et
         var request = new HttpRequestMessage(HttpMethod.Post, "/api/courses")
@@ -62,7 +62,7 @@ public class TeacherAuthorizationIntegrationTests : IClassFixture<CustomWebAppli
     [Fact]
     public async Task Teacher_AttemptingToPublishOrDeleteCourse_ShouldReturn403Forbidden()
     {
-        var teacherToken = await LoginAsync("teacher@pragma.edu.az", "Password123!");
+        var teacherToken = await LoginAsync("teacher@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
         var randomCourseId = Guid.NewGuid();
 
         // Publish cəhdi
@@ -81,7 +81,7 @@ public class TeacherAuthorizationIntegrationTests : IClassFixture<CustomWebAppli
     [Fact]
     public async Task Teacher_GetAssignedGroups_ShouldReturn200OkWithGroups()
     {
-        var teacherToken = await LoginAsync("teacher@pragma.edu.az", "Password123!");
+        var teacherToken = await LoginAsync("teacher@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
 
         var request = new HttpRequestMessage(HttpMethod.Get, "/api/teacher/groups");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", teacherToken);
@@ -97,7 +97,7 @@ public class TeacherAuthorizationIntegrationTests : IClassFixture<CustomWebAppli
     [Fact]
     public async Task Teacher_AssignAttendanceForStudent_ShouldSucceed()
     {
-        var teacherToken = await LoginAsync("teacher@pragma.edu.az", "Password123!");
+        var teacherToken = await LoginAsync("teacher@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
 
         var groupsResponse = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Get, "/api/teacher/groups")
         {
@@ -145,7 +145,7 @@ public class TeacherAuthorizationIntegrationTests : IClassFixture<CustomWebAppli
     [Fact]
     public async Task Student_AttemptingToAccessTeacherGroups_ShouldReturn403Forbidden()
     {
-        var studentToken = await LoginAsync("student@pragma.edu.az", "Password123!");
+        var studentToken = await LoginAsync("student@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
 
         var request = new HttpRequestMessage(HttpMethod.Get, "/api/teacher/groups");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", studentToken);
@@ -157,7 +157,7 @@ public class TeacherAuthorizationIntegrationTests : IClassFixture<CustomWebAppli
     [Fact]
     public async Task Student_AttemptingToPostAttendance_ShouldReturn403Forbidden()
     {
-        var studentToken = await LoginAsync("student@pragma.edu.az", "Password123!");
+        var studentToken = await LoginAsync("student@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
         var cohortId = Guid.NewGuid();
 
         var request = new HttpRequestMessage(HttpMethod.Post, $"/api/cohorts/{cohortId}/attendance")
@@ -176,7 +176,7 @@ public class TeacherAuthorizationIntegrationTests : IClassFixture<CustomWebAppli
     [Fact]
     public async Task Student_AttemptingToPostComponentGrade_ShouldReturn403Forbidden()
     {
-        var studentToken = await LoginAsync("student@pragma.edu.az", "Password123!");
+        var studentToken = await LoginAsync("student@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
         var cohortId = Guid.NewGuid();
 
         var request = new HttpRequestMessage(HttpMethod.Post, $"/api/cohorts/{cohortId}/grades")
@@ -196,7 +196,7 @@ public class TeacherAuthorizationIntegrationTests : IClassFixture<CustomWebAppli
     [Fact]
     public async Task Student_AttemptingToPostBulkGrades_ShouldReturn403Forbidden()
     {
-        var studentToken = await LoginAsync("student@pragma.edu.az", "Password123!");
+        var studentToken = await LoginAsync("student@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
         var cohortId = Guid.NewGuid();
 
         var request = new HttpRequestMessage(HttpMethod.Post, $"/api/cohorts/{cohortId}/grades/bulk")
@@ -215,7 +215,7 @@ public class TeacherAuthorizationIntegrationTests : IClassFixture<CustomWebAppli
     public async Task Student_AttemptingToAccessAnotherStudentGrade_ShouldReturn403Forbidden()
     {
         // 1. Leyla kimi daxil ol və öz UserId-sini götür
-        var leylaToken = await LoginAsync("leyla@pragma.edu.az", "Password123!");
+        var leylaToken = await LoginAsync("leyla@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
         var meRequest = new HttpRequestMessage(HttpMethod.Get, "/api/v1/auth/me");
         meRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", leylaToken);
         var meResponse = await _client.SendAsync(meRequest);
@@ -223,7 +223,7 @@ public class TeacherAuthorizationIntegrationTests : IClassFixture<CustomWebAppli
         leylaUser.Should().NotBeNull();
 
         // 2. Əsmər (student@pragma.edu.az) kimi daxil ol və kohortları oxu
-        var esmerToken = await LoginAsync("student@pragma.edu.az", "Password123!");
+        var esmerToken = await LoginAsync("student@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
         var cohortsRequest = new HttpRequestMessage(HttpMethod.Get, "/api/cohorts");
         cohortsRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", esmerToken);
         var cohortsResponse = await _client.SendAsync(cohortsRequest);
@@ -247,7 +247,7 @@ public class TeacherAuthorizationIntegrationTests : IClassFixture<CustomWebAppli
     [Fact]
     public async Task Admin_PostingInvalidCohortWeights_TriggersValidationFilterAndReturns400BadRequest()
     {
-        var adminToken = await LoginAsync("admin@pragma.edu.az", "PragmaAdmin2026!");
+        var adminToken = await LoginAsync("admin@pragma.edu.az", CustomWebApplicationFactory.TestAdminPassword);
 
         // Invalid cohort: weights sum is 20 + 20 + 20 = 60 != 100
         var invalidDto = new CreateCohortDto(

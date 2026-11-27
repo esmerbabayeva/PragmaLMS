@@ -10,10 +10,12 @@ namespace Pragma.Application.Services;
 public class EnrollmentService : IEnrollmentService
 {
     private readonly IAppDbContext _context;
+    private readonly IUserLookupService? _userLookup;
 
-    public EnrollmentService(IAppDbContext context)
+    public EnrollmentService(IAppDbContext context, IUserLookupService? userLookup = null)
     {
         _context = context;
+        _userLookup = userLookup;
     }
 
     public async Task<Result<EnrollmentDto>> EnrollAsync(Guid courseId, Guid studentId, CancellationToken cancellationToken = default)
@@ -32,6 +34,16 @@ public class EnrollmentService : IEnrollmentService
         if (course.Status != CourseStatus.Published)
         {
             return Result<EnrollmentDto>.Failure(Error.Forbidden("Enrollment.NotPublished", "Yalnız dərc olunmuş və təsdiqlənmiş kurslara qeydiyyat mümkündür."));
+        }
+
+        // Pro kurslar yalnız aktiv Pro abunəliyi olan istifadəçilər üçündür
+        if (course.IsPro && _userLookup != null)
+        {
+            var user = await _userLookup.GetUserByIdAsync(studentId, cancellationToken);
+            if (user == null || !user.IsPro)
+            {
+                return Result<EnrollmentDto>.Failure(Error.Forbidden("Enrollment.ProRequired", "Bu kurs yalnız Pro üzvlər üçün nəzərdə tutulub. Zəhmət olmasa Pro planına keçid edin."));
+            }
         }
 
         // Dublikat qeydiyyat qorunması

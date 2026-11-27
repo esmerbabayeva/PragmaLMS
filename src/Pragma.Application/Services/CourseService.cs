@@ -98,6 +98,18 @@ public class CourseService : ICourseService
             query = query.Where(c => c.IsFree == filter.IsFree.Value);
         }
 
+        // Tədris modeli (DeliveryMode) filteri
+        if (filter.DeliveryMode.HasValue)
+        {
+            query = query.Where(c => c.DeliveryMode == filter.DeliveryMode.Value);
+        }
+
+        // Pro filteri
+        if (filter.IsPro.HasValue)
+        {
+            query = query.Where(c => c.IsPro == filter.IsPro.Value);
+        }
+
         // Instructor filteri
         if (filter.InstructorId.HasValue)
         {
@@ -116,7 +128,7 @@ public class CourseService : ICourseService
         var totalCount = await query.CountAsync(cancellationToken);
 
         var pageNumber = Math.Max(1, filter.PageNumber);
-        var pageSize = Math.Clamp(filter.PageSize, 1, 50);
+        var pageSize = Math.Clamp(filter.PageSize, 1, 100);
 
         var coursesList = await query
             .Skip((pageNumber - 1) * pageSize)
@@ -143,7 +155,9 @@ public class CourseService : ICourseService
             c.Modules.SelectMany(m => m.Lessons).Sum(l => l.DurationSeconds) / 60,
             c.CreatedAtUtc,
             c.Status == CourseStatus.Published,
-            c.Translations.Select(t => new CourseTranslationDto(t.Language, t.Title, t.ShortDescription, t.Description)).ToList()
+            c.Translations.Select(t => new CourseTranslationDto(t.Language, t.Title, t.ShortDescription, t.Description)).ToList(),
+            c.DeliveryMode,
+            c.IsPro
         )).ToList();
 
         return new PagedResult<CourseSummaryDto>(courses, totalCount, pageNumber, pageSize);
@@ -250,7 +264,9 @@ public class CourseService : ICourseService
             Level = dto.Level,
             Status = CourseStatus.Draft,
             CategoryId = dto.CategoryId,
-            InstructorId = instructorId
+            InstructorId = instructorId,
+            DeliveryMode = dto.DeliveryMode,
+            IsPro = dto.IsPro
         };
 
         // Çoxdilli tərcümələrin əlavə olunması (AZ məcburi, EN/RU ixtiyari)
@@ -315,6 +331,16 @@ public class CourseService : ICourseService
             return Result.Failure(Error.Forbidden("Course.Forbidden", "Bu kursu redaktə etmək icazəniz yoxdur."));
         }
 
+        if (dto.Status == CourseStatus.Published && course.Status != CourseStatus.Published)
+        {
+            var hasLessons = await _context.Modules
+                .AnyAsync(m => m.CourseId == id && !m.IsDeleted && m.Lessons.Any(l => !l.IsDeleted), cancellationToken);
+            if (!hasLessons)
+            {
+                return Result.Failure(Error.Conflict("Course.EmptyCourseCannotBePublished", "Fəsilsiz və ya dərssiz boş kurs dərc edilə bilməz. Əvvəlcə ən azı bir fəsil və dərs əlavə edin."));
+            }
+        }
+
         course.Title = dto.Title.Trim();
         course.ShortDescription = dto.ShortDescription;
         course.Description = dto.Description;
@@ -324,6 +350,8 @@ public class CourseService : ICourseService
         course.Level = dto.Level;
         course.CategoryId = dto.CategoryId;
         course.Status = dto.Status;
+        course.DeliveryMode = dto.DeliveryMode;
+        course.IsPro = dto.IsPro;
 
         // Tərcümələrin yenilənməsi
         if (dto.Translations != null)
@@ -380,6 +408,20 @@ public class CourseService : ICourseService
             return Result.Failure(Error.Forbidden("Course.Forbidden", "Bu kursu silmək icazəniz yoxdur."));
         }
 
+        var hasActiveCohorts = await _context.Cohorts
+            .AnyAsync(c => c.CourseId == id && !c.IsDeleted && (c.Status == CohortStatus.Active || c.Status == CohortStatus.Upcoming), cancellationToken);
+        if (hasActiveCohorts)
+        {
+            return Result.Failure(Error.Conflict("Course.HasActiveCohorts", "Aktiv və ya planlaşdırılmış kohortu olan kurs silinə bilməz."));
+        }
+
+        var hasEnrolledStudents = await _context.Enrollments
+            .AnyAsync(e => e.CourseId == id && !e.IsDeleted, cancellationToken);
+        if (hasEnrolledStudents)
+        {
+            return Result.Failure(Error.Conflict("Course.HasEnrolledStudents", "Qeydiyyatlı tələbəsi olan kurs silinə bilməz."));
+        }
+
         course.MarkDeleted();
         await _context.SaveChangesAsync(cancellationToken);
 
@@ -398,6 +440,13 @@ public class CourseService : ICourseService
         if (!canManage)
         {
             return Result.Failure(Error.Forbidden("Course.Forbidden", "Bu kursu dərc etmək icazəniz yoxdur."));
+        }
+
+        var hasLessons = await _context.Modules
+            .AnyAsync(m => m.CourseId == courseId && !m.IsDeleted && m.Lessons.Any(l => !l.IsDeleted), cancellationToken);
+        if (!hasLessons)
+        {
+            return Result.Failure(Error.Conflict("Course.EmptyCourseCannotBePublished", "Fəsilsiz və ya dərssiz boş kurs dərc edilə bilməz. Əvvəlcə ən azı bir fəsil və dərs əlavə edin."));
         }
 
         course.Status = CourseStatus.Published;
@@ -491,8 +540,185 @@ public class CourseService : ICourseService
             course.Enrollments.Count,
             modules,
             course.CreatedAtUtc,
-            course.Translations.Select(t => new CourseTranslationDto(t.Language, t.Title, t.ShortDescription, t.Description)).ToList()
+            course.Translations.Select(t => new CourseTranslationDto(t.Language, t.Title, t.ShortDescription, t.Description)).ToList(),
+            course.DeliveryMode,
+            course.IsPro
         );
+    }
+
+    public async Task<Result<Guid>> CreateModuleAsync(Guid courseId, CreateModuleDto dto, Guid userId, bool isAdmin, CancellationToken cancellationToken = default)
+    {
+        var canManage = await _accessService.CanManageCourseAsync(courseId, userId, isAdmin, cancellationToken);
+        if (!canManage)
+        {
+            return Result<Guid>.Failure(Error.Forbidden("Course.Forbidden", "Bu kursa fəsil əlavə etmək icazəniz yoxdur."));
+        }
+
+        if (string.IsNullOrWhiteSpace(dto.Title))
+        {
+            return Result<Guid>.Failure(Error.Validation("Module.TitleRequired", "Fəslin adı mütləq daxil edilməlidir."));
+        }
+
+        var course = await _context.Courses.FirstOrDefaultAsync(c => c.Id == courseId && !c.IsDeleted, cancellationToken);
+        if (course == null)
+        {
+            return Result<Guid>.Failure(Error.NotFound("Course.NotFound", "Kurs tapılmadı."));
+        }
+
+        var module = new Module
+        {
+            CourseId = courseId,
+            Title = dto.Title.Trim(),
+            Description = dto.Description,
+            OrderIndex = dto.OrderIndex
+        };
+
+        _context.Modules.Add(module);
+        await _context.SaveChangesAsync(cancellationToken);
+        return Result<Guid>.Success(module.Id);
+    }
+
+    public async Task<Result> UpdateModuleAsync(Guid courseId, Guid moduleId, UpdateModuleDto dto, Guid userId, bool isAdmin, CancellationToken cancellationToken = default)
+    {
+        var canManage = await _accessService.CanManageCourseAsync(courseId, userId, isAdmin, cancellationToken);
+        if (!canManage)
+        {
+            return Result.Failure(Error.Forbidden("Course.Forbidden", "Bu kursun fəslini redaktə etmək icazəniz yoxdur."));
+        }
+
+        if (string.IsNullOrWhiteSpace(dto.Title))
+        {
+            return Result.Failure(Error.Validation("Module.TitleRequired", "Fəslin adı mütləq daxil edilməlidir."));
+        }
+
+        var module = await _context.Modules.FirstOrDefaultAsync(m => m.Id == moduleId && m.CourseId == courseId && !m.IsDeleted, cancellationToken);
+        if (module == null)
+        {
+            return Result.Failure(Error.NotFound("Module.NotFound", "Fəsil tapılmadı."));
+        }
+
+        module.Title = dto.Title.Trim();
+        module.Description = dto.Description;
+        module.OrderIndex = dto.OrderIndex;
+
+        await _context.SaveChangesAsync(cancellationToken);
+        return Result.Success();
+    }
+
+    public async Task<Result> DeleteModuleAsync(Guid courseId, Guid moduleId, Guid userId, bool isAdmin, CancellationToken cancellationToken = default)
+    {
+        var canManage = await _accessService.CanManageCourseAsync(courseId, userId, isAdmin, cancellationToken);
+        if (!canManage)
+        {
+            return Result.Failure(Error.Forbidden("Course.Forbidden", "Bu kursun fəslini silmək icazəniz yoxdur."));
+        }
+
+        var module = await _context.Modules
+            .Include(m => m.Lessons)
+            .FirstOrDefaultAsync(m => m.Id == moduleId && m.CourseId == courseId && !m.IsDeleted, cancellationToken);
+        if (module == null)
+        {
+            return Result.Failure(Error.NotFound("Module.NotFound", "Fəsil tapılmadı."));
+        }
+
+        module.MarkDeleted();
+        foreach (var lesson in module.Lessons)
+        {
+            lesson.MarkDeleted();
+        }
+
+        await _context.SaveChangesAsync(cancellationToken);
+        return Result.Success();
+    }
+
+    public async Task<Result<Guid>> CreateLessonAsync(Guid courseId, Guid moduleId, CreateLessonDto dto, Guid userId, bool isAdmin, CancellationToken cancellationToken = default)
+    {
+        var canManage = await _accessService.CanManageCourseAsync(courseId, userId, isAdmin, cancellationToken);
+        if (!canManage)
+        {
+            return Result<Guid>.Failure(Error.Forbidden("Course.Forbidden", "Bu fəslə dərs əlavə etmək icazəniz yoxdur."));
+        }
+
+        if (string.IsNullOrWhiteSpace(dto.Title))
+        {
+            return Result<Guid>.Failure(Error.Validation("Lesson.TitleRequired", "Dərsin adı mütləq daxil edilməlidir."));
+        }
+
+        var module = await _context.Modules.FirstOrDefaultAsync(m => m.Id == moduleId && m.CourseId == courseId && !m.IsDeleted, cancellationToken);
+        if (module == null)
+        {
+            return Result<Guid>.Failure(Error.NotFound("Module.NotFound", "Fəsil tapılmadı."));
+        }
+
+        var lesson = new Lesson
+        {
+            ModuleId = moduleId,
+            Title = dto.Title.Trim(),
+            Type = dto.Type,
+            Content = dto.Content,
+            VideoUrl = dto.VideoUrl,
+            DurationSeconds = dto.DurationSeconds,
+            IsPreview = dto.IsPreview,
+            OrderIndex = dto.OrderIndex
+        };
+
+        _context.Lessons.Add(lesson);
+        await _context.SaveChangesAsync(cancellationToken);
+        return Result<Guid>.Success(lesson.Id);
+    }
+
+    public async Task<Result> UpdateLessonAsync(Guid courseId, Guid moduleId, Guid lessonId, UpdateLessonDto dto, Guid userId, bool isAdmin, CancellationToken cancellationToken = default)
+    {
+        var canManage = await _accessService.CanManageCourseAsync(courseId, userId, isAdmin, cancellationToken);
+        if (!canManage)
+        {
+            return Result.Failure(Error.Forbidden("Course.Forbidden", "Bu dərsi redaktə etmək icazəniz yoxdur."));
+        }
+
+        if (string.IsNullOrWhiteSpace(dto.Title))
+        {
+            return Result.Failure(Error.Validation("Lesson.TitleRequired", "Dərsin adı mütləq daxil edilməlidir."));
+        }
+
+        var lesson = await _context.Lessons
+            .Include(l => l.Module)
+            .FirstOrDefaultAsync(l => l.Id == lessonId && l.ModuleId == moduleId && !l.IsDeleted && l.Module != null && l.Module.CourseId == courseId, cancellationToken);
+        if (lesson == null)
+        {
+            return Result.Failure(Error.NotFound("Lesson.NotFound", "Dərs tapılmadı."));
+        }
+
+        lesson.Title = dto.Title.Trim();
+        lesson.Type = dto.Type;
+        lesson.Content = dto.Content;
+        lesson.VideoUrl = dto.VideoUrl;
+        lesson.DurationSeconds = dto.DurationSeconds;
+        lesson.IsPreview = dto.IsPreview;
+        lesson.OrderIndex = dto.OrderIndex;
+
+        await _context.SaveChangesAsync(cancellationToken);
+        return Result.Success();
+    }
+
+    public async Task<Result> DeleteLessonAsync(Guid courseId, Guid moduleId, Guid lessonId, Guid userId, bool isAdmin, CancellationToken cancellationToken = default)
+    {
+        var canManage = await _accessService.CanManageCourseAsync(courseId, userId, isAdmin, cancellationToken);
+        if (!canManage)
+        {
+            return Result.Failure(Error.Forbidden("Course.Forbidden", "Bu dərsi silmək icazəniz yoxdur."));
+        }
+
+        var lesson = await _context.Lessons
+            .Include(l => l.Module)
+            .FirstOrDefaultAsync(l => l.Id == lessonId && l.ModuleId == moduleId && !l.IsDeleted && l.Module != null && l.Module.CourseId == courseId, cancellationToken);
+        if (lesson == null)
+        {
+            return Result.Failure(Error.NotFound("Lesson.NotFound", "Dərs tapılmadı."));
+        }
+
+        lesson.MarkDeleted();
+        await _context.SaveChangesAsync(cancellationToken);
+        return Result.Success();
     }
 
     private static string GenerateSlug(string title)

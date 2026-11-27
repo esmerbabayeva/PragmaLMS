@@ -213,6 +213,21 @@ public class CohortsController : BaseApiController
     }
 
     /// <summary>
+    /// Xaric edilmiş (Dropped) tələbəni məcburi əsaslandırma səbəbilə kohorta bərpa edir.
+    /// </summary>
+    [Authorize(Policy = AuthorizationPolicies.CanManageCohorts)]
+    [HttpPost("{id:guid}/students/{studentId:guid}/reinstate")]
+    public async Task<ActionResult<bool>> ReinstateStudent(Guid id, Guid studentId, [FromBody] ReinstateStudentDto dto, CancellationToken ct)
+    {
+        var currentUserId = _currentUserService.UserId;
+        if (!currentUserId.HasValue) return Unauthorized();
+
+        var isAdmin = _currentUserService.IsInRole(UserRoles.Admin);
+        var result = await _cohortService.ReinstateStudentAsync(id, studentId, dto.Reason, currentUserId.Value, isAdmin, ct);
+        return HandleResult(result);
+    }
+
+    /// <summary>
     /// Kohortun tələbələrini və qayıb/bal göstəricilərini qaytarır.
     /// </summary>
     [HttpGet("{id:guid}/students")]
@@ -248,7 +263,7 @@ public class CohortsController : BaseApiController
     /// <summary>
     /// Dərs tarixi üzrə bulk davamiyyət yazır və ya yeniləyir (Müəllim üçün 7 günlük pəncərə, Admin üçün limitsiz).
     /// </summary>
-    [Authorize(Roles = $"{UserRoles.Teacher},{UserRoles.Admin}")]
+    [Authorize(Policy = AuthorizationPolicies.CanGradeStudents)]
     [HttpPost("{id:guid}/attendance")]
     public async Task<ActionResult<bool>> RecordBulkAttendance(Guid id, [FromBody] BulkAttendanceDto dto, CancellationToken ct)
     {
@@ -309,7 +324,7 @@ public class CohortsController : BaseApiController
     /// <summary>
     /// Tələbə üçün komponent balı daxil edir (MiniProject, Final).
     /// </summary>
-    [Authorize(Roles = $"{UserRoles.Teacher},{UserRoles.Admin}")]
+    [Authorize(Policy = AuthorizationPolicies.CanGradeStudents)]
     [HttpPost("{id:guid}/grades")]
     public async Task<ActionResult<bool>> SubmitComponentGrade(Guid id, [FromBody] SubmitGradeDto dto, CancellationToken ct)
     {
@@ -325,7 +340,7 @@ public class CohortsController : BaseApiController
     /// <summary>
     /// Kohort üzrə tələbələrin qiymətlərini bulk şəkildə daxil edir və ya yeniləyir.
     /// </summary>
-    [Authorize(Roles = $"{UserRoles.Teacher},{UserRoles.Admin}")]
+    [Authorize(Policy = AuthorizationPolicies.CanGradeStudents)]
     [HttpPost("{id:guid}/grades/bulk")]
     public async Task<ActionResult<bool>> SubmitBulkGrades(Guid id, [FromBody] BulkSubmitGradesDto dto, CancellationToken ct)
     {
@@ -376,6 +391,21 @@ public class CohortsController : BaseApiController
         }
 
         var result = await _gradeService.CalculateStudentGradeAsync(id, studentId, ct);
+        return HandleResult(result);
+    }
+
+    /// <summary>
+    /// Kohortun qiymətlərini və statusunu yekunlaşdırır (Finished).
+    /// </summary>
+    [Authorize(Policy = AuthorizationPolicies.CanManageCohorts)]
+    [HttpPost("{id:guid}/finalize")]
+    public async Task<ActionResult<bool>> FinalizeCohortGrades(Guid id, CancellationToken ct)
+    {
+        var currentUserId = _currentUserService.UserId;
+        if (!currentUserId.HasValue) return Unauthorized();
+
+        var isAdmin = _currentUserService.IsInRole(UserRoles.Admin);
+        var result = await _gradeService.FinalizeCohortGradesAsync(id, currentUserId.Value, isAdmin, ct);
         return HandleResult(result);
     }
 

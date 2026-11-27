@@ -159,12 +159,13 @@ public class LearningProgressService : ILearningProgressService
         if (course == null)
             return Result<ResumeCourseDto>.Failure(Error.NotFound("Kurs tapılmadı."));
 
+        var canAccess = await _accessService.CanAccessCourseAsync(courseId, studentId, isAdmin: false, ct);
+        if (!canAccess)
+            return Result<ResumeCourseDto>.Failure(Error.Forbidden("Bu kursa aktiv giriş icazəniz yoxdur."));
+
         var enrollment = await _context.Enrollments
             .AsNoTracking()
             .FirstOrDefaultAsync(e => e.StudentId == studentId.Value && e.CourseId == courseId && !e.IsDeleted, ct);
-
-        if (enrollment == null)
-            return Result<ResumeCourseDto>.Failure(Error.Forbidden("Bu kursa qeydiyyatınız yoxdur."));
 
         var allLessons = course.Modules
             .SelectMany(m => m.Lessons.Select(l => new { Lesson = l, Module = m }))
@@ -198,7 +199,7 @@ public class LearningProgressService : ILearningProgressService
             resumeItem.Module.Id,
             resumeItem.Module.Title,
             lastPos,
-            enrollment.ProgressPercentage
+            enrollment?.ProgressPercentage ?? 0
         ));
     }
 
@@ -207,6 +208,10 @@ public class LearningProgressService : ILearningProgressService
         var studentId = _currentUserService.UserId;
         if (!studentId.HasValue)
             return Result<CourseProgressSummaryDto>.Failure(Error.Unauthorized("İstifadəçi autentifikasiyadan keçməyib."));
+
+        var canAccess = await _accessService.CanAccessCourseAsync(courseId, studentId, isAdmin: false, ct);
+        if (!canAccess)
+            return Result<CourseProgressSummaryDto>.Failure(Error.Forbidden("Bu kursa aktiv giriş icazəniz yoxdur."));
 
         var enrollment = await _context.Enrollments
             .AsNoTracking()

@@ -29,6 +29,13 @@ public class CreateCohortValidator : AbstractValidator<CreateCohortDto>
         RuleFor(x => x)
             .Must(x => (x.QuizWeight + x.MiniProjectWeight + x.FinalWeight) == 100m)
             .WithMessage("Çəkilərin cəmi (Quiz + Mini Layihə + Final) dəqiq 100% olmalıdır.");
+
+        When(x => x.EndDate.HasValue, () =>
+        {
+            RuleFor(x => x.EndDate!.Value)
+                .GreaterThan(x => x.StartDate)
+                .WithMessage("Kohortun bitmə tarixi başlama tarixindən sonra olmalıdır.");
+        });
     }
 }
 
@@ -51,6 +58,13 @@ public class UpdateCohortValidator : AbstractValidator<UpdateCohortDto>
 
         RuleFor(x => x.LateToAbsenceRatio)
             .GreaterThan(0).WithMessage("Gecikmə nisbəti ən azı 1 olmalıdır.");
+
+        When(x => x.EndDate.HasValue, () =>
+        {
+            RuleFor(x => x.EndDate!.Value)
+                .GreaterThan(x => x.StartDate)
+                .WithMessage("Kohortun bitmə tarixi başlama tarixindən sonra olmalıdır.");
+        });
 
         RuleFor(x => x)
             .Must(x => (x.QuizWeight + x.MiniProjectWeight + x.FinalWeight) == 100m)
