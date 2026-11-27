@@ -48,6 +48,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public DbSet<QuizTemplate> QuizTemplates => Set<QuizTemplate>();
     public DbSet<QuizAssignment> QuizAssignments => Set<QuizAssignment>();
     public DbSet<FinalSubmission> FinalSubmissions => Set<FinalSubmission>();
+    public DbSet<LiveSession> LiveSessions => Set<LiveSession>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -404,6 +405,23 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
             entity.HasIndex(a => a.AuthorId);
         });
 
+        builder.Entity<LiveSession>(entity =>
+        {
+            entity.Property(ls => ls.Title).HasMaxLength(200).IsRequired();
+            entity.Property(ls => ls.RoomName).HasMaxLength(100);
+            entity.Property(ls => ls.MeetingUrl).HasMaxLength(1000);
+            entity.Property(ls => ls.RecordingId).HasMaxLength(100);
+            entity.Property(ls => ls.RecordingUrl).HasMaxLength(1000);
+
+            entity.HasOne(ls => ls.Cohort)
+                  .WithMany(c => c.LiveSessions)
+                  .HasForeignKey(ls => ls.CohortId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(ls => ls.CohortId);
+            entity.HasIndex(ls => ls.ScheduledStartUtc);
+        });
+
         // 5. Global Query Filters (Soft delete)
         builder.Entity<Category>().HasQueryFilter(e => !e.IsDeleted);
         builder.Entity<Course>().HasQueryFilter(e => !e.IsDeleted);
@@ -437,6 +455,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
         builder.Entity<QuizTemplate>().HasQueryFilter(e => !e.IsDeleted);
         builder.Entity<QuizAssignment>().HasQueryFilter(e => !e.IsDeleted);
         builder.Entity<FinalSubmission>().HasQueryFilter(e => !e.IsDeleted);
+        builder.Entity<LiveSession>().HasQueryFilter(e => !e.IsDeleted);
 
         builder.Entity<AuthChallenge>(entity =>
         {

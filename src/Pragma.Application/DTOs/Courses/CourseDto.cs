@@ -30,7 +30,9 @@ public record CourseSummaryDto(
     int TotalDurationMinutes,
     DateTime CreatedAtUtc,
     bool IsPublished = false,
-    IReadOnlyCollection<CourseTranslationDto>? Translations = null
+    IReadOnlyCollection<CourseTranslationDto>? Translations = null,
+    DeliveryMode DeliveryMode = DeliveryMode.SelfPaced,
+    bool IsPro = false
 );
 
 public record CourseDetailDto(
@@ -53,7 +55,9 @@ public record CourseDetailDto(
     int TotalEnrollments,
     IReadOnlyCollection<ModuleDto> Modules,
     DateTime CreatedAtUtc,
-    IReadOnlyCollection<CourseTranslationDto>? Translations = null
+    IReadOnlyCollection<CourseTranslationDto>? Translations = null,
+    DeliveryMode DeliveryMode = DeliveryMode.SelfPaced,
+    bool IsPro = false
 );
 
 public record CreateCourseDto(
@@ -65,7 +69,9 @@ public record CreateCourseDto(
     bool IsFree,
     CourseLevel Level,
     Guid CategoryId,
-    IReadOnlyCollection<CourseTranslationDto>? Translations = null
+    IReadOnlyCollection<CourseTranslationDto>? Translations = null,
+    DeliveryMode DeliveryMode = DeliveryMode.SelfPaced,
+    bool IsPro = false
 );
 
 public record UpdateCourseDto(
@@ -78,7 +84,9 @@ public record UpdateCourseDto(
     CourseLevel Level,
     Guid CategoryId,
     CourseStatus Status,
-    IReadOnlyCollection<CourseTranslationDto>? Translations = null
+    IReadOnlyCollection<CourseTranslationDto>? Translations = null,
+    DeliveryMode DeliveryMode = DeliveryMode.SelfPaced,
+    bool IsPro = false
 );
 
 public record CourseFilterDto(
@@ -92,5 +100,7 @@ public record CourseFilterDto(
     CourseStatus? Status = null,
     bool IncludeAllStatuses = false,
     Guid? InstructorId = null,
-    string? Language = null
+    string? Language = null,
+    DeliveryMode? DeliveryMode = null,
+    bool? IsPro = null
 );

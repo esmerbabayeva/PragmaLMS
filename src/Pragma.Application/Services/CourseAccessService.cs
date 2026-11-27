@@ -21,33 +21,48 @@ public class CourseAccessService : ICourseAccessService
     public async Task<bool> CanManageCourseAsync(Guid courseId, Guid userId, bool isAdmin, CancellationToken cancellationToken = default)
     {
         if (isAdmin) return true;
+        if (userId == Guid.Empty) return false;
 
-        var isInstructor = await _context.Courses
+        return await _context.Courses
             .AsNoTracking()
-            .AnyAsync(c => c.Id == courseId && (c.InstructorId == userId || c.InstructorId == Guid.Empty), cancellationToken);
-        if (isInstructor) return true;
+            .AnyAsync(c => c.Id == courseId && !c.IsDeleted && c.InstructorId == userId, cancellationToken);
+    }
+
+    public async Task<bool> CanAccessCourseAsync(Guid courseId, Guid? userId, bool isAdmin, CancellationToken cancellationToken = default)
+    {
+        if (isAdmin) return true;
+        if (!userId.HasValue || userId.Value == Guid.Empty) return false;
+
+        var course = await _context.Courses
+            .AsNoTracking()
+            .FirstOrDefaultAsync(c => c.Id == courseId && !c.IsDeleted, cancellationToken);
+
+        if (course == null) return false;
+
+        if (course.InstructorId == userId.Value) return true;
 
         var isCohortTeacher = await _context.Cohorts
             .AsNoTracking()
-            .AnyAsync(c => c.CourseId == courseId && c.TeacherId == userId && !c.IsDeleted, cancellationToken);
+            .AnyAsync(c => c.CourseId == courseId && c.TeacherId == userId.Value && !c.IsDeleted, cancellationToken);
         if (isCohortTeacher) return true;
 
-        if (_userLookup != null)
+        if (course.IsPro && _userLookup != null)
         {
-            var teacherIds = await _userLookup.GetUserIdsInRoleAsync(UserRoles.Teacher, cancellationToken);
-            if (teacherIds.Contains(userId))
+            var userInfo = await _userLookup.GetUserByIdAsync(userId.Value, cancellationToken);
+            if (userInfo == null || !userInfo.IsPro)
             {
-                return true;
-            }
-
-            var instructorIds = await _userLookup.GetUserIdsInRoleAsync(UserRoles.Instructor, cancellationToken);
-            if (instructorIds.Contains(userId))
-            {
-                return true;
+                return false;
             }
         }
 
-        return false;
+        var hasEnrollment = await _context.Enrollments
+            .AsNoTracking()
+            .AnyAsync(e => e.CourseId == courseId && e.StudentId == userId.Value && !e.IsDeleted, cancellationToken);
+        if (hasEnrollment) return true;
+
+        return await _context.CohortEnrollments
+            .AsNoTracking()
+            .AnyAsync(ce => ce.Cohort != null && ce.Cohort.CourseId == courseId && ce.StudentId == userId.Value && !ce.IsDeleted, cancellationToken);
     }
 
     public Task<bool> CanAccessLessonAsync(Guid lessonId, Guid? userId, CancellationToken cancellationToken = default)
@@ -77,6 +92,16 @@ public class CourseAccessService : ICourseAccessService
 
         // Kursun müəllimi öz dərslərinə hər zaman baxa bilər
         if (course.InstructorId == userId.Value) return true;
+
+        // Pro kursdursa, tələbənin cari aktiv Pro abunəliyi olmalıdır (vaxtı bitibsə və ya Pro deyilsə dərslər bağlanır)
+        if (course.IsPro && _userLookup != null)
+        {
+            var userInfo = await _userLookup.GetUserByIdAsync(userId.Value, cancellationToken);
+            if (userInfo == null || !userInfo.IsPro)
+            {
+                return false;
+            }
+        }
 
         // Tələbənin qeydiyyatı (Enrollment) yoxlanılır
         return await _context.Enrollments

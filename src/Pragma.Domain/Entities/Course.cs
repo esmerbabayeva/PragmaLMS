@@ -16,6 +16,7 @@ public class Course : BaseEntity
     
     public decimal Price { get; set; } = 0m;
     public bool IsFree { get; set; } = true;
+    public bool IsPro { get; set; } = false;
     
     public CourseLevel Level { get; set; } = CourseLevel.Beginner;
     public CourseStatus Status { get; set; } = CourseStatus.Draft;
