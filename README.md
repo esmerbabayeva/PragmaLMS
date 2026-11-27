@@ -1,169 +1,393 @@
 # 🎓 Pragma LMS — Müasir Tədris İdarəetmə Sistemi
+**Final Layihə #20 · Code Academy · .NET 10 & ASP.NET Core**
 
 [![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
 [![C# 14](https://img.shields.io/badge/C%23-14-239120?logo=csharp&logoColor=white)](https://learn.microsoft.com/dotnet/csharp/)
 [![EF Core 10](https://img.shields.io/badge/EF%20Core-10.0-512BD4?logo=dotnet&logoColor=white)](https://learn.microsoft.com/ef/core/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind-3.4-38B2AC?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![Alpine.js](https://img.shields.io/badge/Alpine.js-3.x-8BC0D0?logo=alpinedotjs&logoColor=white)](https://alpinejs.dev/)
-[![Tests](https://img.shields.io/badge/Tests-49%20Passing-success)](https://xunit.net/)
+[![Tests](https://img.shields.io/badge/Tests-dotnet%20test-success)](https://xunit.net/)
 
-**Pragma LMS** — .NET 10 və C# 14 platformasında **Onion Architecture** (Soğan Arxitekturası) prinsipləri əsasında layihələndirilmiş, yüksək dayanıqlı və müasir onlayn tədris platformasıdır. Sistem tələbə və müəllimlər üçün interaktiv video dərslər, YouTube 90% tərəqqi izləməsi, ClosedXML əsaslı dərəcə jurnalı, QuestPDF vektorlu sertifikat generatoru, Duolingo üslubunda Gamifikasiya (Streak, XP, Badges) və Google Gemini süni intellekt mentoru təklif edir.
+**Pragma LMS** — .NET 10 platformasında **Onion Architecture** prinsipləri əsasında layihələndirilmiş, yüksək təhlükəsizlikli və akademik biznes qaydalarına cavab verən onlayn tədris platformasıdır. Sistem tələbə və müəllimlər üçün interaktiv tədris pleyeri, kohort əsaslı akademik qiymətləndirmə (30/30/40), 7 günlük server-tərəfli davamiyyət qaydası, ClosedXML ilə 3 vərəqli Excel dərəcə jurnalı, QuestPDF ilə 2 növ vektorlu sertifikat generatoru (Diplom və İştirak), Duolingo üslubunda Gamifikasiya (Streak, XP, Badges) və Google Gemini süni intellekt mentoru təklif edir.
 
 ---
 
-## 🏛️ Arxitektura (Onion Architecture)
+## 🏛️ Arxitektura (Onion Architecture & Port Bölgüsü)
 
-Sistem Domain-Driven Design (DDD) və Onion Architecture prinsiplərinə uyğun olaraq 5 layihədən ibarətdir:
+Layihə strict Onion Architecture qaydalarına riayət edir. İnzibatçı MVC Paneli verilənlər bazasına birbaşa çıxış əldə etmir, yalnız `IPragmaApiClient` (typed HttpClient) vasitəsilə REST API ilə əlaqə saxlayır.
 
 ```mermaid
 flowchart TD
     subgraph Presentation ["Presentation Layer"]
-        API["Pragma.API (RESTful API + Scalar v1)"]
-        ADMIN["Pragma.Admin (ASP.NET Core MVC Dashboard)"]
-        PORTAL["Pragma Student Portal (Alpine.js + Tailwind)"]
+        PORTAL["Tələbə & Müəllim Portalı\n(Alpine.js 3 + Tailwind CSS)\nHTTPS: 7143 / HTTP: 5298"]
+        ADMIN["Müstəqil MVC Admin Panel\n(ASP.NET Core 10 MVC)\nHTTP: 5089 / HTTPS: 7241"]
+        API["Pragma.API\n(RESTful API + Scalar OpenAPI + JWT Bearer)\nHTTPS: 7143 / HTTP: 5298"]
     end
 
     subgraph Infrastructure ["Infrastructure Layer"]
-        INFRA["Pragma.Infrastructure (EF Core 10, SQL Server, QuestPDF, ClosedXML, Identity)"]
+        INFRA["Pragma.Infrastructure\n(EF Core 10, SQL Server LocalDB, Identity,\nQuestPDF Generator, ClosedXML Exporter)"]
     end
 
     subgraph Application ["Application Layer"]
-        APP["Pragma.Application (CQRS / Services, FluentValidation, DTOs, Contracts)"]
+        APP["Pragma.Application\n(CQRS / Services, FluentValidation,\nICertificateEligibilityPolicy, DTOs, Result Pattern)"]
     end
 
     subgraph Domain ["Domain Layer (Core)"]
-        DOM["Pragma.Domain (Entities, Enums, Value Objects, Domain Exceptions)"]
+        DOM["Pragma.Domain\n(Entities, Enums, Value Objects, Domain Exceptions)"]
     end
 
-    Presentation --> Application
-    Infrastructure --> Application
-    Application --> Domain
-    Infrastructure -.-> Domain
+    PORTAL -->|"Fetch API + Bearer JWT"| API
+    ADMIN -->|"Typed IPragmaApiClient"| API
+    API --> APP
+    INFRA --> APP
+    APP --> DOM
+    INFRA -.-> DOM
 ```
 
-### Layihə Qatları və Məsuliyyətləri:
-1. **`Pragma.Domain` (Özək Qat):** Heç bir xarici paketdən və ya framework-dən asılı deyil (Zero Dependencies). Təməl Entity-lər (`Course`, `Module`, `Lesson`, `Quiz`, `Enrollment`, `UserStreak`, `UserBadge`, `Certificate`) və Enum-lar burada saxlanılır.
-2. **`Pragma.Application` (Tətbiq Qatı):** Biznes məntiqi, servis interfeysləri (`ICourseService`, `IGradebookService`, `IAiMentorService`, `ICertificateService`), FluentValidation yoxlayıcıları və DTO modelləri.
-3. **`Pragma.Infrastructure` (İnfrastruktur Qatı):** SQL Server `AppDbContext`, ASP.NET Core Identity, JWT generator, QuestPDF diplom dizayneri və ClosedXML Excel ixracatçısı.
-4. **`Pragma.API` (Web API Qatı):** Minimal və Controllers əsaslı RESTful servislər, Scalar OpenAPI sənədləşməsi, təhlükəsizlik və Global Exception Middleware.
-5. **`Pragma.Admin` (İnzibatçı Paneli):** Müəllim və Menecerlər üçün kurs, tələbə və qiymətləndirmə idarəetməsi (ASP.NET Core MVC + Bootstrap 5).
-
----
-
-## 🌟 Əsas Funksional İmkanlar
-
-| Modul | Funksionallıq | Texniki Həll |
-| :--- | :--- | :--- |
-| 🎬 **Sinema Video Pleyer** | YouTube inteqrasiyası, video fasiləsiz yadda saxlama, saniyəyə sıçrayış | YouTube IFrame API + LocalStorage + REST API |
-| ⚡ **90% İzləmə Qaydası** | Dərsin tamamlanması üçün ən azı 90% baxış şərti | Backend Fluent Validation + Real-time Tracker |
-| 📝 **Ağıllı Vaxt Qeydləri** | Videonun dəqiq saniyəsinə bağlanan qeydlər | FluentValidation + One-Click Timestamp Jump |
-| 📊 **Excel Qiymət Jurnalı** | Bütün kurs üzrə 3 vərəqli analitik hesabat (.xlsx) | ClosedXML + Formula Injection Protection |
-| 🎓 **QuestPDF Diplom** | Vektorlu, çapa hazır rəsmi PDF diplom və QR kod | QuestPDF + Dinamik Doğrulama URL-i |
-| 🔥 **Gamifikasiya** | Gündəlik öyrənmə zənciri (Streak), XP xalları, nailiyyət nişanları | `UserStreak`, `UserBadge`, Leaderboard API |
-| 🤖 **Gemini AI Mentor** | Dərs üzrə sual-cavab və kvizlər üçün Sokratik ipucu | Google Gemini API + Context-Aware Fallback |
-| 📹 **Canlı Dərs Otağı** | Təhlükəsiz və qorunan video konfrans otaqları | Jitsi Meet deterministik otaq inteqrasiyası |
-| 🌐 **Çoxdilli Portal** | Azərbaycan, İngilis və Rus dillərində anlıq interfeys | Alpine.js i18n Dictionary |
+### Şəbəkə Portları və Ünvanlar (launchSettings.json):
+| Tətbiq | Port | Ünvan | Qeyd |
+| :--- | :--- | :--- | :--- |
+| **Pragma Web API** | `5298` (HTTPS: `7143`) | `http://localhost:5298` / `https://localhost:7143` | REST API və statik fayllar |
+| **Scalar API Sənədləri** | `5298` (HTTPS: `7143`) | `http://localhost:5298/scalar/v1` | OpenAPI interaktiv sənədləşmə |
+| **Tələbə & Müəllim Portalı** | `5298` (HTTPS: `7143`) | `http://localhost:5298/portal/index.html` | SPA interfeysi (Alpine.js) |
+| **Müstəqil Admin Panel** | `5089` (HTTPS: `7241`) | `http://localhost:5089` / `https://localhost:7241` | ASP.NET Core MVC (DB-siz) |
 
 ---
 
 ## 🔑 Test Hesabları və İlkin Məlumatlar (Seed Data)
 
-Sistem ilk dəfə işə düşdükdə zəngin və real həyat ssenarisinə uyğun seed məlumatları ilə avtomatik təmin olunur:
+Sistem `Development` mühitində işə düşdükdə zəngin və real ssenarilərə uyğun seed məlumatları ilə avtomatik təmin olunur:
 
-| Rol | Ad Soyad | Email | Şifrə | Xüsusiyyət |
+| Rol | Ad Soyad | Email | Şifrə Tənzimlənməsi | Təyinat & Xüsusiyyət |
 | :--- | :--- | :--- | :--- | :--- |
-| **SuperAdmin** | Pragma SuperAdmin | `admin@pragma.edu.az` | `PragmaAdmin2026!` | Tam inzibati idarəetmə hüququ |
-| **Müəllim** | Rəşad Əliyev | `teacher@pragma.edu.az` | `Password123!` | Kurs və kviz yaradıcısı |
-| **Tələbə 1** | Əsmər Babayeva | `student@pragma.edu.az` | `Password123!` | 100% bitirilmiş kurs, rəsmi diplom sahibi |
-| **Tələbə 2** | Leyla Qasımova | `leyla@pragma.edu.az` | `Password123!` | 7 günlük Streak, 210 XP, Liderlər Cədvəli #1 |
-| **Tələbə 3** | Əli Məmmədov | `ali@pragma.edu.az` | `Password123!` | 3 günlük Streak, 75 XP, Aktiv öyrənən |
+| **Admin** | Pragma SuperAdmin | `admin@pragma.edu.az` | `Seed:AdminPassword` ilə təyin olunur | MVC Admin Panel (Port 5089) tam idarəetmə |
+| **Müəllim** | Rəşad Əliyev | `teacher@pragma.edu.az` | `Seed:DefaultPassword` ilə təyin olunur | Kohort jurnalı, davamiyyət və qiymətləndirmə |
+| **Instructor** | Kənan Məmmədov | `instructor@pragma.edu.az` | `Seed:DefaultPassword` ilə təyin olunur | Kurs, modul və dərs kurrikulum idarəsi |
+| **Tələbə 1** | Əsmər Babayeva | `student@pragma.edu.az` | `Seed:DefaultPassword` ilə təyin olunur | 100% bitirilmiş kurs, Fəxri Diplom sahibi |
+| **Tələbə 2** | Leyla Qasımova | `leyla@pragma.edu.az` | `Seed:DefaultPassword` ilə təyin olunur | 7 günlük Streak, 210 XP, Liderlər Cədvəli #1 |
+| **Tələbə 3** | Əli Məmmədov | `ali@pragma.edu.az` | `Seed:DefaultPassword` ilə təyin olunur | 3 günlük Streak, 75 XP, Aktiv tələbə |
 
 > [!NOTE]
-> Yalnız lokal Development üçündür; Production-da demo hesablar yaradılmır.
+> Təhlükəsizlik qaydalarına əsasən layihə mənbə kodunda heç bir sabit şifrə saxlanılmır. Demo istifadəçi şifrələri `dotnet user-secrets` və ya mühit dəyişənləri (`SEED_ADMIN_PASSWORD`, `SEED_DEFAULT_PASSWORD`) vasitəsilə təyin edilir.
 
-> **Hazır Sertifikat Kodu:** `PRAGMA-2026-CSHR-7X9B1` (Əsmər Babayeva üçün təsdiqlənmiş diplom).  
-> **Açıq Təsdiq Linki:** `/api/certificates/verify/PRAGMA-2026-CSHR-7X9B1`
+---
+
+## ⚙️ Konfiqurasiya və Mühit Dəyişənləri
+
+Təhlükəsizlik baxımından sirlər koda yazılmır, `dotnet user-secrets` və ya mühit dəyişənləri ilə idarə olunur:
+
+```json
+{
+  "ConnectionStrings": {
+    "DefaultConnection": "Server=(localdb)\\mssqllocaldb;Database=PragmaLmsDb;Trusted_Connection=True;MultipleActiveResultSets=true"
+  },
+  "Jwt": {
+    "Key": "Minimum-32-simvolluq-cox-guclu-gizli-acar-burada",
+    "Issuer": "PragmaLMS",
+    "Audience": "PragmaLMS_Client",
+    "ExpiryMinutes": 120,
+    "PasswordLoginExpiryMinutes": 120
+  },
+  "AdminPanel": {
+    "Url": "http://localhost:5089"
+  },
+  "Certificate": {
+    "PublicBaseUrl": "http://localhost:5298"
+  },
+  "Cors": {
+    "AllowedOrigins": [
+      "http://localhost:5089",
+      "http://localhost:5298",
+      "https://localhost:7143",
+      "http://localhost:8081",
+      "http://localhost:8082"
+    ]
+  },
+  "Seed": {
+    "DemoData": true,
+    "AdminEmail": "admin@pragma.edu.az",
+    "AdminPassword": "<user-secrets və ya mühit dəyişəni ilə təyin edin>",
+    "DefaultPassword": "<user-secrets və ya mühit dəyişəni ilə təyin edin>"
+  }
+}
+```
 
 ---
 
 ## 🚀 Quraşdırma və İşə Salma
 
 ### Tələblər:
-* [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (və ya ən son .NET 10 preview/release)
+* [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 * Microsoft SQL Server LocalDB və ya SQL Server 2022+
-* Git
 
-### Addım 1: Repozitoriyanı klonlayın
-```bash
+### 1. Repozitoriyanı klonlayın və yığın
+```powershell
 git clone https://github.com/your-username/PragmaLMS.git
 cd PragmaLMS
+dotnet build
 ```
 
-### Addım 2: Layihəni qurun və testləri yoxlayın
-```bash
-# Həll faylını (.slnx) yığın
-dotnet build PragmaLMS.slnx
+### 2. İlk işə salma və Təhlükəsiz Konfiqurasiya Quraşdırması
+Lokal mühitdə API-nin təhlükəsiz işləməsi üçün `Jwt:SecretKey` və demo istifadəçilərin (SuperAdmin, müəllim və tələbələr) şifrələrini `dotnet user-secrets` anbarına yazmaq üçün quraşdırma skriptini icra edin:
 
-# 49 ədəd Unit Testi işə salın
-dotnet test PragmaLMS.slnx
+```powershell
+./scripts/setup-dev.ps1
 ```
 
-### Addım 3: REST API və Tələbə Portalını işə salın
-```bash
-dotnet run --project src/Pragma.API/Pragma.API.csproj
+> **Qeyd (UserSecretsId):** Bu əməliyyat üçün `src/Pragma.API/Pragma.API.csproj` layihə faylında `<UserSecretsId>` parametri tələb olunur (əgər yoxdursa, skript avtomatik `dotnet user-secrets init --project src/Pragma.API` çağırır).
+> 
+> Skript aşağıdakıları təhlükəsiz təmin edir:
+> - Əgər `Jwt:SecretKey` yoxdursa, `System.Security.Cryptography.RandomNumberGenerator` ilə 48 simvolluq kriptoqrafik təsadüfi açar generasiya edir və anbara qeyd edir (açar ekrana çap edilmir).
+> - Admin və standart demo istifadəçi şifrələrini gizli (`Read-Host -AsSecureString`) soruşur, Identity mürəkkəblik tələblərini yoxlayır və anbara yazır.
+> - Mənbə kodunda, appsettings fayllarında və ya repozitoriyada heç bir şifrə və ya açar saxlanılmır.
+
+### 3. Verilənlər Bazasını Hazırlayın (Miqrasiyalar)
+PowerShell 5.1-də hər bir əmri ayrı sətirdə icra edin:
+
+```powershell
+dotnet ef database update --project src/Pragma.Infrastructure --startup-project src/Pragma.API
 ```
 
-* 🌍 **Tələbə Portalı:** [http://localhost:5298/portal/index.html](http://localhost:5298/portal/index.html)
-* 📜 **Scalar API Sənədləşməsi:** [http://localhost:5298/scalar/v1](http://localhost:5298/scalar/v1)
+*(Qeyd: Əgər mövcud lokal bazanı sıfırdan yeniləmək istəyirsinizsə, əvvəlcə `dotnet ef database drop --project src/Pragma.Infrastructure --startup-project src/Pragma.API -f`, sonra isə yuxarıdakı update əmrini icra edin).*
 
-### Addım 4: İnzibatçı MVC Panelini işə salın (Ayrı terminalda)
-```bash
-dotnet run --project src/Pragma.Admin/Pragma.Admin.csproj
+### 4. Testləri İcra Edin
+Bütün vahid və inteqrasiya testlərini yoxlayın:
+
+```powershell
+dotnet test
 ```
-* 🛡️ **Admin Paneli:** [http://localhost:5033](http://localhost:5033)
+
+### 5. API və Tələbə Portalını İşə Salın
+```powershell
+dotnet run --project src/Pragma.API
+```
+* **Tələbə & Müəllim Portalı:** [http://localhost:5298/portal/index.html](http://localhost:5298/portal/index.html)
+* **Scalar API Sənədləri:** [http://localhost:5298/scalar/v1](http://localhost:5298/scalar/v1)
+
+### 6. Müstəqil MVC Admin Panelini İşə Salın (Ayrı Terminalda)
+```powershell
+dotnet run --project src/Pragma.Admin
+```
+* **Admin Paneli:** [http://localhost:5089](http://localhost:5089)
 
 ---
 
-## 📡 Əsas RESTful API Endpoint-ləri
+## 🐳 Docker ilə İşə Salma (İxtiyari)
 
-Bütün endpoint-lər kiçik hərfli (lowercase) və REST konvensiyalarına uyğundur:
+> [!WARNING]
+> **Dürüstlük Qeydi:** Bu Docker konfiqurasiyası Docker olmayan mühitdə statik olaraq hazırlanıb və sintaktik yoxlanılıb, host maşında Docker Desktop/Daemon işləmədiyi üçün **real konteynerdə sınaqdan keçməyib**.
 
-```
-POST   /api/auth/login                  -> İstifadəçi girişi (JWT Access Token)
-POST   /api/auth/register               -> Yeni tələbə qeydiyyatı
-GET    /api/courses                     -> Kursların axtarış və filtrasiyası
-GET    /api/courses/{id}                -> Kurs detalları və kurrikulum
-POST   /api/courses/{id}/enroll         -> Kursa qeydiyyat
-POST   /api/progress/video              -> Video saniyə və 90% tərəqqi qeydi
-POST   /api/notes                       -> Videonun saniyəsinə ağıllı qeyd əlavə edilməsi
-GET    /api/notes/lesson/{id}           -> Dərs üzrə qeydlərin siyahısı
-GET    /api/courses/{id}/gradebook/excel-> 3 vərəqli rəsmi Excel dərəcə jurnalı (.xlsx)
-GET    /api/quizzes/{id}/take           -> İmtahan sualları (düzgün variantlar gizlədilir)
-POST   /api/quizzes/{id}/submit         -> İmtahan cavablarının təhvili və qiymətləndirmə
-POST   /api/ai-mentor/ask               -> Dərs üzrə Gemini AI Mentora sual verilməsi
-GET    /api/ai-mentor/quiz-hint         -> Sual üzrə Sokratik metodla pedaqoji ipucu
-POST   /api/certificates/generate       -> 100% bitirilmiş kurs üçün sertifikat generasiyası
-GET    /api/certificates/{id}/download  -> QuestPDF vektorlu PDF diplom faylı (.pdf)
-GET    /api/certificates/verify/{code}  -> İctimai sertifikat həqiqiliyi yoxlaması
-GET    /api/gamification/stats          -> Şəxsi Streak, XP və Nişanlar statistikası
-GET    /api/gamification/leaderboard    -> Ümumi Liderlər Cədvəli
-GET    /api/live-sessions/{lessonId}    -> Canlı dərs Jitsi otaq linki
-```
+> [!IMPORTANT]
+> **Qeyd:** Pragma LMS üçün **əsas və tövsiyə olunan** işə salma üsulu yuxarıda göstərilən **yerli .NET 10 CLI** mühitidir. Docker mühiti tam izolyasiya və konteynerizasiya sınaqları üçün ixtiyari alternativdir.
+
+> [!CAUTION]
+> **CHANGE_ME Qorunması və Başlama Davranışı:** Əgər `.env.example` faylı birbaşa `.env` kimi kopyalanıb dəyərlər dəyişdirilmədən `docker compose up` edilərsə, `JwtKeyValidator` API konteynerinin startında `CHANGE_ME` açarını dərhal aşkar edir və prosesi xəta ilə dayandırır (Fatal Crash on Startup). `.env` daxilindəki bütün `CHANGE_ME_*` sahələri mütləq real güclü açar və şifrələrlə əvəzlənməlidir!
+
+### `ASPNETCORE_ENVIRONMENT` Tənzimləməsi və Təsirləri:
+`docker-compose.yml` daxilində API və Admin konteynerləri üçün `ASPNETCORE_ENVIRONMENT=Development` təyin edilmişdir:
+* **AllowDemoUpgrade:** Development mühitində `Subscription:AllowDemoUpgrade` default olaraq `true` qəbul olunur və tələbələr üçün demo Pro keçidi açıq olur (Production-da isə default false-dur).
+* **JWT Validasiyası:** Development mühitində də `CHANGE_ME` yer tutucusu və 32 simvoldan qısa açarlar qadağandır və serverin qalxmasının qarşısını alır.
+* **Scalar / OpenAPI:** Development mühiti olduğu üçün `/scalar/v1` API sənədləşməsi aktiv qalır və brauzerdə əlçatandır.
+
+### Port Təcridi Qaydası:
+Yerli inkişaf və işləyən proseslərlə (`7143`, `5298`, `5089`) port toqquşmasının qarşısını almaq üçün Docker host portları `.env` faylından oxunur:
+* **API Host Portu:** `8081` (Konteyner daxili: `8080`)
+* **Admin Host Portu:** `8082` (Konteyner daxili: `8080`)
+* **SQL Server:** `1433` (Konteyner daxili: `1433`, `mssql_data` qalıcı volume ilə)
+
+### Addım-addım Təlimat:
+
+1. **Mühit Konfiqurasiyasını Yaradın:**
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+2. **Məcburi Mühit Dəyişənlərini `.env` Daxilində Təyin Edin (Heç vaxt git-ə commit etməyin!):**
+   * `MSSQL_SA_PASSWORD` — SQL Server SA üçün güclü şifrə
+   * `JWT_SECRET_KEY` — Minimum 32 simvolluq təhlükəsiz JWT gizli açarı
+   * `SEED_ADMIN_PASSWORD` — İlkin sistem inzibatçısının şifrəsi
+   * `SEED_DEFAULT_PASSWORD` — Demo müəllim və tələbələr üçün şifrə
+   * `API_PORT` (default `8081`) və `ADMIN_PORT` (default `8082`)
+
+3. **Konteyner Konfiqurasiyasını Yoxlayın:**
+   ```powershell
+   docker compose config
+   ```
+
+4. **Konteynerləri İşə Salın:**
+   ```powershell
+   docker compose up -d --build
+   ```
+
+5. **Konteyner Vəziyyətini və Sağlamlıq Yoxlanışını (Healthcheck) İcra Edin:**
+   ```powershell
+   docker compose ps
+   curl http://localhost:8081/health
+   curl http://localhost:8082/health
+   ```
+   *(API `/health` verilənlər bazası bağlantısını da yoxlayaraq `Healthy` qaytarır. Admin `/health` proses liveness yoxlaması apararaq anonim icazə verir).*
+
+6. **Konteynerləri Dayandırın:**
+   ```powershell
+   docker compose down
+   ```
+
+### Məlum Məhdudiyyətlər (Docker & CI):
+* Hazırkı yerli Windows maşınında Docker mühərriki (daemon) quraşdırılmadığı üçün Docker komandaları statik konfiqurasiya yoxlanışı və unit/inteqrasiya testləri səviyyəsində təsdiqlənmişdir.
+* `.github/workflows/ci.yml` iş axını GitHub Actions platformasında avtomatik işə düşmək üçün konfiqurasiya edilmişdir, lakin lokalda `dotnet build` və `dotnet test` vasitəsilə simulyasiya edilmişdir.
 
 ---
 
-## 🧪 Test Strategiyası
+## ⏱️ 5 Dəqiqəlik Canlı Müdafiə Ssenarisi
 
-Sistem **49 ədəd** avtomatlaşdırılmış unit və inteqrasiya testləri ilə qorunur:
-* `CoreArchitectureTests.cs`: Domen bazası, FluentValidation və Result pattern yoxlamaları.
-* `CourseAndQuizTests.cs`: Kurs validasiyası və kviz qaydaları.
-* `LearningProgressAndExcelTests.cs`: 90% video baxış həddi, ClosedXML Excel təhlükəsizliyi (Formula Injection qoruması).
-* `GamificationAndCertificateTests.cs`: Streak alqoritmi (ardıcıl gün bonusu, zəncir qırılması), QuestPDF başlıq analizi.
-* `AiMentorAndServiceIntegrationTests.cs`: Sokratik ipucu məntiqi, deterministik Jitsi otaq generasiyası, 100% sertifikat tələbi və kviz bal hesabı.
+1. **Dəqiqə 0–1: Arxitektura və Təhlükəsiz Admin Paneli (Port 5089)**
+   * `http://localhost:5089` açılır, Admin hesabı ilə daxil olunur.
+   * Onion arxitekturası nümayiş etdirilir: Admin layihəsində `AppDbContext` yoxdur, bütün əməliyyatlar typed `IPragmaApiClient` ilə aparılır.
+   * Kohortların idarə edilməsi, çəkilərin yoxlanışı (sum=100%), tələbə qeydiyyatı və ləğv edilmiş sertifikatların idarə edilməsi göstərilir.
+
+2. **Dəqiqə 1–2: Müəllim Kabineti və Davamiyyət Jurnalı (Port 5298)**
+   * `http://localhost:5298/portal/index.html` açılır, `teacher@pragma.edu.az` ilə 1-kliklə daxil olunur.
+   * Qrup jurnalı açılır: 7 günlük redaktə qaydası serverdə yoxlanılır (7 gündən köhnə tarixə yazmaq istədikdə 403 Forbidden).
+   * Quiz sual bankı və fərdi imtahan təyinatı (Assignment) nümayiş etdirilir.
+
+3. **Dəqiqə 2–3: Tələbə Tədris Təcrübəsi və Sokratik AI Köməkçi**
+   * Tələbə `student@pragma.edu.az` ilə daxil olunur.
+   * Sinema video pleyer, 90% baxış tərəqqisi, videonun saniyəsinə bağlanan ağıllı qeydlər göstərilir.
+   * Google Gemini AI Mentor ilə dərs və kvizlər üzrə Sokratik metodla dialoq nümayiş etdirilir.
+
+4. **Dəqiqə 3–4: Akademik Qiymətləndirmə və Yekun Bal (30/30/40)**
+   * Yekun bal formulu: `Quiz ortalaması × 30% + Mini Layihə × 30% + Final Layihə × 40%`.
+   * Final layihə təhvili (GitHub/canlı link), son təhvil müddətinin Asia/Baku vaxtı ilə serverdə yoxlanması.
+   * Qiymətləndirmə bitənə qədər balın müvəqqəti (`IsProvisional=true`), yekunlaşdıqdan sonra rəsmi və yuvarlaqlaşdırılmış (`AwayFromZero`) olması göstərilir.
+
+5. **Dəqiqə 4–5: İki Növ Sertifikat, İctimai Yoxlama və Excel İxracatı**
+   * `ICertificateEligibilityPolicy` qərar cədvəli:
+     * Bal ≥ 70.0 və qayıb ≤ limit: **Fəxri Diplom**
+     * Bal < 70.0 və qayıb ≤ limit: **Dinləyici İştirak Sertifikatı**
+     * Dropped (qayıb > limit): Sertifikat verilmir
+   * Vektorlu QuestPDF diplomunun endirilməsi və `verify.html?code=...` ictimai səhifəsində təsdiqlənməsi (gizli ballar qorunur).
+   * ClosedXML ilə 3 vərəqli rəsmi Excel dərəcə jurnalının (.xlsx) endirilməsi.
+
+---
+
+## 📌 Məlum Məhdudiyyətlər və Texniki Qeydlər
+
+* **Portlar və Xidmətlər (launchSettings.json ilə uyğun):**
+  * **Pragma.API:** `https://localhost:7143` (HTTP: `http://localhost:5298`)
+  * **Tələbə & Müəllim Portalı (SPA):** `https://localhost:7143/portal/index.html` (HTTP: `http://localhost:5298/portal/index.html`)
+  * **Admin Panel (MVC):** `http://localhost:5089` (HTTPS: `https://localhost:7241`)
+
+* **Pro Abunəlik və Pro Kurs Gating Qaydası (Rule 2c):**
+  * Qeyri-Pro tələbə Pro kursa qeydiyyatdan (enroll) keçə bilməz (`403 Forbidden` / `Enrollment.ProRequired`).
+  * Əvvəl yazılmış tələbənin Pro müddəti bitdikdə (`ProExpiresAtUtc < DateTime.UtcNow`), mövcud qeydiyyatı və təhsil tarixçəsi saxlanılır, lakin Pro kursun video linkləri, tam mətni və resursları abunəlik yenilənənə qədər server tərəfindən bağlanır (yalnız `IsPreview=true` dərsləri açıq qalır).
+  * `POST /api/subscription/upgrade` server tərəfindən sabit 30 günlük Pro təyin edir və yalnız `Subscription:AllowDemoUpgrade=true` olduqda işləyir (Development-də default true, Production-da false).
+
+* **Canlı Konfrans və Dərslər (Daily.co & Jitsi Avtomatik Seçim):**
+  * **Daily.co İnteqrasiyası:** `Daily:ApiKey` olduqda Daily REST API və Prebuilt otaqları istifadə olunur (müəllim üçün sahibi/bulud qeydi, tələbə üçün dinləyici).
+  * **Daily Bulud Qeydi:** Daily bulud qeydi və limitlər xarici xidmətin şərtlərindən asılıdır, daily.co qiymət səhifəsində yoxlayın (rəsmi sənəd: [Daily.co Documentation](https://docs.daily.co), yoxlama tarixi: Noyabr 2026). Əgər Daily hesabında ödənişli kredit/qeyd aktiv deyilsə və ya video qeyd hazır deyilsə, müəllim əl ilə xarici qeyd linki (YouTube, Vimeo, Google Drive) əlavə edir; UI-da qeyd olmayan halda "Qeyd hələ hazır deyil" göstərilir.
+  * **Jitsi Meet Fallback:** `Daily:ApiKey` konfiqurasiya edilmədikdə sistem avtomatik Jitsi provayderinə keçir. Jitsi otaq adı təsadüfi və uzun (təxmin edilməz kriptoqrafik GUID şəkilçisi ilə) generasiya olunur. Jitsi-də bulud qeydi avtomatik deyil, qeyd linki müəllim tərəfindən əl ilə əlavə olunur.
+  * **Giriş Pəncərəsi Qaydası:** Tələbələr iclasa yalnız həmin kohorta aktiv enrollment olduqda və dərs başlamazdan 10 dəqiqə əvvəl ilə dərs bitənə qədər olan pəncərədə daxil ola bilər (serverdə `LiveSession.OutsideWindow` ilə 403 bloklanır və `MeetingUrl` pəncərədən kənarda tələbələrə verilmir).
+
+* **Süni İntellekt (AI Mentoru) və Rate Limiting:**
+  * Provider seçimi (`Gemini`, `Local7B`, `Fallback`). Gemini açarı və ya Local7B əlçatmaz olduqda və ya `Provider = "Fallback"` olduqda akademik fallback cavabı qaytarır, çökmür, 15 saniyəlik timeout tətbiq olunur.
+  * Prompt injection qorunması: istifadəçi sualı sistem təlimatından təcrid edilir və sistem qaydaları dəyişdirilə bilməz.
+  * AI endpoint-i (`/api/ai/ask`) autentifikasiya tələb edir və dəqiqədə maksimum 15 sorğu rate limit (IMemoryCache) ilə qorunur.
+
+* **Konfiqurasiya Açarları (Yalnız adlar, sirlər heç vaxt repozitoriyada saxlanılmır):**
+  * `Subscription:AllowDemoUpgrade`
+  * `Ai:Provider`
+  * `Ai:Local7BEndpoint`
+  * `Ai:Local7BModel`
+  * `Daily:ApiKey`
+  * `Ai:GeminiApiKey` (və ya `GEMINI_API_KEY`)
+  * `Jwt:SecretKey`
+  * `Seed:AdminPassword`
+  * `Seed:DefaultPassword`
+
+---
+
+## 🛠️ Avtomatlaşdırılmış Yoxlama Skriptləri
+
+Layihənin keyfiyyət və təhlükəsizlik standartlarını yoxlamaq üçün iki PowerShell skripti təqdim olunur:
+
+1. **Sirr Təhlükəsizliyi Skripti (`scripts/verify-secrets.ps1`):**
+   * **Nəyi yoxlayır:** `.env` faylının git-də olmamasını, repozitoriyada private key-lərin olmamasını, `appsettings*.json` fayllarında hardcoded JWT açarı və ya SQL parolunun olmamasını, `docker-compose.yml`-də gizli parolların olmamasını, `scripts/` və `wwwroot/portal/` daxilində JWT token və ya Google API açarının sızmadığını yoxlayır.
+   * **Necə işlədilir:**
+     ```powershell
+     powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify-secrets.ps1
+     ```
+
+2. **Frontend və i18n Audit Skripti (`scripts/verify-frontend.ps1`):**
+   * **Nəyi yoxlayır:** `node --check` ilə portalın bütün JavaScript fayllarının və inline script bloklarının sintaktik düzgünlüyünü, `az.js`, `en.js`, `ru.js` dilləri arasında 100% açar simmetriyasını, portal daxilində çağırılan bütün `t('...')` açarlarının hər 3 dildə mövcudluğunu, və Alpine.js `pragmaApp` vəziyyət dəyişənlərinin ilkin təyinatını yoxlayır. Açar uyğunsuzluğu olduqda sıfırdan fərqli çıxış kodu (`exit 1`) ilə dayanır.
+   * **Necə işlədilir:**
+     ```powershell
+     powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify-frontend.ps1
+     ```
+
+
+---
+
+## 📖 API Sənədləşdirməsi (Scalar OpenAPI v1)
+
+API-nin bütün endpoint-ləri, təhlükəsizlik tələbləri, DTO modelləri və RFC 7807 ProblemDetails xəta cavabları **Scalar** interfeysi ilə interaktiv sənədləşdirilmişdir:
+
+* **İnteraktiv Scalar UI:** `https://localhost:7143/scalar` və ya `https://localhost:7143/docs` (avtomatik `/scalar/v1`-ə yönləndirir).
+* **OpenAPI 3.1 JSON Şeması:** `https://localhost:7143/openapi/v1.json`.
+* **Təhlükəsizlik:** Scalar interfeysində sağ üstdəki **Authorize** düyməsinə klikləyərək JWT Bearer token daxil etmək və qorunan endpoint-ləri sınaqdan keçirmək mümkündür.
+* **Production Mühafizəsi:** Production mühitində daxili sistem məlumatlarının sızmaması üçün `/scalar` və `/openapi/v1.json` marşrutları avtomatik deaktiv edilir və `404 Not Found` qaytarır (`CorsAndScalarEnvironmentTests` ilə zəmanət verilir).
+
+---
+
+## 🎯 Müdafiə Ssenariləri və Nümayiş Bələdçisi (Code Academy Final Defense Guide)
+
+Müdafiə zamanı münsiflər heyətinə layihənin bütün güclü tərəflərini ardıcıl nümayiş etdirmək üçün hazırlanmış addım-addım ssenari:
+
+### 1. Demo Hesablar (YALNIZ Development və Sınaq Mühiti)
+
+> [!WARNING]
+> Aşağıdakı hesablar və standart parollar **YALNIZ `Development` və `Testing` mühitində** nümayiş və test məqsədilə təyin edilmişdir. `Production` mühitində demo istifadəçilər qətiyyən yaradılmır, sistem boş bazada real idarəçi qeydiyyatı ilə başlayır və bütün parollar güclü mühit dəyişənləri və ya Cloud Secret anbarı ilə qorunur (`ProductionEnvironment_DoesNotSeedDemoAccounts_LoginFails` inteqrasiya testi ilə təsdiqlənmişdir).
+
+| Rol | E-poçt | Parol | Təyinatı |
+| :--- | :--- | :--- | :--- |
+| **SuperAdmin** | `admin@pragma.edu.az` | `setup-dev.ps1` ilə təyin etdiyiniz Admin parol | İnzibatçı idarə paneli, istifadəçi və rol təyini, sistem auditi, bal düzəlişi |
+| **Müəllim** | `teacher@pragma.edu.az` | `setup-dev.ps1` ilə təyin etdiyiniz Default parol | Kohort jurnalı, davamiyyət qeydi, canlı dərslərin planlaşdırılması |
+| **Təlimçi** | `instructor@pragma.edu.az` | `setup-dev.ps1` ilə təyin etdiyiniz Default parol | Kurs və tədris modullarının, video dərslərin və kvizlərin idarəsi |
+| **Tələbə 1 (Pro)** | `student@pragma.edu.az` | `setup-dev.ps1` ilə təyin etdiyiniz Default parol | Pro kurslar, Sokratik AI köməkçi, Diplom sertifikatı sahibi (Əsmər) |
+| **Tələbə 2** | `leyla@pragma.edu.az` | `setup-dev.ps1` ilə təyin etdiyiniz Default parol | Standart tələbə, Dərsdə iştirak sertifikatı (Leyla) |
+| **Tələbə 3** | `ali@pragma.edu.az` | `setup-dev.ps1` ilə təyin etdiyiniz Default parol | Davamiyyət limiti aşılmış tələbə (Dropped statusu nümayişi üçün) |
+
+### 2. Canlı Nümayiş Addımları (Münsiflər Heyəti Üçün)
+
+1. **Giriş və Təhlükəsizlik:**
+   * `/portal/login.html` səhifəsində e-poçt və şifrə, Google Sign-In və ya e-poçtla şifrəsiz kodla (magic link) daxil olun.
+   * Şəbəkə tabında (Network) JWT access token və HTTP-only refresh token dövriyyəsini (rotation) göstərin.
+2. **Tələbə Təcrübəsi & Kurs Kataloqu:**
+   * Kurs axtarışını, kateqoriya və Pro/Pulsuz filtrlərini nümayiş etdirin.
+   * Pro olmayan istifadəçi üçün Pro kursun video və dərs materiallarının necə bloklandığını (`403 Forbidden` / `IsProOnly`), demo upgrade düyməsi ilə Pro-ya necə keçildiyini göstərin.
+   * Video pleyerdə YouTube 90% tərəqqi izləməsini, avtomatik dərs tamamlanmasını və qeydlər (Smart Notes) modulunu göstərin.
+3. **Qlobal Sokratik AI Mentoru:**
+   * Sol alt küncdəki AI vidcetini açın. Tələbə dərslər, bal düsturu və ya texniki mövzuda sual verdikdə Sokratik tərzdə yönləndirici ipucu verdiyini və prompt injection cəhdlərini blokladığını nümayiş etdirin.
+4. **Akademik Qiymətləndirmə (30/30/40 Qaydası):**
+   * Müəllim kimi daxil olun (`teacher@pragma.edu.az`).
+   * "CS-2026-FINAL" kohortunda tələbələrin Kviz ortalamasını (30%), Mini layihə balını (30%) və Final layihə balını (40%) nümayiş etdirin.
+   * Final bitmə tarixi keçdikdə təqdim olunmayan layihəyə avtomatik 0 yazıldığını göstərin.
+5. **Davamiyyət və 7 Gün Qaydası:**
+   * Müəllim panelində davamiyyət cədvəlini açın: `Present`, `Absent`, `Excused`, `Late`.
+   * Hər 3 gecikmənin 1 qayıb sayıldığını, 4-cü qayıbda xəbərdarlıq çıxdığını və 6-dan çox olduqda statusun `Dropped` olduğunu göstərin.
+   * Müəllimin yalnız son 7 gün ərzində dəyişiklik edə bildiyini, 7 gündən sonra yalnız Adminin hüququ olduğunu vurğulayın.
+6. **İki Növ Vektorlu Sertifikat (QuestPDF) & İctimai Doğrulama:**
+   * Yekun bal $\ge 70.0$ olan tələbə üçün qızılı zolaqlı **Diplom** (`CertificateType.Diploma`), bal $< 70.0$ olan tələbə üçün göy rəngli **İştirak Sertifikatı** (`CertificateType.Attendance`) generasiya olunduğunu göstərin.
+   * Sertifikat üzərindəki unikal kodu və QR kodu `/verify/{code}` səhifəsində yoxlayın.
+7. **Excel Dərəcə Jurnalı İxracı (ClosedXML):**
+   * Kohort jurnalında "Excel İxrac" düyməsinə klikləyin. Yüklənən `.xlsx` faylında 3 ayrı vərəqi (Qiymətlər, Davamiyyət, Xülasə) və Formula Injection qorumasını göstərin.
+8. **Müstəqil MVC Admin Paneli:**
+   * `http://localhost:5089` portunda çalışan MVC panelinə `admin@pragma.edu.az` ilə daxil olun.
+   * Birbaşa bazaya toxunmadan yalnız API-yə `IPragmaApiClient` vasitəsilə qoşulduğunu, istifadəçilərin idarəsini, rol təyinatını və sistem audit loqlarını nümayiş etdirin.
+9. **DevOps və Mühəndislik Keyfiyyəti:**
+   * Multi-stage Docker konteynerlərini, `docker-compose up` ilə asan ayağa qalxmasını, GitHub Actions CI və bütün testlərin (`dotnet test` ilə yoxlayın) 100% yaşıl keçməsini göstərin.
 
 ---
 
 ## 📄 Lisenziya və Müəlliflik Hüququ
 
-Bu layihə təhsil və nümayiş məqsədləri üçün hazırlanmışdır.  
+Bu layihə Code Academy Final Layihəsi (#20) çərçivəsində təhsil və nümayiş məqsədləri üçün hazırlanmışdır.  
 Bütün hüquqlar qorunur © 2026 **Pragma LMS**.
