@@ -1,0 +1,98 @@
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: pragma-sqlserver
+    restart: unless-stopped
+    environment:
+      - ACCEPT_EULA=Y
+      - MSSQL_SA_PASSWORD=${MSSQL_SA_PASSWORD:?MSSQL_SA_PASSWORD .env faylında təyin edilməlidir}
+      - MSSQL_PID=Developer
+    ports:
+      - "1433:1433"
+    volumes:
+      - mssql_data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$${MSSQL_SA_PASSWORD}\" -C -Q 'SELECT 1' || /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P \"$${MSSQL_SA_PASSWORD}\" -Q 'SELECT 1'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - pragma-network
+
+  pragma-api:
+    build:
+      context: .
+      dockerfile: src/Pragma.API/Dockerfile
+    container_name: pragma-api
+    restart: unless-stopped
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - TZ=Asia/Baku
+      - ConnectionStrings__DefaultConnection=Server=sqlserver,1433;Database=PragmaLMS_Db;User Id=sa;Password=${MSSQL_SA_PASSWORD:?MSSQL_SA_PASSWORD .env faylında təyin edilməlidir};TrustServerCertificate=True;MultipleActiveResultSets=True
+      - Jwt__SecretKey=${JWT_SECRET_KEY:?JWT_SECRET_KEY .env faylında təyin edilməlidir (minimum 32 simvol)}
+      - Jwt__Issuer=PragmaAPI
+      - Jwt__Audience=PragmaClient
+      - Jwt__ExpiryMinutes=120
+      - Seed__AdminPassword=${SEED_ADMIN_PASSWORD:?SEED_ADMIN_PASSWORD .env faylında təyin edilməlidir}
+      - Seed__DefaultPassword=${SEED_DEFAULT_PASSWORD:?SEED_DEFAULT_PASSWORD .env faylında təyin edilməlidir}
+      - Seed__DemoData=true
+      - Daily__ApiKey=${DAILY_API_KEY:-}
+      - Ai__GeminiApiKey=${GEMINI_API_KEY:-}
+      - AdminPanel__Url=http://localhost:${ADMIN_PORT:-8082}
+      - AllowedOrigins__0=http://localhost:${ADMIN_PORT:-8082}
+      - AllowedOrigins__1=http://localhost:${API_PORT:-8081}
+    volumes:
+      - pragma_uploads:/app/wwwroot/uploads
+      - pragma_dp_keys:/home/app/.aspnet/DataProtection-Keys
+    ports:
+      - "${API_PORT:-8081}:8080"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 160s
+    networks:
+      - pragma-network
+
+  pragma-admin:
+    build:
+      context: .
+      dockerfile: src/Pragma.Admin/Dockerfile
+    container_name: pragma-admin
+    restart: unless-stopped
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - TZ=Asia/Baku
+      - ApiSettings__BaseUrl=http://pragma-api:8080/api/
+    volumes:
+      - pragma_dp_keys:/home/app/.aspnet/DataProtection-Keys
+    ports:
+      - "${ADMIN_PORT:-8082}:8080"
+    depends_on:
+      pragma-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    networks:
+      - pragma-network
+
+volumes:
+  mssql_data:
+    driver: local
+  pragma_uploads:
+    driver: local
+  pragma_dp_keys:
+    driver: local
+
+networks:
+  pragma-network:
+    driver: bridge

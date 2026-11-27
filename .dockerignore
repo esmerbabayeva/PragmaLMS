@@ -1,0 +1,12 @@
+**/.git
+**/.github
+**/.vs
+**/.vscode
+**/bin
+**/obj
+**/TestResults
+**/artifacts
+*.user
+*.suo
+node_modules
+npm-debug.log

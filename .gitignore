@@ -18,6 +18,9 @@ TestResults/
 coverage/
 
 ## Secrets & Local configs
+.env
+.env.*
+!.env.example
 appsettings.Development.json
 appsettings.Local.json
 *.local.json
@@ -32,7 +35,6 @@ desktop.ini
 ## Documents & Plans
 *.pdf
 DEFENSE_GUIDE.md
-docs/
 
 ## Scratch & temporary
 scratch/
