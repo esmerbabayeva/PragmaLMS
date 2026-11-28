@@ -475,7 +475,7 @@
                                         <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400" x-text="a.cohortName || 'Qrup İmtahanı'">Qrup</span>
                                         <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold"
                                               :class="a.isDeadlinePassed ? 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'"
-                                              x-text="a.isDeadlinePassed ? t('lbl_deadline_expired') : (a.customTimeLimitMinutes ? a.customTimeLimitMinutes + ' dəq' : 'Limitsiz')"></span>
+                                              x-text="a.isDeadlinePassed ? t('lbl_deadline_expired') : (a.customTimeLimitMinutes ? a.customTimeLimitMinutes + ' ' + t('lbl_min_unit') : t('lbl_unlimited'))"></span>
                                     </div>
                                     <h4 class="font-bold text-neutral-900 dark:text-white text-sm" x-text="a.title">Test Başlığı</h4>
                                     <p class="text-xs text-neutral-500 line-clamp-2" x-text="a.description || t('lbl_no_desc')"></p>
@@ -602,7 +602,7 @@
                             <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
                             <h2 class="text-lg font-bold text-neutral-900 dark:text-white" x-text="t('nav_live_sessions')">Canlı Dərslər</h2>
                         </div>
-                        <span class="text-xs font-mono text-neutral-500 dark:text-neutral-400" x-text="courseLiveSessions.length + ' dərs'"></span>
+                        <span class="text-xs font-mono text-neutral-500 dark:text-neutral-400" x-text="courseLiveSessions.length + ' ' + t('lbl_lessons_unit')"></span>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -612,40 +612,40 @@
                                     <div class="flex items-center justify-between">
                                         <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold"
                                               :class="{
-                                                  'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60': session.status === 1,
-                                                  'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60': session.status === 2,
-                                                  'bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300': session.status === 3,
-                                                  'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300': session.status === 4
+                                                  'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60': getEffectiveSessionStatus(session) === 1,
+                                                  'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60': getEffectiveSessionStatus(session) === 2,
+                                                  'bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300': getEffectiveSessionStatus(session) === 3,
+                                                  'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300': getEffectiveSessionStatus(session) === 4
                                               }"
-                                              x-text="getSessionStatusText(session.status)">Status</span>
-                                        <span class="text-[11px] font-mono text-neutral-500 dark:text-neutral-400" x-text="session.durationMinutes + ' dəq'"></span>
+                                              x-text="getSessionStatusText(getEffectiveSessionStatus(session))">Status</span>
+                                        <span class="text-[11px] font-mono text-neutral-500 dark:text-neutral-400" x-text="session.durationMinutes + ' ' + t('lbl_min_unit')"></span>
                                     </div>
                                     <h3 class="text-sm font-bold text-neutral-900 dark:text-white" x-text="session.title">Dərs Başlığı</h3>
                                     <div class="text-xs font-mono text-neutral-600 dark:text-neutral-400 flex items-center gap-1.5">
                                         <span>📅</span>
                                         <span x-text="formatDateBaku(session.scheduledStartUtc)"></span>
                                     </div>
-                                    <div x-show="session.status === 1" class="text-[11px] font-mono text-amber-600 dark:text-amber-400">
+                                    <div x-show="getEffectiveSessionStatus(session) === 1" class="text-[11px] font-mono text-amber-600 dark:text-amber-400">
                                         <span x-text="t('lbl_starts_in')">Başlayır:</span>
                                         <span class="font-bold" x-text="formatLiveCountdown(session.scheduledStartUtc)"></span>
                                     </div>
                                 </div>
 
                                 <div class="pt-3 border-t border-neutral-100 dark:border-neutral-800 flex items-center gap-2">
-                                    <template x-if="session.isJoinable">
+                                    <template x-if="session.isJoinable && getEffectiveSessionStatus(session) !== 3 && getEffectiveSessionStatus(session) !== 4">
                                         <button @click="joinLiveSession(session)" class="flex-1 py-2 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer">
                                             <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
                                             <span x-text="t('btn_join_session')">Dərsə Qoşul</span>
                                         </button>
                                     </template>
-                                    <template x-if="!session.isJoinable && session.hasRecording">
+                                    <template x-if="(!session.isJoinable || getEffectiveSessionStatus(session) === 3 || getEffectiveSessionStatus(session) === 4) && session.hasRecording">
                                         <button @click="watchRecording(session)" class="flex-1 py-2 px-3 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-900/50 text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer">
                                             <span>▶</span>
                                             <span x-text="t('btn_watch_recording')">Qeydi İzlə</span>
                                         </button>
                                     </template>
-                                    <template x-if="!session.isJoinable && !session.hasRecording">
-                                        <span class="text-xs text-neutral-400 italic" x-text="session.status === 3 ? 'Tamamlanıb' : 'Qoşulma vaxtı deyil'"></span>
+                                    <template x-if="(!session.isJoinable || getEffectiveSessionStatus(session) === 3 || getEffectiveSessionStatus(session) === 4) && !session.hasRecording">
+                                        <span class="text-xs text-neutral-400 italic" x-text="getEffectiveSessionStatus(session) === 3 ? t('lbl_session_status_ended') : (getEffectiveSessionStatus(session) === 4 ? t('lbl_session_status_cancelled') : t('lbl_session_not_joinable'))"></span>
                                     </template>
                                 </div>
                             </div>
@@ -669,13 +669,13 @@
                                         <span class="w-6 h-6 rounded-lg bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300 font-mono text-xs font-bold flex items-center justify-center" x-text="mIndex + 1">1</span>
                                         <h3 class="text-sm font-bold text-neutral-900 dark:text-white" x-text="getModuleTitle(module)">Modul Adı</h3>
                                     </div>
-                                    <span class="text-xs font-mono text-neutral-500" x-text="(module.lessons?.length || 0) + ' dərs'"></span>
+                                    <span class="text-xs font-mono text-neutral-500" x-text="(module.lessons?.length || 0) + ' ' + t('lbl_lessons_unit')"></span>
                                 </div>
 
                                 <!-- Modula aid dərslər -->
                                 <div class="divide-y divide-neutral-100 dark:divide-neutral-800/50">
                                     <template x-for="(lesson, lIndex) in (module.lessons || [])" :key="lesson.id">
-                                        <div @click="selectLesson(lesson); activeView = 'player';" class="px-6 py-3.5 flex items-center justify-between hover:bg-neutral-50/80 dark:hover:bg-neutral-800/40 transition cursor-pointer group">
+                                        <div @click="openLessonInPlayer(lesson)" class="px-6 py-3.5 flex items-center justify-between hover:bg-neutral-50/80 dark:hover:bg-neutral-800/40 transition cursor-pointer group">
                                             <div class="flex items-center gap-3">
                                                 <!-- Tamamlanma statusu (✓ və ya boş) -->
                                                 <div class="w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold"
@@ -684,10 +684,13 @@
                                                 </div>
                                                 <div>
                                                     <p class="text-xs font-semibold text-neutral-900 dark:text-neutral-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition" x-text="getLessonTitle(lesson)">Dərs Başlığı</p>
-                                                    <span class="text-[11px] font-mono text-neutral-400" x-text="lesson.durationMinutes ? (lesson.durationMinutes + ' dəq') : ''"></span>
+                                                    <span class="text-[11px] font-mono text-neutral-400" x-text="formatLessonDuration(lesson)"></span>
                                                 </div>
                                             </div>
                                             <div class="flex items-center gap-2">
+                                                <template x-if="lesson.isPreview">
+                                                    <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 text-[9px] font-mono font-bold" x-text="t('lbl_preview_badge')">Önizləmə</span>
+                                                </template>
                                                 <span class="text-xs text-neutral-400 opacity-0 group-hover:opacity-100 transition">▶</span>
                                             </div>
                                         </div>
@@ -1644,29 +1647,38 @@
                                 <template x-for="session in teacherGroupLiveSessions" :key="session.id">
                                     <div class="p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-[#111113] flex flex-col justify-between space-y-2">
                                         <div>
-                                            <div class="flex items-center justify-between">
+                                            <div class="flex items-center justify-between gap-2">
                                                 <span class="text-xs font-bold text-neutral-900 dark:text-white" x-text="session.title"></span>
-                                                <span class="text-[10px] font-mono px-2 py-0.5 rounded font-bold"
+                                                <span class="text-[10px] font-mono px-2 py-0.5 rounded font-bold shrink-0"
                                                       :class="{
-                                                          'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300': session.status === 1,
-                                                          'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300': session.status === 2,
-                                                          'bg-neutral-200 text-neutral-800 dark:bg-neutral-800 dark:text-neutral-300': session.status === 3,
-                                                          'bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300': session.status === 4
+                                                          'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300': getEffectiveSessionStatus(session) === 1,
+                                                          'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300': getEffectiveSessionStatus(session) === 2,
+                                                          'bg-neutral-200 text-neutral-800 dark:bg-neutral-800 dark:text-neutral-300': getEffectiveSessionStatus(session) === 3,
+                                                          'bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300': getEffectiveSessionStatus(session) === 4
                                                       }"
-                                                      x-text="getSessionStatusText(session.status)"></span>
+                                                      x-text="getSessionStatusText(getEffectiveSessionStatus(session))"></span>
                                             </div>
-                                            <div class="text-[11px] font-mono text-neutral-500 mt-1" x-text="formatDateBaku(session.scheduledStartUtc) + ' (' + session.durationMinutes + ' dəq)'"></div>
+                                            <div class="text-[11px] font-mono text-neutral-500 mt-1" x-text="formatDateBaku(session.scheduledStartUtc) + ' (' + session.durationMinutes + ' ' + t('lbl_min_unit') + ')'"></div>
                                         </div>
-                                        <div class="flex items-center gap-2 pt-2 border-t border-neutral-200 dark:border-neutral-800/80">
-                                            <button @click="joinLiveSession(session)" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold transition cursor-pointer">
-                                                <span x-text="t('btn_join_session')">Dərsə Başla</span>
-                                            </button>
-                                            <button @click="syncTeacherRecording(session.id)" class="px-2.5 py-1 rounded-lg bg-neutral-200 hover:bg-neutral-300 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200 text-[11px] font-semibold transition cursor-pointer" :title="t('btn_sync_recording')">
-                                                <span x-text="t('btn_sync_recording')">Sinxronlaşdır</span>
-                                            </button>
-                                            <button x-show="session.status === 1 || session.status === 2" @click="cancelTeacherLiveSession(session.id)" class="px-2 py-1 rounded-lg hover:bg-red-100 dark:hover:bg-red-950/50 text-red-600 text-[11px] font-semibold transition cursor-pointer" :title="t('btn_cancel')" title="Ləğv et">
-                                                ✕
-                                            </button>
+                                        <div class="pt-2 border-t border-neutral-200 dark:border-neutral-800/80 space-y-2">
+                                            <div class="flex items-center gap-2">
+                                                <button @click="joinLiveSession(session)" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold transition cursor-pointer">
+                                                    <span x-text="t('btn_start_session')">Dərsə Başla</span>
+                                                </button>
+                                                <button @click="syncTeacherRecording(session.id)" class="px-2.5 py-1 rounded-lg bg-neutral-200 hover:bg-neutral-300 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200 text-[11px] font-semibold transition cursor-pointer" :title="t('btn_sync_recording')">
+                                                    <span x-text="t('btn_sync_recording')">Sinxronlaşdır</span>
+                                                </button>
+                                                <button x-show="(getEffectiveSessionStatus(session) === 1 || getEffectiveSessionStatus(session) === 2) && confirmCancelLiveSessionId !== session.id" @click="confirmCancelLiveSessionId = session.id" class="px-2 py-1 rounded-lg hover:bg-red-100 dark:hover:bg-red-950/50 text-red-600 text-[11px] font-semibold transition cursor-pointer" :title="t('btn_cancel')">
+                                                    ✕
+                                                </button>
+                                            </div>
+                                            <div x-show="confirmCancelLiveSessionId === session.id" class="p-2 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 space-y-1.5">
+                                                <p class="text-[11px] text-rose-800 dark:text-rose-200 font-medium" x-text="t('live_confirm_cancel')"></p>
+                                                <div class="flex items-center gap-1.5">
+                                                    <button type="button" @click="cancelTeacherLiveSession(session.id)" class="px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-[10.5px] font-semibold cursor-pointer" x-text="t('live_confirm_cancel_yes')"></button>
+                                                    <button type="button" @click="confirmCancelLiveSessionId = null" class="px-2.5 py-1 rounded-md border border-neutral-300 dark:border-neutral-700 text-[10.5px] font-semibold cursor-pointer" x-text="t('btn_cancel')"></button>
+                                                </div>
+                                            </div>
                                         </div>
                                     </div>
                                 </template>
@@ -2086,7 +2098,7 @@
                                                 <span class="font-medium text-neutral-900 dark:text-white" x-text="getLessonTitle(l)">Dərs Adı</span>
                                                 <span x-show="l.youtubeUrl" class="text-[10px] font-mono text-red-500 bg-red-50 dark:bg-red-950/40 px-1.5 py-0.5 rounded">YouTube</span>
                                             </div>
-                                            <span class="font-mono text-[11px] text-neutral-500" x-text="l.durationMinutes ? l.durationMinutes + ' dəq' : ''"></span>
+                                            <span class="font-mono text-[11px] text-neutral-500" x-text="formatLessonDuration(l)"></span>
                                         </div>
                                     </template>
                                 </div>
@@ -2124,7 +2136,7 @@
                 <!-- Pleyer Üst Başlıq Sətiri -->
                 <div class="bg-white border-b border-neutral-200 text-neutral-900 dark:bg-[#0d0d0e] dark:border-neutral-800 dark:text-white px-4 sm:px-6 py-3 flex items-center justify-between transition-colors">
                     <div class="flex items-center gap-3">
-                        <button @click="activeView = 'dashboard'" class="p-1.5 rounded-lg bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition cursor-pointer" :title="t('title_back_dashboard')" title="Dashboard-a qayıt">
+                        <button @click="goBackFromPlayer()" class="p-1.5 rounded-lg bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition cursor-pointer" :title="token ? t('title_back_dashboard') : t('btn_back_catalog')">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
                         </button>
                         <div>
@@ -2371,7 +2383,7 @@
                     <div x-show="!theaterMode" class="w-full lg:w-80 border-t lg:border-t-0 lg:border-l border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-[#0d0d0e] flex flex-col h-full overflow-hidden transition-colors">
                         <div class="p-4 border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between">
                             <h3 class="font-mono text-xs uppercase tracking-wider text-neutral-600 dark:text-neutral-400 font-bold" x-text="t('curriculum')">Kurs Kurrikulumu</h3>
-                            <span class="text-xs font-mono text-blue-600 dark:text-blue-400 font-semibold" x-text="activeCourse?.modules?.length || 0 + ' modul'">0 modul</span>
+                            <span class="text-xs font-mono text-blue-600 dark:text-blue-400 font-semibold" x-text="(activeCourse?.modules?.length || 0) + ' ' + t('lbl_modules_unit')">0 modul</span>
                         </div>
 
                         <!-- Modul və Dərs Siyahısı -->
@@ -2385,10 +2397,10 @@
                                         <template x-for="lesson in mod.lessons || []" :key="lesson.id">
                                             <button @click="selectLesson(lesson)" :class="activeLesson?.id === lesson.id ? 'bg-blue-50 text-blue-700 border-l-2 border-blue-600 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500 font-semibold' : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-50 dark:text-neutral-400 dark:hover:text-white dark:hover:bg-neutral-800/50'" class="w-full p-2.5 text-left text-xs flex items-center justify-between transition cursor-pointer">
                                                 <div class="flex items-center gap-2 truncate">
-                                                    <span x-text="lesson.isCompleted ? '✅' : '▶️'">▶️</span>
+                                                    <span x-text="lesson.isCompleted ? '✅' : (lesson.isPreview ? '👁️' : '▶️')">▶️</span>
                                                     <span class="truncate" x-text="getLessonTitle(lesson)">Dərs Başlığı</span>
                                                 </div>
-                                                <span class="text-[10px] text-neutral-400 font-mono" x-text="lesson.durationMinutes + ' dəq'">10 dəq</span>
+                                                <span class="text-[10px] text-neutral-400 font-mono shrink-0" x-text="formatLessonDuration(lesson)"></span>
                                             </button>
                                         </template>
                                     </div>
@@ -2599,14 +2611,22 @@
                                     <div class="space-y-1.5 pl-4 border-l-2 border-neutral-100 dark:border-neutral-800">
                                         <template x-for="(lesson, lIdx) in module.lessons" :key="lesson.id || lIdx">
                                             <div class="flex items-center justify-between py-1 text-xs text-neutral-600 dark:text-neutral-400">
-                                                <div class="flex items-center gap-2 truncate">
-                                                    <span class="text-neutral-400 font-mono text-[10px]" x-text="(mIdx + 1) + '.' + (lIdx + 1)"></span>
-                                                    <span class="truncate" x-text="getLessonTitle(lesson)">Dərs Başlığı</span>
+                                                <div class="flex items-center gap-2 truncate min-w-0">
+                                                    <span class="text-neutral-400 font-mono text-[10px] shrink-0" x-text="(mIdx + 1) + '.' + (lIdx + 1)"></span>
+                                                    <template x-if="lesson.isPreview || selectedCourseDetails?.hasAccess || (selectedCourseDetails?.isEnrolled && (!selectedCourseDetails?.isPro || isPro))">
+                                                        <button type="button" @click="openPreviewLesson(selectedCourseDetails, lesson)" class="truncate text-left font-medium text-neutral-800 dark:text-neutral-200 hover:text-blue-600 dark:hover:text-blue-400 transition cursor-pointer" x-text="getLessonTitle(lesson)">Dərs Başlığı</button>
+                                                    </template>
+                                                    <template x-if="!(lesson.isPreview || selectedCourseDetails?.hasAccess || (selectedCourseDetails?.isEnrolled && (!selectedCourseDetails?.isPro || isPro)))">
+                                                        <span class="truncate" x-text="getLessonTitle(lesson)">Dərs Başlığı</span>
+                                                    </template>
                                                     <template x-if="lesson.isPreview">
-                                                        <span class="px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 text-[9px] font-mono font-bold" x-text="t('lbl_preview_badge')">Önizləmə</span>
+                                                        <button type="button" @click="openPreviewLesson(selectedCourseDetails, lesson)" :title="t('btn_watch_preview')" class="px-1.5 py-0.5 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60 dark:text-emerald-300 text-[9px] font-mono font-bold transition cursor-pointer shrink-0 flex items-center gap-1">
+                                                            <span>▶</span>
+                                                            <span x-text="t('lbl_preview_badge')">Önizləmə</span>
+                                                        </button>
                                                     </template>
                                                 </div>
-                                                <span class="font-mono text-[10px] text-neutral-400 shrink-0" x-text="(lesson.durationMinutes || 15) + ' ' + t('lbl_min_unit')"></span>
+                                                <span class="font-mono text-[10px] text-neutral-400 shrink-0 ml-2" x-text="formatLessonDuration(lesson)"></span>
                                             </div>
                                         </template>
                                     </div>
@@ -2681,11 +2701,25 @@
                                         <span x-show="!avatarUploading" x-text="t('acc_avatar_upload')">Şəkil yüklə</span>
                                         <span x-show="avatarUploading" x-text="t('acc_avatar_uploading')">Yüklənir...</span>
                                     </button>
-                                    <button type="button" x-show="userAvatarUrl" @click="deleteAvatar()" :disabled="avatarUploading || accountSaving || accountLoading"
-                                            class="px-3 py-1.5 rounded-lg border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-50 text-[11px] font-semibold transition cursor-pointer">
-                                        <span x-show="!avatarUploading" x-text="t('acc_avatar_delete')">Şəkli sil</span>
-                                        <span x-show="avatarUploading" x-text="t('acc_avatar_deleting')">Silinir...</span>
-                                    </button>
+                                    <template x-if="userAvatarUrl && !confirmAvatarDelete">
+                                        <button type="button" @click="confirmAvatarDelete = true" :disabled="avatarUploading || accountSaving || accountLoading"
+                                                class="px-3 py-1.5 rounded-lg border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-50 text-[11px] font-semibold transition cursor-pointer">
+                                            <span x-text="t('acc_avatar_delete')">Şəkli sil</span>
+                                        </button>
+                                    </template>
+                                </div>
+                                <div x-show="userAvatarUrl && confirmAvatarDelete" x-cloak class="mt-2 p-2.5 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50/60 dark:bg-rose-950/20 space-y-2">
+                                    <p class="text-[11px] font-medium text-rose-800 dark:text-rose-200" x-text="t('acc_avatar_delete_confirm')">Şəkli silmək istədiyinizdən əminsinizmi?</p>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <button type="button" @click="deleteAvatar()" :disabled="avatarUploading || accountSaving || accountLoading"
+                                                class="px-3 py-1 rounded-md bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-[11px] font-semibold transition cursor-pointer">
+                                            <span x-show="!avatarUploading" x-text="t('acc_avatar_delete_yes')">Bəli, sil</span>
+                                            <span x-show="avatarUploading" x-text="t('acc_avatar_deleting')">Silinir...</span>
+                                        </button>
+                                        <button type="button" @click="confirmAvatarDelete = false" :disabled="avatarUploading"
+                                                class="px-3 py-1 rounded-md border border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-50 text-[11px] font-semibold transition cursor-pointer"
+                                                x-text="t('acc_btn_cancel')">Ləğv et</button>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -2995,7 +3029,7 @@
     <!-- 4. DAXİL OL MODALI (LOGIN MODAL) -->
     <!-- ========================================================= -->
     <div x-show="showLoginModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 dark:bg-black/80 backdrop-blur-sm">
-        <div @click.away="showLoginModal = false" class="bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-2xl max-w-sm w-full p-6 space-y-5 shadow-2xl text-neutral-900 dark:text-white">
+        <form @submit.prevent="login()" @click.away="showLoginModal = false; loginError = ''" class="bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-2xl max-w-sm w-full p-6 space-y-5 shadow-2xl text-neutral-900 dark:text-white">
             <div class="text-center space-y-1">
                 <div class="w-14 h-14 rounded-2xl bg-blue-50/80 dark:bg-blue-950/50 border border-blue-100 dark:border-blue-800/60 p-2 flex items-center justify-center mx-auto shadow-md">
                     <img src="/images/logo.png" alt="Pragma LMS" class="w-full h-full object-contain select-none" />
@@ -3004,22 +3038,26 @@
                 <p class="text-xs text-neutral-500 dark:text-neutral-400" x-text="t('login_subtitle')">Hesabınıza daxil olaraq dərslərə davam edin.</p>
             </div>
 
+            <div x-show="loginError" x-cloak role="alert" class="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 text-rose-700 dark:text-rose-300 text-xs font-semibold flex items-center gap-2">
+                <span>⚠️</span>
+                <span x-text="loginError"></span>
+            </div>
+
             <div class="space-y-3">
                 <div>
-                    <label class="block text-xs font-mono font-semibold text-neutral-700 dark:text-neutral-300 mb-1" x-text="t('label_email')">Email</label>
-                    <input type="email" x-model="loginEmail" class="w-full px-3 py-2 text-xs rounded-xl border border-neutral-300 bg-neutral-50 text-neutral-900 dark:border-neutral-800 dark:bg-[#0d0d0e] dark:text-white focus:outline-none focus:border-blue-500 transition">
+                    <label for="portalLoginEmail" class="block text-xs font-mono font-semibold text-neutral-700 dark:text-neutral-300 mb-1" x-text="t('label_email')">Email</label>
+                    <input id="portalLoginEmail" type="email" x-model="loginEmail" @input="loginError = ''" autocomplete="email" required class="w-full px-3 py-2 text-xs rounded-xl border border-neutral-300 bg-neutral-50 text-neutral-900 dark:border-neutral-800 dark:bg-[#0d0d0e] dark:text-white focus:outline-none focus:border-blue-500 transition">
                 </div>
                 <div>
-                    <label class="block text-xs font-mono font-semibold text-neutral-700 dark:text-neutral-300 mb-1" x-text="t('label_password')">Şifrə</label>
-                    <input type="password" x-model="loginPassword" class="w-full px-3 py-2 text-xs rounded-xl border border-neutral-300 bg-neutral-50 text-neutral-900 dark:border-neutral-800 dark:bg-[#0d0d0e] dark:text-white focus:outline-none focus:border-blue-500 transition">
+                    <label for="portalLoginPassword" class="block text-xs font-mono font-semibold text-neutral-700 dark:text-neutral-300 mb-1" x-text="t('label_password')">Şifrə</label>
+                    <input id="portalLoginPassword" type="password" x-model="loginPassword" @input="loginError = ''" autocomplete="current-password" required class="w-full px-3 py-2 text-xs rounded-xl border border-neutral-300 bg-neutral-50 text-neutral-900 dark:border-neutral-800 dark:bg-[#0d0d0e] dark:text-white focus:outline-none focus:border-blue-500 transition">
                 </div>
             </div>
 
-
-            <button @click="login()" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md transition cursor-pointer" x-text="t('btn_login')">
+            <button type="submit" :disabled="loginLoading" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-bold text-xs shadow-md transition cursor-pointer" x-text="loginLoading ? t('lbl_loading') : t('btn_login')">
                 Daxil Ol
             </button>
-        </div>
+        </form>
     </div>
 
     <!-- LAYİHƏ BALI DAXİL ETMƏ MODALI (TEACHER GRADING MODAL) -->
@@ -3568,7 +3606,7 @@
 
                 <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-200 flex items-start gap-2">
                     <span class="text-base shrink-0">🛡️</span>
-                    <span x-html="t('tpl_snapshot_guarantee')"><strong>Data Integrity Zəmanəti:</strong> Təyin olunmuş imtahan sualların toxunulmaz anlıq sürətini (immutable snapshot) saxlayır. Gələcəkdə əsas şablonda düzəliş edilsə belə, bu təyinat və tələbələrin imtahan nəticələri dəyişməz qalacaq.</span>
+                    <span x-text="t('tpl_snapshot_guarantee').replace(/<[^>]+>/g, '')">Data Integrity Zəmanəti: Təyin olunmuş imtahan sualların toxunulmaz anlıq sürətini (immutable snapshot) saxlayır. Gələcəkdə əsas şablonda düzəliş edilsə belə, bu təyinat və tələbələrin imtahan nəticələri dəyişməz qalacaq.</span>
                 </div>
             </div>
 
@@ -3759,7 +3797,7 @@
 
     <!-- EKRANIN SAĞ ALT KÜNCÜNDƏKİ GLOBAL TOAST BİLDİRİŞ SİSTEMİ (Alert-siz) -->
     <div x-show="toast.show" x-cloak role="status" aria-live="polite"
-         class="fixed bottom-6 right-6 z-50 max-w-sm rounded-2xl p-4 shadow-2xl text-xs flex items-center gap-3 border transition-all duration-300"
+         class="fixed bottom-6 right-6 z-[60] max-w-sm rounded-2xl p-4 shadow-2xl text-xs flex items-center gap-3 border transition-all duration-300"
          :class="toast.type === 'error' ? 'bg-rose-50 text-rose-900 border-rose-300 dark:bg-[#201015] dark:text-rose-200 dark:border-rose-900' : 'bg-emerald-50 text-emerald-900 border-emerald-300 dark:bg-[#0f1f17] dark:text-emerald-200 dark:border-emerald-900'">
         <span class="text-base" x-text="toast.type === 'error' ? '⚠️' : '🎉'"></span>
         <div class="flex-1">
@@ -3882,6 +3920,11 @@
                 showNewPw: false,
                 showConfirmPw: false,
                 confirmLogoutAll: false,
+                confirmAvatarDelete: false,
+                confirmCancelLiveSessionId: null,
+                loginError: '',
+                loginLoading: false,
+                _refreshPromise: null,
                 themePreference: localStorage.getItem('pragma-theme') || 'dark',
                 prefSaving: false,
 
@@ -4726,7 +4769,34 @@
                         "acc_toast_avatar_deleted": "Profil şəkli silindi.",
                         "acc_err_avatar_type": "Yalnız JPG, PNG və ya WebP formatında şəkillər seçilə bilər.",
                         "acc_err_avatar_size": "Şəkil ölçüsü maksimum 2 MB ola bilər.",
-                        "acc_err_avatar_failed": "Profil şəkli yenilənə bilmədi."
+                        "acc_err_avatar_failed": "Profil şəkli yenilənə bilmədi.",
+                        "acc_avatar_delete_confirm": "Şəkli silmək istədiyinizdən əminsinizmi?",
+                        "acc_avatar_delete_yes": "Bəli, sil",
+                        "lbl_modules_unit": "modul",
+                        "btn_watch_preview": "Önizləməyə bax",
+                        "err_lesson_access_denied": "Bu dərsi izləmək üçün kursa qeydiyyatdan keçməlisiniz.",
+                        "btn_back_catalog": "Kataloqa qayıt",
+                        "lbl_session_not_joinable": "Qoşulma vaxtı deyil",
+                        "lbl_min_later": "dəq sonra",
+                        "lbl_hour_later": "saat sonra",
+                        "btn_start_session": "Dərsə Başla",
+                        "live_confirm_cancel": "Bu canlı dərsi ləğv etmək istədiyinizdən əminsiniz?",
+                        "live_confirm_cancel_yes": "Bəli, ləğv et",
+                        "live_err_join": "Dərsə qoşulmaq mümkün olmadı.",
+                        "live_err_recording_not_found": "Video qeyd tapılmadı.",
+                        "live_err_title_required": "Dərs başlığı daxil edilməlidir.",
+                        "live_err_cohort_required": "Qrup seçilməyib.",
+                        "live_err_create_failed": "Dərs yaradıla bilmədi.",
+                        "live_err_sync_failed": "Video qeyd sinxronlaşdırıla bilmədi.",
+                        "live_toast_sync_success": "Video qeyd uğurla sinxronlaşdırıldı.",
+                        "live_err_cancel_failed": "Dərs ləğv edilə bilmədi.",
+                        "live_toast_cancelled": "Canlı dərs ləğv edildi.",
+                        "err_login_failed": "Email və ya şifrə yanlışdır.",
+                        "err_session_expired": "Sessiyanızın vaxtı bitib. Zəhmət olmasa yenidən daxil olun.",
+                        "err_enroll_failed": "Kursa qeydiyyat zamanı xəta baş verdi.",
+                        "err_enroll_student_only": "Kursa qeydiyyat yalnız tələbə hesabları üçündür.",
+                        "err_network": "Şəbəkə xətası baş verdi.",
+                        "lbl_generic_error": "Xəta baş verdi"
                     },
                     en: {
                         "account_settings_title": "Account Settings",
@@ -5390,7 +5460,34 @@
                         "acc_toast_avatar_deleted": "Profile picture removed.",
                         "acc_err_avatar_type": "Only JPG, PNG, or WebP images are allowed.",
                         "acc_err_avatar_size": "Image size must not exceed 2 MB.",
-                        "acc_err_avatar_failed": "Failed to update profile picture."
+                        "acc_err_avatar_failed": "Failed to update profile picture.",
+                        "acc_avatar_delete_confirm": "Are you sure you want to remove your profile picture?",
+                        "acc_avatar_delete_yes": "Yes, remove",
+                        "lbl_modules_unit": "modules",
+                        "btn_watch_preview": "Watch preview",
+                        "err_lesson_access_denied": "You must enroll in this course to access this lesson.",
+                        "btn_back_catalog": "Back to catalog",
+                        "lbl_session_not_joinable": "Not open for joining yet",
+                        "lbl_min_later": "min",
+                        "lbl_hour_later": "h",
+                        "btn_start_session": "Start Session",
+                        "live_confirm_cancel": "Are you sure you want to cancel this live session?",
+                        "live_confirm_cancel_yes": "Yes, cancel",
+                        "live_err_join": "Unable to join the live session.",
+                        "live_err_recording_not_found": "Recording not found.",
+                        "live_err_title_required": "Session title is required.",
+                        "live_err_cohort_required": "No cohort selected.",
+                        "live_err_create_failed": "Could not create live session.",
+                        "live_err_sync_failed": "Could not sync recording.",
+                        "live_toast_sync_success": "Recording synced successfully.",
+                        "live_err_cancel_failed": "Could not cancel live session.",
+                        "live_toast_cancelled": "Live session cancelled.",
+                        "err_login_failed": "Invalid email or password.",
+                        "err_session_expired": "Your session has expired. Please sign in again.",
+                        "err_enroll_failed": "Failed to enroll in the course.",
+                        "err_enroll_student_only": "Course enrollment is only available for student accounts.",
+                        "err_network": "Network error occurred.",
+                        "lbl_generic_error": "An error occurred"
                     },
                     ru: {
                         "account_settings_title": "Настройки аккаунта",
@@ -6054,7 +6151,34 @@
                         "acc_toast_avatar_deleted": "Фото профиля удалено.",
                         "acc_err_avatar_type": "Допускаются только изображения JPG, PNG или WebP.",
                         "acc_err_avatar_size": "Размер изображения не должен превышать 2 МБ.",
-                        "acc_err_avatar_failed": "Не удалось обновить фото профиля."
+                        "acc_err_avatar_failed": "Не удалось обновить фото профиля.",
+                        "acc_avatar_delete_confirm": "Вы уверены, что хотите удалить фото профиля?",
+                        "acc_avatar_delete_yes": "Да, удалить",
+                        "lbl_modules_unit": "модулей",
+                        "btn_watch_preview": "Смотреть превью",
+                        "err_lesson_access_denied": "Для доступа к этому уроку необходимо записаться на курс.",
+                        "btn_back_catalog": "Назад в каталог",
+                        "lbl_session_not_joinable": "Ещё не время для входа",
+                        "lbl_min_later": "мин.",
+                        "lbl_hour_later": "ч.",
+                        "btn_start_session": "Начать урок",
+                        "live_confirm_cancel": "Вы уверены, что хотите отменить этот онлайн-урок?",
+                        "live_confirm_cancel_yes": "Да, отменить",
+                        "live_err_join": "Не удалось подключиться к онлайн-уроку.",
+                        "live_err_recording_not_found": "Видеозапись не найдена.",
+                        "live_err_title_required": "Введите название урока.",
+                        "live_err_cohort_required": "Группа не выбрана.",
+                        "live_err_create_failed": "Не удалось создать онлайн-урок.",
+                        "live_err_sync_failed": "Не удалось синхронизировать запись.",
+                        "live_toast_sync_success": "Видеозапись успешно синхронизирована.",
+                        "live_err_cancel_failed": "Не удалось отменить онлайн-урок.",
+                        "live_toast_cancelled": "Онлайн-урок отменён.",
+                        "err_login_failed": "Неверный email или пароль.",
+                        "err_session_expired": "Ваша сессия истекла. Пожалуйста, войдите снова.",
+                        "err_enroll_failed": "Не удалось записаться на курс.",
+                        "err_enroll_student_only": "Запись на курсы доступна только для аккаунтов студентов.",
+                        "err_network": "Произошла ошибка сети.",
+                        "lbl_generic_error": "Произошла ошибка"
                     }
                 },
 
@@ -6254,6 +6378,76 @@
 
                 getCourseDesc(course) {
                     return this.getCourseDescription(course);
+                },
+
+                getModuleTitle(mod) {
+                    if (!mod) return '';
+                    const lang = (this.currentLang || 'az').toLowerCase();
+                    if (mod.translations && Array.isArray(mod.translations) && mod.translations.length > 0) {
+                        const tr = mod.translations.find(t => t.language && t.language.toLowerCase() === lang);
+                        if (tr && tr.title) return tr.title;
+                        const az = mod.translations.find(t => t.language && t.language.toLowerCase() === 'az');
+                        if (az && az.title && lang === 'az') return az.title;
+                    }
+                    const rawTitle = mod.title || mod.name || '';
+                    if (!rawTitle) return '';
+                    if (lang === 'en') {
+                        return rawTitle.replace(/^Modul\s+(\d+)\s*:/i, 'Module $1:');
+                    }
+                    if (lang === 'ru') {
+                        return rawTitle.replace(/^Modul\s+(\d+)\s*:/i, 'Модуль $1:');
+                    }
+                    return rawTitle;
+                },
+
+                getLessonTitle(lesson) {
+                    if (!lesson) return '';
+                    const lang = (this.currentLang || 'az').toLowerCase();
+                    if (lesson.translations && Array.isArray(lesson.translations) && lesson.translations.length > 0) {
+                        const tr = lesson.translations.find(t => t.language && t.language.toLowerCase() === lang);
+                        if (tr && tr.title) return tr.title;
+                        const az = lesson.translations.find(t => t.language && t.language.toLowerCase() === 'az');
+                        if (az && az.title && lang === 'az') return az.title;
+                    }
+                    return lesson.title || lesson.name || '';
+                },
+
+                formatLessonDuration(lesson) {
+                    if (!lesson) return '';
+                    let mins = lesson.durationMinutes;
+                    if (!mins && lesson.durationSeconds > 0) {
+                        mins = Math.max(1, Math.round(lesson.durationSeconds / 60));
+                    }
+                    return mins ? (mins + ' ' + this.t('lbl_min_unit')) : '';
+                },
+
+                goBackFromPlayer() {
+                    if (!this.token) {
+                        this.activeView = 'catalog';
+                        return;
+                    }
+                    if (this.activeCourse && (this.activeCourse.isEnrolled || this.activeCourse.hasAccess)) {
+                        this.activeView = 'courseHome';
+                        return;
+                    }
+                    this.activeView = 'dashboard';
+                },
+
+                async openPreviewLesson(course, lesson) {
+                    if (!course || !lesson) return;
+                    this.activeCourse = course;
+                    this.showCourseDetailsModal = false;
+                    const ok = await this.selectLesson(lesson);
+                    if (ok) {
+                        this.activeView = 'player';
+                    }
+                },
+
+                async openLessonInPlayer(lesson) {
+                    const ok = await this.selectLesson(lesson);
+                    if (ok) {
+                        this.activeView = 'player';
+                    }
                 },
 
                 getCategoryName(cat) {
@@ -6508,6 +6702,69 @@
                     return mail ? mail[0].toUpperCase() : 'U';
                 },
 
+                async refreshAccessToken() {
+                    if (this._refreshPromise) return await this._refreshPromise;
+                    this._refreshPromise = (async () => {
+                        try {
+                            const rt = localStorage.getItem('pragma-refresh-token') || null;
+                            const res = await fetch('/api/v1/auth/refresh', {
+                                method: 'POST',
+                                credentials: 'include',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ refreshToken: rt })
+                            });
+                            if (!res.ok) return null;
+                            const data = await res.json().catch(() => null);
+                            if (!data || !data.accessToken) return null;
+
+                            this.token = data.accessToken;
+                            localStorage.setItem('pragma-token', data.accessToken);
+                            sessionStorage.setItem('pragma_token', data.accessToken);
+                            if (data.refreshToken) {
+                                localStorage.setItem('pragma-refresh-token', data.refreshToken);
+                            }
+                            return data.accessToken;
+                        } catch {
+                            return null;
+                        } finally {
+                            this._refreshPromise = null;
+                        }
+                    })();
+                    return await this._refreshPromise;
+                },
+
+                handleSessionExpired() {
+                    this.logout();
+                    this.showProModal = false;
+                    this.loginError = '';
+                    this.showLoginModal = true;
+                    this.showToast(this.t('err_session_expired') || 'Sessiyanızın vaxtı bitib. Zəhmət olmasa yenidən daxil olun.', 'error');
+                },
+
+                async apiFetch(url, options = {}) {
+                    const headers = {
+                        'Accept-Language': this.currentLang || 'az',
+                        'X-Language': this.currentLang || 'az',
+                        ...(options.headers || {})
+                    };
+                    if (this.token && !headers['Authorization']) {
+                        headers['Authorization'] = `Bearer ${this.token}`;
+                    }
+                    const res = await fetch(url, { ...options, headers });
+                    if (res.status === 401 && !options._retried && this.token) {
+                        const newToken = await this.refreshAccessToken();
+                        if (newToken) {
+                            const retryHeaders = {
+                                ...headers,
+                                'Authorization': `Bearer ${newToken}`
+                            };
+                            return await fetch(url, { ...options, headers: retryHeaders, _retried: true });
+                        }
+                        this.handleSessionExpired();
+                    }
+                    return res;
+                },
+
                 async openAccountSettings(tab = 'profile') {
                     this.accountTab = tab;
                     this.profileError = '';
@@ -6515,6 +6772,7 @@
                     this.emailError = '';
                     this.passwordError = '';
                     this.confirmLogoutAll = false;
+                    this.confirmAvatarDelete = false;
                     this.showProModal = true;
                     if (this.token) {
                         await this.loadAccountProfile();
@@ -6525,9 +6783,7 @@
                     if (!this.token) return;
                     this.accountLoading = true;
                     try {
-                        const res = await fetch('/api/v1/account/me', {
-                            headers: { 'Authorization': `Bearer ${this.token}` }
-                        });
+                        const res = await this.apiFetch('/api/v1/account/me');
                         if (res.ok) {
                             const data = await res.json();
                             this.userEmail = data.email || this.userEmail;
@@ -6572,6 +6828,7 @@
 
                 async uploadAvatar(event) {
                     this.avatarError = '';
+                    this.confirmAvatarDelete = false;
                     const input = event?.target;
                     const file = input?.files?.[0];
                     if (input) input.value = '';
@@ -6595,9 +6852,8 @@
                     try {
                         const formData = new FormData();
                         formData.append('file', file);
-                        const res = await fetch('/api/v1/account/avatar', {
+                        const res = await this.apiFetch('/api/v1/account/avatar', {
                             method: 'POST',
-                            headers: { 'Authorization': `Bearer ${this.token}` },
                             body: formData
                         });
                         if (res.ok) {
@@ -6623,16 +6879,16 @@
                 },
 
                 async deleteAvatar() {
-                    if (!this.token || this.avatarUploading) return;
+                    if (!this.token || this.avatarUploading || !this.confirmAvatarDelete) return;
                     this.avatarError = '';
                     this.avatarUploading = true;
                     try {
-                        const res = await fetch('/api/v1/account/avatar', {
-                            method: 'DELETE',
-                            headers: { 'Authorization': `Bearer ${this.token}` }
+                        const res = await this.apiFetch('/api/v1/account/avatar', {
+                            method: 'DELETE'
                         });
                         if (res.ok) {
                             this.userAvatarUrl = '';
+                            this.confirmAvatarDelete = false;
                             localStorage.removeItem('pragma-user-avatar');
                             this.showToast(this.t('acc_toast_avatar_deleted'), 'success');
                         } else {
@@ -6965,6 +7221,11 @@
                     window.addEventListener('hashchange', () => {
                         this.handleHashChange();
                     });
+                    window.addEventListener('pragma:unauthorized', () => {
+                        if (this.token) {
+                            this.handleSessionExpired();
+                        }
+                    });
 
                     // Query param yoxlanışı (?view= və ?emailConfirmed=)
                     const urlParams = new URLSearchParams(window.location.search);
@@ -7012,14 +7273,26 @@
 
 
                 async login() {
+                    this.loginError = '';
+                    this.loginLoading = true;
                     try {
                         const res = await fetch('/api/auth/login', {
                             method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept-Language': this.currentLang || 'az'
+                            },
                             body: JSON.stringify({ email: this.loginEmail, password: this.loginPassword })
                         });
-                        if (!res.ok) throw new Error('Giriş uğursuz oldu.');
+                        if (!res.ok) {
+                            const err = await res.json().catch(() => ({}));
+                            const msg = this.extractProblemMessage(err, this.t('err_login_failed') || 'Email və ya şifrə yanlışdır.');
+                            this.loginError = msg;
+                            this.showToast(msg, 'error');
+                            return;
+                        }
                         const data = await res.json();
+                        this.loginError = '';
                         this.token = data.accessToken;
                         this.userId = data.user?.id || '';
                         this.userEmail = data.user?.email || this.loginEmail;
@@ -7064,7 +7337,11 @@
                             await this.loadEnrolledCourses();
                         }
                     } catch (e) {
-                        this.showToast(e.message || 'Xəta baş verdi', 'error');
+                        const msg = e.message || this.t('err_network') || 'Xəta baş verdi';
+                        this.loginError = msg;
+                        this.showToast(msg, 'error');
+                    } finally {
+                        this.loginLoading = false;
                     }
                 },
 
@@ -7253,9 +7530,7 @@
                 async checkSubscriptionStatus() {
                     if (!this.token) return;
                     try {
-                        const res = await fetch('/api/subscription/status', {
-                            headers: { 'Authorization': `Bearer ${this.token}` }
-                        });
+                        const res = await this.apiFetch('/api/subscription/status');
                         if (res.ok) {
                             const data = await res.json();
                             this.isPro = data.isPro || false;
@@ -7353,13 +7628,7 @@
                 async loadEnrolledCourses() {
                     if (!this.token) return;
                     try {
-                        const res = await fetch(`/api/courses/my-courses?lang=${encodeURIComponent(this.currentLang || 'az')}`, {
-                            headers: {
-                                'Authorization': `Bearer ${this.token}`,
-                                'Accept-Language': this.currentLang || 'az',
-                                'X-Language': this.currentLang || 'az'
-                            }
-                        });
+                        const res = await this.apiFetch(`/api/courses/my-courses?lang=${encodeURIComponent(this.currentLang || 'az')}`);
                         if (res.ok) {
                             const data = await res.json();
                             this.enrolledCourses = data || [];
@@ -7386,9 +7655,7 @@
                 async loadGamificationStats() {
                     if (!this.token) return;
                     try {
-                        const res = await fetch('/api/gamification/my-stats', {
-                            headers: { 'Authorization': `Bearer ${this.token}` }
-                        });
+                        const res = await this.apiFetch('/api/gamification/my-stats');
                         if (res.ok) {
                             this.gamification = await res.json();
                         }
@@ -7399,6 +7666,7 @@
 
                 async enrollOrOpenCourse(course) {
                     if (!this.token) {
+                        this.loginError = '';
                         this.showLoginModal = true;
                         return;
                     }
@@ -7415,12 +7683,10 @@
                         return;
                     }
                     try {
-                        const res = await fetch(`/api/courses/${course.id}/enroll`, {
-                            method: 'POST',
-                            headers: { 'Authorization': `Bearer ${this.token}` }
+                        const res = await this.apiFetch(`/api/courses/${course.id}/enroll`, {
+                            method: 'POST'
                         });
-                        if (res.status === 403) {
-                            await this.openAccountSettings('membership');
+                        if (res.status === 401) {
                             return;
                         }
                         if (res.ok) {
@@ -7429,28 +7695,43 @@
                             await this.openCourseHome(course.id);
                         } else {
                             const err = await res.json().catch(() => ({}));
-                            this.showToast(err.detail || err.title || 'Qeydiyyat uğursuz oldu.', 'error');
+                            if (res.status === 403 && err?.title === 'Enrollment.ProRequired') {
+                                this.showToast(this.extractProblemMessage(err, this.t('err_enroll_failed')), 'error');
+                                await this.openAccountSettings('membership');
+                                return;
+                            }
+                            if (res.status === 403 && !err?.detail && !err?.title) {
+                                this.showToast(this.t('err_enroll_student_only'), 'error');
+                                return;
+                            }
+                            const msg = this.extractProblemMessage(err, this.t('err_enroll_failed'));
+                            this.showToast(msg, 'error');
+                            if (err?.title === 'Enrollment.AlreadyEnrolled') {
+                                await this.loadEnrolledCourses();
+                                await this.loadCourses();
+                            }
                         }
                     } catch (e) {
                         console.error('Enroll xətası', e);
+                        this.showToast(e.message || this.t('err_network'), 'error');
                     }
                 },
 
                 async openCourseHome(courseId) {
                     if (!this.token) {
+                        this.loginError = '';
                         this.showLoginModal = true;
                         return;
                     }
                     try {
-                        const courseRes = await fetch(`/api/courses/${courseId}`, this.token ? { headers: { 'Authorization': `Bearer ${this.token}` } } : {});
-                        if (!courseRes.ok) throw new Error('Kurs tapılmadı');
+                        const langParam = `lang=${encodeURIComponent(this.currentLang || 'az')}`;
+                        const courseRes = await this.apiFetch(`/api/courses/${courseId}?${langParam}`);
+                        if (!courseRes.ok) throw new Error(this.t('lbl_generic_error'));
                         this.activeCourse = await courseRes.json();
 
                         // Tərəqqi və tamamlanmış dərslərin yüklənməsi
                         try {
-                            const progRes = await fetch(`/api/courses/${courseId}/resume`, {
-                                headers: { 'Authorization': `Bearer ${this.token}` }
-                            });
+                            const progRes = await this.apiFetch(`/api/courses/${courseId}/resume`);
                             if (progRes.ok) {
                                 const pData = await progRes.json();
                                 if (pData.completedLessonIds) {
@@ -7488,7 +7769,7 @@
                     return Math.round((completed / total) * 100);
                 },
 
-                startOrResumeCourse(course) {
+                async startOrResumeCourse(course) {
                     if (!course) return;
                     let firstIncomplete = null;
                     for (const m of (course.modules || [])) {
@@ -7502,8 +7783,7 @@
                     }
                     const target = firstIncomplete || course.modules?.[0]?.lessons?.[0];
                     if (target) {
-                        this.selectLesson(target);
-                        this.activeView = 'player';
+                        await this.openLessonInPlayer(target);
                     }
                 },
 
@@ -7511,17 +7791,13 @@
                     this.courseLiveSessions = [];
                     if (!this.token) return;
                     try {
-                        const myCohortsRes = await fetch('/api/cohorts?courseId=' + courseId, {
-                            headers: { 'Authorization': `Bearer ${this.token}` }
-                        });
+                        const myCohortsRes = await this.apiFetch('/api/cohorts?courseId=' + courseId);
                         if (myCohortsRes.ok) {
                             const data = await myCohortsRes.json();
                             const cohorts = data.items || data;
                             if (cohorts && cohorts.length > 0) {
                                 const cohortId = cohorts[0].id;
-                                const sessionsRes = await fetch(`/api/live-sessions/cohort/${cohortId}`, {
-                                    headers: { 'Authorization': `Bearer ${this.token}` }
-                                });
+                                const sessionsRes = await this.apiFetch(`/api/live-sessions/cohort/${cohortId}`);
                                 if (sessionsRes.ok) {
                                     this.courseLiveSessions = await sessionsRes.json();
                                 }
@@ -7534,17 +7810,17 @@
 
                 async joinLiveSession(session) {
                     if (!this.token) {
+                        this.loginError = '';
                         this.showLoginModal = true;
                         return;
                     }
                     try {
-                        const res = await fetch(`/api/live-sessions/${session.id}/join`, {
-                            method: 'POST',
-                            headers: { 'Authorization': `Bearer ${this.token}` }
+                        const res = await this.apiFetch(`/api/live-sessions/${session.id}/join`, {
+                            method: 'POST'
                         });
                         if (!res.ok) {
-                            const err = await res.json().catch(() => ({ detail: 'Dərsə qoşulmaq mümkün olmadı.' }));
-                            this.showToast(err.detail || 'Dərsə qoşulmaq mümkün olmadı.', 'error');
+                            const err = await res.json().catch(() => ({}));
+                            this.showToast(this.extractProblemMessage(err, this.t('live_err_join')), 'error');
                             return;
                         }
                         const data = await res.json();
@@ -7556,22 +7832,21 @@
                             window.open(data.meetingUrl, '_blank');
                         }
                     } catch (e) {
-                        this.showToast(e.message || 'Xəta baş verdi', 'error');
+                        this.showToast(e.message || this.t('lbl_generic_error'), 'error');
                     }
                 },
 
                 async watchRecording(session) {
                     if (!this.token) {
+                        this.loginError = '';
                         this.showLoginModal = true;
                         return;
                     }
                     try {
-                        const res = await fetch(`/api/live-sessions/${session.id}/recording`, {
-                            headers: { 'Authorization': `Bearer ${this.token}` }
-                        });
+                        const res = await this.apiFetch(`/api/live-sessions/${session.id}/recording`);
                         if (!res.ok) {
-                            const err = await res.json().catch(() => ({ detail: 'Video qeyd tapılmadı.' }));
-                            this.showToast(err.detail || 'Video qeyd tapılmadı.', 'error');
+                            const err = await res.json().catch(() => ({}));
+                            this.showToast(this.extractProblemMessage(err, this.t('live_err_recording_not_found')), 'error');
                             return;
                         }
                         const data = await res.json();
@@ -7580,7 +7855,7 @@
                             this.playbackModalOpen = true;
                         }
                     } catch (e) {
-                        this.showToast(e.message || 'Xəta baş verdi', 'error');
+                        this.showToast(e.message || this.t('lbl_generic_error'), 'error');
                     }
                 },
 
@@ -7588,6 +7863,23 @@
                     this.showLiveModal = false;
                     this.liveMeetingUrl = '';
                     this.activeLiveSession = null;
+                },
+
+                getEffectiveSessionStatus(session) {
+                    if (!session) return 1;
+                    if (session.status === 4) return 4;
+                    if (session.status === 3) return 3;
+                    if (session.scheduledStartUtc) {
+                        const startMs = new Date(session.scheduledStartUtc).getTime();
+                        const durationMs = ((session.durationMinutes || 90) * 60 * 1000);
+                        const endMs = startMs + durationMs;
+                        const windowStartMs = startMs - (10 * 60 * 1000);
+                        const nowMs = Date.now();
+                        if (!Number.isNaN(endMs) && nowMs > endMs) return 3;
+                        if (!Number.isNaN(windowStartMs) && nowMs >= windowStartMs && nowMs <= endMs) return 2;
+                        if (!Number.isNaN(windowStartMs) && nowMs < windowStartMs) return 1;
+                    }
+                    return session.status || 1;
                 },
 
                 getSessionStatusText(status) {
@@ -7606,16 +7898,18 @@
                     const diffMs = start - now;
                     if (diffMs <= 0) return this.t('lbl_session_status_live') || 'Canlı Yayımda';
                     const diffMins = Math.floor(diffMs / (1000 * 60));
-                    if (diffMins < 60) return `${diffMins} dəq sonra`;
+                    if (diffMins < 60) return `${diffMins} ${this.t('lbl_min_later')}`;
                     const diffHours = Math.floor(diffMins / 60);
-                    return `${diffHours} saat sonra`;
+                    return `${diffHours} ${this.t('lbl_hour_later')}`;
                 },
 
                 formatDateBaku(utcDate) {
                     if (!utcDate) return '';
                     try {
                         const d = new Date(utcDate);
-                        return d.toLocaleString('az-AZ', { timeZone: 'Asia/Baku', dateStyle: 'short', timeStyle: 'short' });
+                        const lang = (this.currentLang || 'az').toLowerCase();
+                        const locale = lang === 'ru' ? 'ru-RU' : (lang === 'en' ? 'en-GB' : 'az-Latn-AZ');
+                        return d.toLocaleString(locale, { timeZone: 'Asia/Baku', dateStyle: 'short', timeStyle: 'short' });
                     } catch {
                         return utcDate;
                     }
@@ -7649,11 +7943,11 @@
 
                 async submitCreateLiveSession() {
                     if (!this.newLiveSession.title.trim()) {
-                        this.showToast('Dərs başlığı daxil edilməlidir.', 'error');
+                        this.showToast(this.t('live_err_title_required'), 'error');
                         return;
                     }
                     if (!this.selectedTeacherGroupId) {
-                        this.showToast('Qrup seçilməyib.', 'error');
+                        this.showToast(this.t('live_err_cohort_required'), 'error');
                         return;
                     }
                     try {
@@ -7665,59 +7959,56 @@
                             meetingUrl: this.newLiveSession.meetingUrl.trim() || null,
                             recordingUrl: this.newLiveSession.recordingUrl.trim() || null
                         };
-                        const res = await fetch('/api/live-sessions', {
+                        const res = await this.apiFetch('/api/live-sessions', {
                             method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'Authorization': `Bearer ${this.token}`
-                            },
+                            headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify(payload)
                         });
                         if (!res.ok) {
-                            const err = await res.json().catch(() => ({ detail: 'Dərs yaradıla bilmədi.' }));
-                            this.showToast(err.detail || 'Dərs yaradıla bilmədi.', 'error');
+                            const err = await res.json().catch(() => ({}));
+                            this.showToast(this.extractProblemMessage(err, this.t('live_err_create_failed')), 'error');
                             return;
                         }
                         this.showCreateLiveModal = false;
                         await this.loadTeacherLiveSessions(this.selectedTeacherGroupId);
                     } catch (e) {
-                        this.showToast(e.message || 'Xəta baş verdi', 'error');
+                        this.showToast(e.message || this.t('lbl_generic_error'), 'error');
                     }
                 },
 
                 async syncTeacherRecording(sessionId) {
                     try {
-                        const res = await fetch(`/api/live-sessions/${sessionId}/sync-recording`, {
-                            method: 'POST',
-                            headers: { 'Authorization': `Bearer ${this.token}` }
+                        const res = await this.apiFetch(`/api/live-sessions/${sessionId}/sync-recording`, {
+                            method: 'POST'
                         });
                         if (!res.ok) {
-                            const err = await res.json().catch(() => ({ detail: 'Video qeyd sinxronlaşdırıla bilmədi.' }));
-                            this.showToast(err.detail || 'Video qeyd sinxronlaşdırıla bilmədi.', 'error');
+                            const err = await res.json().catch(() => ({}));
+                            this.showToast(this.extractProblemMessage(err, this.t('live_err_sync_failed')), 'error');
                             return;
                         }
-                        this.showToast('Video qeyd uğurla sinxronlaşdırıldı.', 'success');
+                        this.showToast(this.t('live_toast_sync_success'), 'success');
                         await this.loadTeacherLiveSessions(this.selectedTeacherGroupId);
                     } catch (e) {
-                        this.showToast(e.message || 'Xəta baş verdi', 'error');
+                        this.showToast(e.message || this.t('lbl_generic_error'), 'error');
                     }
                 },
 
                 async cancelTeacherLiveSession(sessionId) {
-                    if (!confirm('Bu canlı dərsi ləğv etmək istədiyinizdən əminsiniz?')) return;
+                    if (this.confirmCancelLiveSessionId !== sessionId) return;
                     try {
-                        const res = await fetch(`/api/live-sessions/${sessionId}/cancel`, {
-                            method: 'POST',
-                            headers: { 'Authorization': `Bearer ${this.token}` }
+                        const res = await this.apiFetch(`/api/live-sessions/${sessionId}/cancel`, {
+                            method: 'POST'
                         });
                         if (!res.ok) {
-                            const err = await res.json().catch(() => ({ detail: 'Dərs ləğv edilə bilmədi.' }));
-                            this.showToast(err.detail || 'Dərs ləğv edilə bilmədi.', 'error');
+                            const err = await res.json().catch(() => ({}));
+                            this.showToast(this.extractProblemMessage(err, this.t('live_err_cancel_failed')), 'error');
                             return;
                         }
+                        this.confirmCancelLiveSessionId = null;
+                        this.showToast(this.t('live_toast_cancelled'), 'success');
                         await this.loadTeacherLiveSessions(this.selectedTeacherGroupId);
                     } catch (e) {
-                        this.showToast(e.message || 'Xəta baş verdi', 'error');
+                        this.showToast(e.message || this.t('lbl_generic_error'), 'error');
                     }
                 },
 
@@ -7769,11 +8060,34 @@
                 },
 
                 async selectLesson(lesson) {
-                    this.activeLesson = lesson;
+                    if (!lesson || !lesson.id) return false;
+                    try {
+                        const headers = {
+                            'Accept-Language': this.currentLang || 'az',
+                            'X-Language': this.currentLang || 'az'
+                        };
+                        const res = this.token
+                            ? await this.apiFetch(`/api/lessons/${lesson.id}`, { headers })
+                            : await fetch(`/api/lessons/${lesson.id}`, { headers });
+
+                        if (res.ok) {
+                            const detail = await res.json();
+                            this.activeLesson = { ...lesson, ...detail };
+                        } else if (res.status === 401 || res.status === 403) {
+                            const err = await res.json().catch(() => ({}));
+                            this.showToast(this.extractProblemMessage(err, this.t('err_lesson_access_denied')), 'error');
+                            return false;
+                        } else {
+                            this.activeLesson = lesson;
+                        }
+                    } catch {
+                        this.activeLesson = lesson;
+                    }
                     this.aiChatHistory = [];
                     this.socraticHintText = '';
                     await this.loadLessonNotes();
                     await this.loadLessonQuiz(lesson.id);
+                    return true;
                 },
 
                 getYoutubeEmbedUrl(url) {
@@ -8080,16 +8394,22 @@
 
                 async openLiveSession() {
                     if (!this.activeLesson) return;
+                    if (!this.token) {
+                        this.loginError = '';
+                        this.showLoginModal = true;
+                        return;
+                    }
                     try {
-                        const res = await fetch(`/api/lessons/${this.activeLesson.id}/live-session`, {
-                            headers: { 'Authorization': `Bearer ${this.token}` }
-                        });
+                        const res = await this.apiFetch(`/api/lessons/${this.activeLesson.id}/live-session`);
                         if (res.ok) {
                             const data = await res.json();
-                            window.open(data.joinUrl, '_blank');
+                            window.open(data.joinUrl || data.meetingUrl, '_blank');
+                        } else {
+                            const err = await res.json().catch(() => ({}));
+                            this.showToast(this.extractProblemMessage(err, this.t('live_err_join')), 'error');
                         }
                     } catch (e) {
-                        this.showToast('Canlı dərsə qoşulmaq mümkün olmadı.', 'error');
+                        this.showToast(this.t('live_err_join'), 'error');
                     }
                 },
 

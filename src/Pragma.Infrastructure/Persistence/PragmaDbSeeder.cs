@@ -1053,14 +1053,14 @@ public static class PragmaDbSeeder
             await context.SaveChangesAsync();
         }
 
-        // FE-101 üçün aktiv/planlaşdırılmış canlı dərs (Stage 7)
+        // FE-101 üçün aktiv/planlaşdırılmış canlı dərs (Stage 7 - yalnız Development/demo seed)
         if (!await context.LiveSessions.AnyAsync(ls => ls.CohortId == cohortFe.Id))
         {
             context.LiveSessions.Add(new LiveSession
             {
                 CohortId = cohortFe.Id,
                 Title = "Reaktiv UI və Alpine.js praktiki seminarı",
-                ScheduledStartUtc = DateTime.UtcNow.AddMinutes(5),
+                ScheduledStartUtc = DateTime.UtcNow.AddDays(1),
                 DurationMinutes = 90,
                 Status = LiveSessionStatus.Scheduled,
                 RoomName = "pragma-fe101-reactive-ui",

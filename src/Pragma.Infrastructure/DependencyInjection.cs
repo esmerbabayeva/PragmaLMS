@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 using Pragma.Application.Common;
 using Pragma.Application.Contracts;
@@ -94,17 +95,33 @@ public static class DependencyInjection
                         var db = context.HttpContext.RequestServices.GetService<AppDbContext>();
                         if (db != null)
                         {
-                            var userState = await db.Users
-                                .AsNoTracking()
-                                .Where(u => u.Id == userId)
-                                .Select(u => new { u.IsActive, u.IsDeleted, u.LockoutEnd, u.SecurityStamp })
-                                .FirstOrDefaultAsync(context.HttpContext.RequestAborted);
-
-                            var isLocked = userState?.LockoutEnd.HasValue == true && userState.LockoutEnd.Value > DateTimeOffset.UtcNow;
-                            if (userState == null || userState.IsDeleted || !userState.IsActive || isLocked ||
-                                !string.Equals(userState.SecurityStamp ?? string.Empty, stampClaim, StringComparison.Ordinal))
+                            try
                             {
-                                context.Fail("Token invalidated by security stamp or account status change.");
+                                var userState = await db.Users
+                                    .AsNoTracking()
+                                    .Where(u => u.Id == userId)
+                                    .Select(u => new { u.IsActive, u.IsDeleted, u.LockoutEnd, u.SecurityStamp })
+                                    .FirstOrDefaultAsync(context.HttpContext.RequestAborted);
+
+                                var isLocked = userState?.LockoutEnd.HasValue == true && userState.LockoutEnd.Value > DateTimeOffset.UtcNow;
+                                if (userState == null || userState.IsDeleted || !userState.IsActive || isLocked ||
+                                    !string.Equals(userState.SecurityStamp ?? string.Empty, stampClaim, StringComparison.Ordinal))
+                                {
+                                    context.Fail("Token invalidated by security stamp or account status change.");
+                                }
+                            }
+                            catch (OperationCanceledException) when (context.HttpContext.RequestAborted.IsCancellationRequested)
+                            {
+                                // Request aborted by client; fail validation silently without throwing 500.
+                                context.Fail("Request aborted.");
+                            }
+                            catch (Exception ex)
+                            {
+                                var logger = context.HttpContext.RequestServices
+                                    .GetService<ILoggerFactory>()?
+                                    .CreateLogger("Pragma.Auth.JwtBearer");
+                                logger?.LogWarning(ex, "OnTokenValidated database check failed for user {UserId}.", userId);
+                                context.Fail("Token validation could not be completed.");
                             }
                         }
                     }

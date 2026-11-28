@@ -68,6 +68,16 @@ public class EnrollmentService : IEnrollmentService
         _context.Enrollments.Add(enrollment);
         await _context.SaveChangesAsync(cancellationToken);
 
+        var instructorName = "Pragma Instructor";
+        if (_userLookup != null && course.InstructorId != Guid.Empty)
+        {
+            var inst = await _userLookup.GetUserByIdAsync(course.InstructorId, cancellationToken);
+            if (!string.IsNullOrWhiteSpace(inst?.FullName))
+            {
+                instructorName = inst.FullName;
+            }
+        }
+
         var dto = new EnrollmentDto(
             enrollment.Id,
             course.Id,
@@ -75,7 +85,7 @@ public class EnrollmentService : IEnrollmentService
             course.Slug,
             course.ThumbnailUrl,
             course.Category?.Name ?? "Ümumi",
-            "Instructor",
+            instructorName,
             enrollment.EnrolledAtUtc,
             enrollment.ProgressPercentage,
             enrollment.IsCompleted,
@@ -100,19 +110,40 @@ public class EnrollmentService : IEnrollmentService
             .OrderByDescending(e => e.EnrolledAtUtc)
             .ToListAsync(cancellationToken);
 
-        return enrollments.Select(e => new EnrollmentDto(
-            e.Id,
-            e.CourseId,
-            e.Course != null ? LanguageResolutionHelper.ResolveTitle(e.Course, lang) : string.Empty,
-            e.Course != null ? e.Course.Slug : string.Empty,
-            e.Course != null ? e.Course.ThumbnailUrl : null,
-            e.Course != null && e.Course.Category != null ? LanguageResolutionHelper.ResolveCategoryName(e.Course.Category, lang) : "Ümumi",
-            "Instructor",
-            e.EnrolledAtUtc,
-            e.ProgressPercentage,
-            e.IsCompleted,
-            e.CompletedAtUtc
-        )).ToList();
+        IReadOnlyDictionary<Guid, UserBasicInfoDto> instructorsById = new Dictionary<Guid, UserBasicInfoDto>();
+        if (_userLookup != null && enrollments.Count > 0)
+        {
+            var instructorIds = enrollments
+                .Where(e => e.Course != null && e.Course.InstructorId != Guid.Empty)
+                .Select(e => e.Course!.InstructorId)
+                .Distinct()
+                .ToList();
+            if (instructorIds.Count > 0)
+            {
+                instructorsById = await _userLookup.GetUsersByIdsAsync(instructorIds, cancellationToken);
+            }
+        }
+
+        return enrollments.Select(e =>
+        {
+            var instructorName = e.Course != null && instructorsById.TryGetValue(e.Course.InstructorId, out var inst) && !string.IsNullOrWhiteSpace(inst.FullName)
+                ? inst.FullName
+                : "Pragma Instructor";
+
+            return new EnrollmentDto(
+                e.Id,
+                e.CourseId,
+                e.Course != null ? LanguageResolutionHelper.ResolveTitle(e.Course, lang) : string.Empty,
+                e.Course != null ? e.Course.Slug : string.Empty,
+                e.Course != null ? e.Course.ThumbnailUrl : null,
+                e.Course != null && e.Course.Category != null ? LanguageResolutionHelper.ResolveCategoryName(e.Course.Category, lang) : "Ümumi",
+                instructorName,
+                e.EnrolledAtUtc,
+                e.ProgressPercentage,
+                e.IsCompleted,
+                e.CompletedAtUtc
+            );
+        }).ToList();
     }
 
     public async Task<bool> IsEnrolledAsync(Guid courseId, Guid studentId, CancellationToken cancellationToken = default)
@@ -158,6 +189,16 @@ public class EnrollmentService : IEnrollmentService
         _context.Enrollments.Add(enrollment);
         await _context.SaveChangesAsync(cancellationToken);
 
+        var instructorName = "Pragma Instructor";
+        if (_userLookup != null && course.InstructorId != Guid.Empty)
+        {
+            var inst = await _userLookup.GetUserByIdAsync(course.InstructorId, cancellationToken);
+            if (!string.IsNullOrWhiteSpace(inst?.FullName))
+            {
+                instructorName = inst.FullName;
+            }
+        }
+
         var dto = new EnrollmentDto(
             enrollment.Id,
             enrollment.CourseId,
@@ -165,7 +206,7 @@ public class EnrollmentService : IEnrollmentService
             course.Slug,
             course.ThumbnailUrl,
             course.Category?.Name ?? "Ümumi",
-            "Instructor",
+            instructorName,
             enrollment.EnrolledAtUtc,
             enrollment.ProgressPercentage,
             enrollment.IsCompleted,

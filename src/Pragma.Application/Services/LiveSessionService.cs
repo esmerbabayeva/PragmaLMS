@@ -95,19 +95,22 @@ public class LiveSessionService : ILiveSessionService
         var now = DateTime.UtcNow;
         var resultList = sessions.Select(s =>
         {
+            var effectiveStatus = ResolveEffectiveStatus(s, now);
             var windowStart = s.ScheduledStartUtc.AddMinutes(-10);
             var windowEnd = s.ScheduledStartUtc.AddMinutes(s.DurationMinutes);
             bool isJoinable;
 
-            if (isAdmin || isTeacher)
+            if (effectiveStatus == LiveSessionStatus.Cancelled || effectiveStatus == LiveSessionStatus.Ended)
             {
-                isJoinable = s.Status != LiveSessionStatus.Cancelled && s.Status != LiveSessionStatus.Ended;
+                isJoinable = false;
+            }
+            else if (isAdmin || isTeacher)
+            {
+                isJoinable = true;
             }
             else
             {
-                isJoinable = s.Status != LiveSessionStatus.Cancelled &&
-                             s.Status != LiveSessionStatus.Ended &&
-                             now >= windowStart && now <= windowEnd;
+                isJoinable = now >= windowStart && now <= windowEnd;
             }
 
             var hasRecording = !string.IsNullOrWhiteSpace(s.RecordingId) || !string.IsNullOrWhiteSpace(s.RecordingUrl);
@@ -119,7 +122,7 @@ public class LiveSessionService : ILiveSessionService
                 s.Title,
                 s.ScheduledStartUtc,
                 s.DurationMinutes,
-                s.Status,
+                effectiveStatus,
                 s.RoomName,
                 (isAdmin || isTeacher || isJoinable) ? s.MeetingUrl : null,
                 s.RecordingId,
@@ -156,11 +159,11 @@ public class LiveSessionService : ILiveSessionService
             return Result<LiveSessionDetailDto>.Failure(Error.Forbidden("Bu dərsi görmək icazəniz yoxdur."));
 
         var now = DateTime.UtcNow;
+        var effectiveStatus = ResolveEffectiveStatus(session, now);
         var windowStart = session.ScheduledStartUtc.AddMinutes(-10);
         var windowEnd = session.ScheduledStartUtc.AddMinutes(session.DurationMinutes);
-        bool isJoinable = (isAdmin || isTeacher)
-            ? session.Status != LiveSessionStatus.Cancelled && session.Status != LiveSessionStatus.Ended
-            : session.Status != LiveSessionStatus.Cancelled && session.Status != LiveSessionStatus.Ended && now >= windowStart && now <= windowEnd;
+        bool isJoinable = (effectiveStatus != LiveSessionStatus.Cancelled && effectiveStatus != LiveSessionStatus.Ended) &&
+            ((isAdmin || isTeacher) || (now >= windowStart && now <= windowEnd));
 
         var hasRecording = !string.IsNullOrWhiteSpace(session.RecordingId) || !string.IsNullOrWhiteSpace(session.RecordingUrl);
 
@@ -171,7 +174,7 @@ public class LiveSessionService : ILiveSessionService
             session.Title,
             session.ScheduledStartUtc,
             session.DurationMinutes,
-            session.Status,
+            effectiveStatus,
             session.RoomName,
             (isAdmin || isTeacher || isJoinable) ? session.MeetingUrl : null,
             session.RecordingId,
@@ -180,6 +183,28 @@ public class LiveSessionService : ILiveSessionService
             hasRecording,
             session.CreatedAtUtc
         ));
+    }
+
+    public static LiveSessionStatus ResolveEffectiveStatus(LiveSession session, DateTime nowUtc)
+    {
+        if (session.Status == LiveSessionStatus.Cancelled)
+        {
+            return LiveSessionStatus.Cancelled;
+        }
+
+        var sessionEnd = session.ScheduledStartUtc.AddMinutes(session.DurationMinutes);
+        if (session.Status == LiveSessionStatus.Ended || nowUtc > sessionEnd)
+        {
+            return LiveSessionStatus.Ended;
+        }
+
+        var windowStart = session.ScheduledStartUtc.AddMinutes(-10);
+        if (session.Status == LiveSessionStatus.Live || (nowUtc >= windowStart && nowUtc <= sessionEnd))
+        {
+            return LiveSessionStatus.Live;
+        }
+
+        return LiveSessionStatus.Scheduled;
     }
 
     public async Task<Result<Guid>> CreateLiveSessionAsync(

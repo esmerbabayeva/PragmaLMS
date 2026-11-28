@@ -318,12 +318,12 @@
                             body: JSON.stringify({ email: this.passwordEmail, password: this.passwordValue })
                         });
 
-                        const data = await res.json();
+                        const data = await res.json().catch(() => ({}));
                         if (res.ok) {
                             this.saveAndRedirect(data);
                         } else {
                             this.isError = true;
-                            this.message = data.detail || 'Email və ya şifrə yanlışdır.';
+                            this.message = data.detail || data.title || 'Email və ya şifrə yanlışdır.';
                         }
                     } catch (e) {
                         this.isError = true;

@@ -15,21 +15,73 @@
     'use strict';
 
     const DEFAULT_TIMEOUT_MS = 15000;
+    let refreshPromise = null;
 
     function getToken() {
         return localStorage.getItem('pragma-token') || '';
+    }
+
+    function getRefreshToken() {
+        return localStorage.getItem('pragma-refresh-token') || '';
     }
 
     function getLang() {
         return localStorage.getItem('pragma-lang') || 'az';
     }
 
+    function isAuthEndpoint(url) {
+        const lower = (url || '').toLowerCase();
+        return lower.includes('/auth/login') ||
+               lower.includes('/auth/register') ||
+               lower.includes('/auth/google') ||
+               lower.includes('/auth/passwordless/') ||
+               lower.includes('/auth/refresh');
+    }
+
+    async function tryRefreshToken() {
+        if (refreshPromise) return await refreshPromise;
+
+        refreshPromise = (async () => {
+            try {
+                const rt = getRefreshToken();
+                const res = await fetch('/api/v1/auth/refresh', {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ refreshToken: rt || null })
+                });
+                if (!res.ok) return null;
+                const data = await res.json().catch(() => null);
+                if (!data || !data.accessToken) return null;
+
+                localStorage.setItem('pragma-token', data.accessToken);
+                sessionStorage.setItem('pragma_token', data.accessToken);
+                if (data.refreshToken) {
+                    localStorage.setItem('pragma-refresh-token', data.refreshToken);
+                }
+                return data.accessToken;
+            } catch {
+                return null;
+            } finally {
+                refreshPromise = null;
+            }
+        })();
+
+        return await refreshPromise;
+    }
+
     function handleUnauthorized() {
         localStorage.removeItem('pragma-token');
+        localStorage.removeItem('pragma-refresh-token');
         localStorage.removeItem('pragma-user-id');
         localStorage.removeItem('pragma-user-email');
         localStorage.removeItem('pragma-user-fullname');
+        localStorage.removeItem('pragma-user-avatar');
         localStorage.removeItem('pragma-user-roles');
+        localStorage.removeItem('pragma-is-pro');
+        sessionStorage.removeItem('pragma_token');
+        sessionStorage.removeItem('pragma_user_id');
+        sessionStorage.removeItem('pragma_user');
         if (typeof window !== 'undefined') {
             window.dispatchEvent(new CustomEvent('pragma:unauthorized'));
         }
@@ -91,9 +143,31 @@
             const res = await fetchWithTimeout(url, options, options.timeout || DEFAULT_TIMEOUT_MS);
 
             if (res.status === 401) {
-                handleUnauthorized();
+                if (!isAuthEndpoint(url) && !options._retried) {
+                    const newToken = await tryRefreshToken();
+                    if (newToken) {
+                        const retryHeaders = {
+                            ...headers,
+                            Authorization: `Bearer ${newToken}`
+                        };
+                        return await request(endpoint, { ...options, headers: retryHeaders, _retried: true }, retryCount);
+                    }
+                    handleUnauthorized();
+                    const err = await parseErrorResponse(res);
+                    const error = new Error(err.detail || 'Sessiyanızın vaxtı bitib. Zəhmət olmasa yenidən daxil olun.');
+                    error.status = 401;
+                    error.problemDetails = err;
+                    throw error;
+                }
+
+                if (!isAuthEndpoint(url)) {
+                    handleUnauthorized();
+                }
                 const err = await parseErrorResponse(res);
-                throw new Error(err.detail || 'Sessiyanızın vaxtı bitib. Zəhmət olmasa yenidən daxil olun.');
+                const error = new Error(err.detail || (isAuthEndpoint(url) ? 'Email və ya şifrə yanlışdır.' : 'Sessiyanızın vaxtı bitib. Zəhmət olmasa yenidən daxil olun.'));
+                error.status = 401;
+                error.problemDetails = err;
+                throw error;
             }
 
             if (!res.ok) {
@@ -124,7 +198,7 @@
         }
     }
 
-    async function downloadBlob(url, fallbackFileName = 'download.bin') {
+    async function downloadBlob(url, fallbackFileName = 'download.bin', _retried = false) {
         const fullUrl = url.startsWith('http') || url.startsWith('/') ? url : `/api/${url}`;
         const headers = {
             'Accept-Language': getLang()
@@ -136,6 +210,12 @@
 
         const res = await fetch(fullUrl, { headers });
         if (res.status === 401) {
+            if (!_retried) {
+                const newToken = await tryRefreshToken();
+                if (newToken) {
+                    return await downloadBlob(url, fallbackFileName, true);
+                }
+            }
             handleUnauthorized();
             throw new Error('Sessiyanızın vaxtı bitib.');
         }

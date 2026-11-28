@@ -22,27 +22,37 @@
         },
 
         saveSession(data) {
-            localStorage.setItem('pragma-token', data.token);
-            localStorage.setItem('pragma-user-id', data.id || data.userId || '');
-            localStorage.setItem('pragma-user-email', data.email || '');
-            localStorage.setItem('pragma-user-fullname', data.fullName || data.name || '');
-            const avatarUrl = data.avatarUrl || data.profilePictureUrl || '';
+            const accessToken = data.accessToken || data.token || '';
+            localStorage.setItem('pragma-token', accessToken);
+            if (data.refreshToken) {
+                localStorage.setItem('pragma-refresh-token', data.refreshToken);
+            }
+            const user = data.user || data;
+            localStorage.setItem('pragma-user-id', user.id || user.userId || '');
+            localStorage.setItem('pragma-user-email', user.email || '');
+            localStorage.setItem('pragma-user-fullname', user.fullName || user.name || '');
+            const avatarUrl = user.avatarUrl || user.profilePictureUrl || '';
             if (avatarUrl) {
                 localStorage.setItem('pragma-user-avatar', avatarUrl);
             } else {
                 localStorage.removeItem('pragma-user-avatar');
             }
-            const roles = data.roles || (data.role ? [data.role] : []);
+            const roles = user.roles || (user.role ? [user.role] : []);
             localStorage.setItem('pragma-user-roles', JSON.stringify(roles));
         },
 
         clearSession() {
             localStorage.removeItem('pragma-token');
+            localStorage.removeItem('pragma-refresh-token');
             localStorage.removeItem('pragma-user-id');
             localStorage.removeItem('pragma-user-email');
             localStorage.removeItem('pragma-user-fullname');
             localStorage.removeItem('pragma-user-avatar');
             localStorage.removeItem('pragma-user-roles');
+            localStorage.removeItem('pragma-is-pro');
+            sessionStorage.removeItem('pragma_token');
+            sessionStorage.removeItem('pragma_user_id');
+            sessionStorage.removeItem('pragma_user');
         },
 
         async login(email, password) {

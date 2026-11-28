@@ -206,6 +206,16 @@ public class CourseService : ICourseService
             }
         }
 
+        IReadOnlyDictionary<Guid, UserBasicInfoDto> instructorsById = new Dictionary<Guid, UserBasicInfoDto>();
+        if (_userLookup != null && coursesList.Count > 0)
+        {
+            var instructorIds = coursesList.Select(c => c.InstructorId).Where(id => id != Guid.Empty).Distinct().ToList();
+            if (instructorIds.Count > 0)
+            {
+                instructorsById = await _userLookup.GetUsersByIdsAsync(instructorIds, cancellationToken);
+            }
+        }
+
         var courses = coursesList.Select(c =>
         {
             var isEnrolled = enrolledCourseIds.Contains(c.Id);
@@ -213,6 +223,9 @@ public class CourseService : ICourseService
                 c.InstructorId == currentUserId.Value ||
                 taughtCohortCourseIds.Contains(c.Id) ||
                 (isEnrolled && (!c.IsPro || isProUser))));
+            var instructorName = instructorsById.TryGetValue(c.InstructorId, out var inst) && !string.IsNullOrWhiteSpace(inst.FullName)
+                ? inst.FullName
+                : "Pragma Instructor";
 
             return new CourseSummaryDto(
                 c.Id,
@@ -227,7 +240,7 @@ public class CourseService : ICourseService
                 c.CategoryId,
                 LanguageResolutionHelper.ResolveCategoryName(c.Category, lang),
                 c.InstructorId,
-                "Instructor",
+                instructorName,
                 c.Reviews.Any() ? Math.Round(c.Reviews.Average(r => r.Rating), 1) : 5.0,
                 c.Reviews.Count,
                 c.Modules.SelectMany(m => m.Lessons).Count(),
@@ -352,7 +365,17 @@ public class CourseService : ICourseService
             }
         }
 
-        return Result<CourseDetailDto>.Success(MapToDetailDto(course, lang, isEnrolled, hasAccess));
+        var instructorName = "Pragma Instructor";
+        if (_userLookup != null && course.InstructorId != Guid.Empty)
+        {
+            var instructorInfo = await _userLookup.GetUserByIdAsync(course.InstructorId, cancellationToken);
+            if (!string.IsNullOrWhiteSpace(instructorInfo?.FullName))
+            {
+                instructorName = instructorInfo.FullName;
+            }
+        }
+
+        return Result<CourseDetailDto>.Success(MapToDetailDto(course, lang, isEnrolled, hasAccess, instructorName));
     }
 
     public async Task<Result<Guid>> CreateCourseAsync(CreateCourseDto dto, Guid instructorId, CancellationToken cancellationToken = default)
@@ -646,7 +669,7 @@ public class CourseService : ICourseService
         return Result.Success();
     }
 
-    private static CourseDetailDto MapToDetailDto(Course course, string language, bool isEnrolled = false, bool hasAccess = false)
+    private static CourseDetailDto MapToDetailDto(Course course, string language, bool isEnrolled = false, bool hasAccess = false, string instructorName = "Pragma Instructor")
     {
         var modules = course.Modules.OrderBy(m => m.OrderIndex).Select(m => new ModuleDto(
             m.Id,
@@ -683,7 +706,7 @@ public class CourseService : ICourseService
             course.CategoryId,
             LanguageResolutionHelper.ResolveCategoryName(course.Category, language),
             course.InstructorId,
-            "Instructor",
+            instructorName,
             avgRating,
             course.Reviews.Count,
             course.Enrollments.Count,

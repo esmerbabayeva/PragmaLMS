@@ -16,14 +16,16 @@
             return await window.PragmaApi.put(`cohorts/${cohortId}/final-submission`, { url });
         },
 
-        formatCountdown(deadlineUtcStr) {
+        formatCountdown(deadlineUtcStr, lang) {
             if (!deadlineUtcStr) return null;
+            const l = (lang || (typeof localStorage !== 'undefined' && localStorage.getItem('pragma-lang')) || 'az').toLowerCase();
             try {
                 const deadline = new Date(deadlineUtcStr);
                 const now = new Date();
                 const diffMs = deadline.getTime() - now.getTime();
                 if (diffMs <= 0) {
-                    return { expired: true, text: 'Müddət bitib' };
+                    const expiredText = l === 'ru' ? 'Срок истёк' : (l === 'en' ? 'Expired' : 'Müddət bitib');
+                    return { expired: true, text: expiredText };
                 }
                 const totalSeconds = Math.floor(diffMs / 1000);
                 const days = Math.floor(totalSeconds / 86400);
@@ -31,13 +33,18 @@
                 const minutes = Math.floor((totalSeconds % 3600) / 60);
                 const seconds = totalSeconds % 60;
 
+                const uDay = l === 'ru' ? 'д' : (l === 'en' ? 'd' : 'gün');
+                const uHour = l === 'ru' ? 'ч' : (l === 'en' ? 'h' : 'saat');
+                const uMin = l === 'ru' ? 'мин' : (l === 'en' ? 'm' : 'dəq');
+                const uSec = l === 'ru' ? 'сек' : (l === 'en' ? 's' : 'san');
+
                 let text = '';
                 if (days > 0) {
-                    text = `${days} gün ${hours} saat ${minutes} dəq`;
+                    text = `${days} ${uDay} ${hours} ${uHour} ${minutes} ${uMin}`;
                 } else if (hours > 0) {
-                    text = `${hours} saat ${minutes} dəq ${seconds} san`;
+                    text = `${hours} ${uHour} ${minutes} ${uMin} ${seconds} ${uSec}`;
                 } else {
-                    text = `${minutes} dəq ${seconds} san`;
+                    text = `${minutes} ${uMin} ${seconds} ${uSec}`;
                 }
 
                 return {
