@@ -633,7 +633,7 @@ window.PragmaI18n.en = {
     acc_toast_email_sent: "Confirmation link sent to your new email.",
     acc_toast_email_confirmed: "Your email address has been confirmed and updated!",
     acc_toast_email_confirm_err: "Email confirmation failed or the link has expired.",
-    acc_toast_pw_changed: "Password changed. Please sign in again.",
+    acc_toast_pw_changed: "Password changed. All other active sessions have been signed out.",
     acc_toast_prefs_saved: "Preferences saved.",
     acc_toast_logout_all: "Signed out from all devices.",
     acc_err_name_required: "First and last name are required.",
@@ -642,7 +642,15 @@ window.PragmaI18n.en = {
     acc_err_pw_required: "Current and new password are required.",
     acc_err_pw_policy: "Password must be at least 8 chars with uppercase, lowercase, digit, and special char.",
     acc_err_pw_mismatch: "New password and confirmation do not match.",
-    acc_err_pw_same: "New password must be different from current password."
+    acc_err_pw_same: "New password must be different from current password.",
+    badge_enrolled: "Enrolled",
+    btn_continue_course: "Continue course",
+    acc_pending_email: "Pending email",
+    acc_btn_resend_email: "Resend",
+    acc_btn_cancel_email: "Cancel",
+    acc_toast_email_resent: "Confirmation link resent.",
+    acc_toast_email_cancelled: "Pending email change cancelled.",
+    acc_err_smtp_not_configured: "SMTP is not configured; confirmation email could not be sent."
 };
 
 window.PragmaBadgeI18n = window.PragmaBadgeI18n || {};

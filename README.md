@@ -303,6 +303,23 @@ Yerli inkişaf və işləyən proseslərlə (`7143`, `5298`, `5089`) port toqqu�
   * `Seed:AdminPassword`
   * `Seed:DefaultPassword`
 
+### Production SMTP və Təsdiq Linki Konfiqurasiyası (E-poçt Dəyişikliyi & OTP)
+Production mühitində e-poçt təsdiq linklərinin (o cümlədən e-poçt dəyişikliyi və şifrəsiz giriş kodlarının) real ünvanlara çatması üçün aşağıdakı mühit dəyişənləri (`Environment Variables`) və ya `dotnet user-secrets` təyin edilməlidir (heç bir sirr repoya yazılmır):
+
+| Mühit Dəyişəni (Env) | Konfiqurasiya Açarı | Təsvir / Nümunə |
+| :--- | :--- | :--- |
+| `Smtp__Host` | `Smtp:Host` | SMTP server ünvanı (məs. `smtp.gmail.com`) |
+| `Smtp__Port` | `Smtp:Port` | TLS portu (default `587`) |
+| `Smtp__User` | `Smtp:User` | SMTP istifadəçi adı / göndərən e-poçt |
+| `Smtp__AppPassword` | `Smtp:AppPassword` | SMTP App Password / parol (`Smtp:Password` da dəstəklənir) |
+| `Smtp__FromName` | `Smtp:FromName` | Göndərən adı (default `Pragma LMS`) |
+| `Smtp__FromAddress` | `Smtp:FromAddress` | Göndərən ünvan (boşdursa `Smtp:User` istifadə olunur) |
+| `App__PublicBaseUrl` | `App:PublicBaseUrl` | E-poçt təsdiq linklərinin əsas URL-i (məs. `https://lms.example.com`; təyin olunmadıqda `Certificates:PublicBaseUrl` istifadə edilir) |
+| `Certificates__PublicBaseUrl` | `Certificates:PublicBaseUrl` | Sertifikat QR və ictimai doğrulama əsas URL-i (məs. `https://lms.example.com`) |
+
+> [!NOTE]
+> `Development` mühitində SMTP təyin edilmədikdə təsdiq linki konsola yazılır, lakin sistem e-poçtun real göndərilmədiyini bildirir (`Account.SmtpNotConfigured`). `Production` mühitində heç bir təsdiq tokeni və ya linki loqlara yazılmır.
+
 ---
 
 ## 🛠️ Avtomatlaşdırılmış Yoxlama Skriptləri

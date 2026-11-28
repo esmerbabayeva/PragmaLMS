@@ -801,20 +801,22 @@
                                     </div>
                                 </template>
 
-                                <div class="flex items-center gap-1.5 flex-wrap pr-8">
-                                    <span class="px-2 py-0.5 rounded-md bg-white/20 backdrop-blur text-white text-[10px] font-mono uppercase tracking-wider" x-text="getCategoryName(course.categoryName)">Kateqoriya</span>
+                                <div class="flex items-center gap-1.5 flex-wrap pr-10 min-w-0">
+                                    <span class="px-2 py-0.5 rounded-md bg-white/20 backdrop-blur text-white text-[10px] font-mono uppercase tracking-wider truncate max-w-full" x-text="getCategoryName(course.categoryName)">Kateqoriya</span>
                                     
                                     <!-- DeliveryMode badge -->
-                                    <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold"
+                                    <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold whitespace-nowrap"
                                           :class="(course.deliveryMode === 1 || course.deliveryMode === 'Cohort') ? 'bg-indigo-500/30 text-indigo-200 border border-indigo-400/30' : 'bg-slate-700/60 text-slate-200 border border-slate-600/40'"
                                           x-text="(course.deliveryMode === 1 || course.deliveryMode === 'Cohort') ? '👥 ' + t('badge_cohort') : '⚡ ' + t('badge_self_paced')">
                                     </span>
 
-                                    <!-- Price / Free / Pro badge -->
-                                    <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold"
-                                          :class="course.isFree ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : (course.isPro ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : 'bg-blue-500/20 text-blue-300 border border-blue-500/30')"
-                                          x-text="course.isFree ? t('badge_free') : (course.isPro ? t('badge_pro') : '$' + course.price)">
-                                    </span>
+                                    <!-- Price / Free badge (PRO only on top-right ribbon) -->
+                                    <template x-if="!course.isPro">
+                                        <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold whitespace-nowrap"
+                                              :class="course.isFree ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-blue-500/20 text-blue-300 border border-blue-500/30'"
+                                              x-text="course.isFree ? t('badge_free') : '$' + course.price">
+                                        </span>
+                                    </template>
                                 </div>
 
                                 <div>
@@ -834,32 +836,27 @@
                             </div>
 
                             <!-- Kart Məzmunu və Əməliyyat Düymələri -->
-                            <div class="p-5 flex-1 flex flex-col justify-between space-y-4">
+                            <div class="p-5 flex-1 flex flex-col justify-between space-y-4 min-w-0">
                                 <p class="text-xs text-neutral-600 dark:text-neutral-400 line-clamp-2 leading-relaxed" x-text="getCourseShortDesc(course) || 'Müasir .NET 10 Onion Architecture LMS layihəsi.'"></p>
 
-                                <div class="pt-3 border-t border-neutral-100 dark:border-neutral-800/60 flex items-center justify-between gap-2">
-                                    <div class="truncate text-xs font-mono text-neutral-500" :title="course.instructorFullName">
-                                        👤 <span x-text="course.instructorFullName || 'Pragma Instructor'">Instructor</span>
+                                <div class="pt-3 border-t border-neutral-100 dark:border-neutral-800/60 flex flex-wrap items-center justify-between gap-2 min-w-0">
+                                    <div class="min-w-0 flex-1 flex items-center gap-1 text-xs font-mono text-neutral-500" :title="course.instructorName || course.instructorFullName || 'Pragma Instructor'">
+                                        <span class="shrink-0">👤</span>
+                                        <span class="truncate" x-text="course.instructorName || course.instructorFullName || 'Pragma Instructor'">Instructor</span>
                                     </div>
-                                    <div class="flex items-center gap-1.5 shrink-0">
+                                    <div class="flex items-center gap-1.5 flex-wrap justify-end min-w-0 max-w-full">
+                                        <template x-if="course.isEnrolled">
+                                            <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-[10px] font-mono font-bold whitespace-nowrap" x-text="t('badge_enrolled')">Üzvsən</span>
+                                        </template>
                                         <!-- Kurrikulum Detalları Düyməsi -->
-                                        <button @click="openCourseDetails(course)" type="button" class="py-2 px-2.5 rounded-xl border border-neutral-200 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300 font-semibold text-xs transition cursor-pointer" :title="t('btn_view_syllabus')">
+                                        <button @click="openCourseDetails(course)" type="button" class="py-2 px-2.5 rounded-xl border border-neutral-200 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300 font-semibold text-xs transition cursor-pointer shrink-0" :title="t('btn_view_syllabus')">
                                             <span>📖</span>
                                         </button>
 
-                                        <!-- Qeydiyyat / Kursa Keçid Düyməsi -->
+                                        <!-- Qeydiyyat / Kursa Davam Düyməsi -->
                                         <button @click="enrollOrOpenCourse(course)" type="button"
-                                                :class="course.isPro && !isPro ? 'bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-bold' : 'bg-blue-600 hover:bg-blue-700 text-white font-semibold'"
-                                                class="py-2 px-3.5 rounded-xl text-xs transition shadow-sm cursor-pointer flex items-center gap-1.5">
-                                            <template x-if="course.isEnrolled">
-                                                <span x-text="t('btn_enter_course')">Daxil Ol</span>
-                                            </template>
-                                            <template x-if="!course.isEnrolled">
-                                                <span>
-                                                    <span x-show="course.isPro && !isPro">👑 <span x-text="t('btn_upgrade_pro_demo')">Pro-ya Keç</span></span>
-                                                    <span x-show="!course.isPro || isPro" x-text="t('btn_enroll')">Qeydiyyatdan Keç</span>
-                                                </span>
-                                            </template>
+                                                class="py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs transition shadow-sm cursor-pointer inline-flex items-center justify-center gap-1.5 max-w-full">
+                                            <span class="truncate" x-text="course.isEnrolled ? t('btn_continue_course') : t('btn_enroll')">Qeydiyyatdan Keç</span>
                                         </button>
                                     </div>
                                 </div>
@@ -1978,7 +1975,7 @@
                                             </td>
                                             <td class="py-3 px-4 text-right">
                                                 <div class="flex items-center justify-end gap-2">
-                                                    <button @click="toggleCoursePublish(c)" class="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition" :class="c.isPublished ? 'bg-amber-500/10 text-amber-600 hover:bg-amber-500/20' : 'bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20'">
+                                                    <button @click="toggleInstructorCoursePublish(c)" class="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition" :class="c.isPublished ? 'bg-amber-500/10 text-amber-600 hover:bg-amber-500/20' : 'bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20'">
                                                         <span x-text="c.isPublished ? t('admin_btn_unpublish') : t('admin_btn_publish')"></span>
                                                     </button>
                                                     <button @click="selectCourseForCurriculum(c.id)" class="px-2.5 py-1 rounded-lg bg-blue-500/10 text-blue-600 hover:bg-blue-500/20 text-xs font-semibold cursor-pointer transition">
@@ -2551,10 +2548,10 @@
                 <div class="bg-neutral-50 dark:bg-[#111114] border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 flex items-center justify-between">
                     <div class="flex items-center gap-3">
                         <div class="w-10 h-10 rounded-full bg-blue-600 text-white font-bold flex items-center justify-center text-sm shadow-sm font-mono">
-                            <span x-text="(selectedCourseDetails?.instructorFullName || 'P')[0].toUpperCase()">P</span>
+                            <span x-text="(selectedCourseDetails?.instructorName || selectedCourseDetails?.instructorFullName || 'P')[0].toUpperCase()">P</span>
                         </div>
                         <div>
-                            <div class="text-xs font-bold text-neutral-900 dark:text-white" x-text="selectedCourseDetails?.instructorFullName || 'Pragma Instructor'">Instructor</div>
+                            <div class="text-xs font-bold text-neutral-900 dark:text-white" x-text="selectedCourseDetails?.instructorName || selectedCourseDetails?.instructorFullName || 'Pragma Instructor'">Instructor</div>
                             <div class="text-[10px] font-mono text-neutral-500" x-text="t('role_instructor')">Müəllim / Məruzəçi</div>
                         </div>
                     </div>
@@ -2614,7 +2611,7 @@
             <div class="pt-3 border-t border-neutral-100 dark:border-neutral-800 flex items-center justify-between gap-3 shrink-0">
                 <button @click="showCourseDetailsModal = false" class="px-4 py-2.5 rounded-xl border border-neutral-300 dark:border-neutral-700 text-xs font-semibold text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer" x-text="t('btn_close')">Bağla</button>
                 <button @click="showCourseDetailsModal = false; enrollOrOpenCourse(selectedCourseDetails)" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md cursor-pointer flex items-center gap-1.5">
-                    <span x-text="selectedCourseDetails?.isEnrolled ? t('btn_enter_course') : (selectedCourseDetails?.isPro && !isPro ? t('btn_upgrade_pro_demo') : t('btn_enroll'))">Qeydiyyatdan Keç</span>
+                    <span x-text="selectedCourseDetails?.isEnrolled ? t('btn_continue_course') : t('btn_enroll')">Qeydiyyatdan Keç</span>
                 </button>
             </div>
         </div>
@@ -2697,14 +2694,29 @@
 
                     <!-- E-poçt göstərilməsi və dəyişmə -->
                     <div class="pt-3 border-t border-neutral-100 dark:border-neutral-800 space-y-2.5">
-                        <div class="flex items-center justify-between">
-                            <div>
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="min-w-0">
                                 <span class="block text-[11px] font-semibold text-neutral-500 dark:text-neutral-400" x-text="t('acc_email_label')">E-poçt</span>
-                                <span class="font-mono text-xs text-neutral-800 dark:text-neutral-200" x-text="userEmail"></span>
+                                <span class="font-mono text-xs text-neutral-800 dark:text-neutral-200 break-all" x-text="userEmail"></span>
                             </div>
                             <button type="button" @click="showEmailChangeForm = !showEmailChangeForm; emailError = ''"
-                                    class="px-2.5 py-1 rounded-lg border border-neutral-200 dark:border-neutral-700 text-[11px] font-semibold hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
+                                    class="px-2.5 py-1 rounded-lg border border-neutral-200 dark:border-neutral-700 text-[11px] font-semibold hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer shrink-0"
                                     x-text="showEmailChangeForm ? t('acc_btn_cancel') : t('acc_btn_change_email_toggle')">Dəyiş</button>
+                        </div>
+
+                        <div x-show="pendingEmail" x-cloak class="p-2.5 rounded-lg border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 flex flex-wrap items-center justify-between gap-2 min-w-0">
+                            <div class="min-w-0 flex-1 text-[11px]">
+                                <span class="font-semibold text-amber-800 dark:text-amber-300" x-text="t('acc_pending_email') + ':'">Gözləyən e-poçt:</span>
+                                <span class="font-mono text-amber-900 dark:text-amber-200 break-all ml-1" x-text="pendingEmail"></span>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button type="button" @click="resendPendingEmail()" :disabled="accountSaving"
+                                        class="px-2 py-1 rounded-md bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-[10.5px] font-semibold transition cursor-pointer"
+                                        x-text="t('acc_btn_resend_email')">Yenidən göndər</button>
+                                <button type="button" @click="cancelPendingEmail()" :disabled="accountSaving"
+                                        class="px-2 py-1 rounded-md border border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-50 text-[10.5px] font-semibold transition cursor-pointer"
+                                        x-text="t('acc_btn_cancel_email')">Ləğv et</button>
+                            </div>
                         </div>
 
                         <form x-show="showEmailChangeForm" @submit.prevent="changeAccountEmail()" class="p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900/50 space-y-2.5">
@@ -3823,6 +3835,7 @@
                     bio: ''
                 },
                 profileError: '',
+                pendingEmail: '',
                 showEmailChangeForm: false,
                 emailForm: {
                     newEmail: '',
@@ -4656,7 +4669,7 @@
                         "acc_toast_email_sent": "Təsdiq linki yeni e-poçt ünvanınıza göndərildi.",
                         "acc_toast_email_confirmed": "E-poçt ünvanınız uğurla təsdiqləndi və yeniləndi!",
                         "acc_toast_email_confirm_err": "E-poçt təsdiqi uğursuz oldu və ya linkin vaxtı bitib.",
-                        "acc_toast_pw_changed": "Şifrə dəyişdirildi. Yenidən daxil olun.",
+                        "acc_toast_pw_changed": "Şifrə dəyişdirildi. Digər bütün cihazlardakı sessiyalar sonlandırıldı.",
                         "acc_toast_prefs_saved": "Üstünlüklər saxlanıldı.",
                         "acc_toast_logout_all": "Bütün cihazlardan çıxış edildi.",
                         "acc_err_name_required": "Ad və soyad mütləq daxil edilməlidir.",
@@ -4665,7 +4678,15 @@
                         "acc_err_pw_required": "Cari və yeni şifrə daxil edilməlidir.",
                         "acc_err_pw_policy": "Şifrə minimum 8 simvol, böyük/kiçik hərf, rəqəm və xüsusi simvol ehtiva etməlidir.",
                         "acc_err_pw_mismatch": "Yeni şifrə və təkrarı uyğun gəlmir.",
-                        "acc_err_pw_same": "Yeni şifrə cari şifrədən fərqli olmalıdır."
+                        "acc_err_pw_same": "Yeni şifrə cari şifrədən fərqli olmalıdır.",
+                        "badge_enrolled": "Üzvsən",
+                        "btn_continue_course": "Kursa davam et",
+                        "acc_pending_email": "Gözləyən e-poçt",
+                        "acc_btn_resend_email": "Yenidən göndər",
+                        "acc_btn_cancel_email": "Ləğv et",
+                        "acc_toast_email_resent": "Təsdiq linki yenidən göndərildi.",
+                        "acc_toast_email_cancelled": "Gözləyən e-poçt dəyişikliyi ləğv edildi.",
+                        "acc_err_smtp_not_configured": "SMTP xidməti konfiqurasiya edilməyib; təsdiq e-poçtu göndərilə bilmədi."
                     },
                     en: {
                         "account_settings_title": "Account Settings",
@@ -5301,7 +5322,7 @@
                         "acc_toast_email_sent": "Confirmation link sent to your new email.",
                         "acc_toast_email_confirmed": "Your email address has been confirmed and updated!",
                         "acc_toast_email_confirm_err": "Email confirmation failed or the link has expired.",
-                        "acc_toast_pw_changed": "Password changed. Please sign in again.",
+                        "acc_toast_pw_changed": "Password changed. All other active sessions have been signed out.",
                         "acc_toast_prefs_saved": "Preferences saved.",
                         "acc_toast_logout_all": "Signed out from all devices.",
                         "acc_err_name_required": "First and last name are required.",
@@ -5310,7 +5331,15 @@
                         "acc_err_pw_required": "Current and new password are required.",
                         "acc_err_pw_policy": "Password must be at least 8 chars with uppercase, lowercase, digit, and special char.",
                         "acc_err_pw_mismatch": "New password and confirmation do not match.",
-                        "acc_err_pw_same": "New password must be different from current password."
+                        "acc_err_pw_same": "New password must be different from current password.",
+                        "badge_enrolled": "Enrolled",
+                        "btn_continue_course": "Continue course",
+                        "acc_pending_email": "Pending email",
+                        "acc_btn_resend_email": "Resend",
+                        "acc_btn_cancel_email": "Cancel",
+                        "acc_toast_email_resent": "Confirmation link resent.",
+                        "acc_toast_email_cancelled": "Pending email change cancelled.",
+                        "acc_err_smtp_not_configured": "SMTP is not configured; confirmation email could not be sent."
                     },
                     ru: {
                         "account_settings_title": "Настройки аккаунта",
@@ -5946,7 +5975,7 @@
                         "acc_toast_email_sent": "Ссылка подтверждения отправлена на новую почту.",
                         "acc_toast_email_confirmed": "Ваш адрес эл. почты успешно подтвержден и обновлен!",
                         "acc_toast_email_confirm_err": "Не удалось подтвердить эл. почту или ссылка устарела.",
-                        "acc_toast_pw_changed": "Пароль изменен. Пожалуйста, войдите снова.",
+                        "acc_toast_pw_changed": "Пароль изменен. Все остальные активные сеансы завершены.",
                         "acc_toast_prefs_saved": "Настройки сохранены.",
                         "acc_toast_logout_all": "Выход со всех устройств выполнен.",
                         "acc_err_name_required": "Имя и фамилия обязательны.",
@@ -5955,7 +5984,15 @@
                         "acc_err_pw_required": "Текущий и новый пароль обязательны.",
                         "acc_err_pw_policy": "Пароль должен содержать мин. 8 символов, заглавную и строчную буквы, цифру и спецсимвол.",
                         "acc_err_pw_mismatch": "Новый пароль и подтверждение не совпадают.",
-                        "acc_err_pw_same": "Новый пароль должен отличаться от текущего."
+                        "acc_err_pw_same": "Новый пароль должен отличаться от текущего.",
+                        "badge_enrolled": "Вы записаны",
+                        "btn_continue_course": "Продолжить курс",
+                        "acc_pending_email": "Ожидающий эл. адрес",
+                        "acc_btn_resend_email": "Отправить повторно",
+                        "acc_btn_cancel_email": "Отменить",
+                        "acc_toast_email_resent": "Ссылка подтверждения отправлена повторно.",
+                        "acc_toast_email_cancelled": "Ожидающее изменение эл. почты отменено.",
+                        "acc_err_smtp_not_configured": "SMTP не настроен; письмо подтверждения не может быть отправлено."
                     }
                 },
 
@@ -6413,6 +6450,7 @@
                         if (res.ok) {
                             const data = await res.json();
                             this.userEmail = data.email || this.userEmail;
+                            this.pendingEmail = data.pendingEmail || '';
                             this.userFullName = data.fullName || this.userFullName;
                             this.isPro = !!data.isPro;
                             this.proExpiresAt = data.proExpiresAtUtc || null;
@@ -6523,17 +6561,71 @@
                             body: JSON.stringify({ currentPassword, newEmail })
                         });
                         if (res.ok) {
+                            const data = await res.json().catch(() => ({}));
+                            this.pendingEmail = data.pendingEmail || newEmail;
                             this.showEmailChangeForm = false;
                             this.emailForm = { newEmail: '', currentPassword: '' };
                             this.showToast(this.t('acc_toast_email_sent'), 'success');
                         } else {
                             const err = await res.json().catch(() => ({}));
-                            const msg = this.extractProblemMessage(err, res.statusText);
+                            const msg = err?.title === 'Account.SmtpNotConfigured'
+                                ? this.t('acc_err_smtp_not_configured')
+                                : this.extractProblemMessage(err, res.statusText);
                             this.emailError = msg;
                             this.showToast(msg, 'error');
                         }
                     } catch (e) {
                         this.emailError = e.message;
+                        this.showToast(e.message, 'error');
+                    } finally {
+                        this.accountSaving = false;
+                    }
+                },
+
+                async resendPendingEmail() {
+                    if (!this.token || !this.pendingEmail) return;
+                    this.emailError = '';
+                    this.accountSaving = true;
+                    try {
+                        const res = await fetch('/api/v1/account/email/resend', {
+                            method: 'POST',
+                            headers: { 'Authorization': `Bearer ${this.token}` }
+                        });
+                        if (res.ok) {
+                            this.showToast(this.t('acc_toast_email_resent'), 'success');
+                        } else {
+                            const err = await res.json().catch(() => ({}));
+                            const msg = err?.title === 'Account.SmtpNotConfigured'
+                                ? this.t('acc_err_smtp_not_configured')
+                                : this.extractProblemMessage(err, res.statusText);
+                            this.emailError = msg;
+                            this.showToast(msg, 'error');
+                        }
+                    } catch (e) {
+                        this.showToast(e.message, 'error');
+                    } finally {
+                        this.accountSaving = false;
+                    }
+                },
+
+                async cancelPendingEmail() {
+                    if (!this.token || !this.pendingEmail) return;
+                    this.emailError = '';
+                    this.accountSaving = true;
+                    try {
+                        const res = await fetch('/api/v1/account/email/pending', {
+                            method: 'DELETE',
+                            headers: { 'Authorization': `Bearer ${this.token}` }
+                        });
+                        if (res.ok) {
+                            this.pendingEmail = '';
+                            this.showToast(this.t('acc_toast_email_cancelled'), 'success');
+                        } else {
+                            const err = await res.json().catch(() => ({}));
+                            const msg = this.extractProblemMessage(err, res.statusText);
+                            this.showToast(msg, 'error');
+                        }
+                    } catch (e) {
                         this.showToast(e.message, 'error');
                     } finally {
                         this.accountSaving = false;
@@ -6562,19 +6654,27 @@
 
                     this.accountSaving = true;
                     try {
+                        const currentRefreshToken = localStorage.getItem('pragma-refresh-token') || null;
                         const res = await fetch('/api/v1/account/password', {
                             method: 'PUT',
                             headers: {
                                 'Authorization': `Bearer ${this.token}`,
                                 'Content-Type': 'application/json'
                             },
-                            body: JSON.stringify({ currentPassword, newPassword, confirmNewPassword })
+                            body: JSON.stringify({ currentPassword, newPassword, confirmNewPassword, currentRefreshToken })
                         });
                         if (res.ok) {
+                            const data = await res.json().catch(() => ({}));
+                            if (data?.accessToken) {
+                                this.token = data.accessToken;
+                                localStorage.setItem('pragma-token', data.accessToken);
+                                sessionStorage.setItem('pragma_token', data.accessToken);
+                            }
+                            if (data?.refreshToken) {
+                                localStorage.setItem('pragma-refresh-token', data.refreshToken);
+                            }
                             this.passwordForm = { currentPassword: '', newPassword: '', confirmNewPassword: '' };
                             this.showProModal = false;
-                            this.logout();
-                            this.showLoginModal = true;
                             this.showToast(this.t('acc_toast_pw_changed'), 'success');
                         } else {
                             const err = await res.json().catch(() => ({}));
@@ -6765,6 +6865,9 @@
                         this.userRoles = data.user?.roles || [];
                         this.isPro = data.user?.isPro || false;
                         localStorage.setItem('pragma-token', this.token);
+                        if (data.refreshToken) {
+                            localStorage.setItem('pragma-refresh-token', data.refreshToken);
+                        }
                         localStorage.setItem('pragma-user-id', this.userId);
                         localStorage.setItem('pragma-user-email', this.userEmail);
                         localStorage.setItem('pragma-user-fullname', this.userFullName);
@@ -6777,6 +6880,7 @@
 
                         await this.loadAccountProfile();
                         await this.checkSubscriptionStatus();
+                        await this.loadCourses();
 
                         if (this.isAdmin) {
                             this.activeView = 'admin';
@@ -6800,12 +6904,14 @@
                     this.token = '';
                     this.userId = '';
                     this.userEmail = '';
+                    this.pendingEmail = '';
                     this.userFullName = '';
                     this.userRoles = [];
                     this.isPro = false;
                     this.proExpiresAt = null;
                     this.proDaysRemaining = 0;
                     localStorage.removeItem('pragma-token');
+                    localStorage.removeItem('pragma-refresh-token');
                     localStorage.removeItem('pragma-user-id');
                     localStorage.removeItem('pragma-user-email');
                     localStorage.removeItem('pragma-user-fullname');
@@ -6819,6 +6925,7 @@
                         history.replaceState(null, '', window.location.pathname + window.location.search);
                     }
                     this.activeView = 'catalog';
+                    this.loadCourses();
                 },
 
                 async loadCourses() {
@@ -6834,6 +6941,7 @@
 
                         const res = await fetch(url, {
                             headers: {
+                                ...(this.token ? { 'Authorization': `Bearer ${this.token}` } : {}),
                                 'Accept-Language': this.currentLang || 'az',
                                 'X-Language': this.currentLang || 'az'
                             }
@@ -6953,6 +7061,7 @@
                         const langParam = `lang=${encodeURIComponent(this.currentLang || 'az')}`;
                         const res = await fetch(`/api/courses/${course.id}?${langParam}`, {
                             headers: {
+                                ...(this.token ? { 'Authorization': `Bearer ${this.token}` } : {}),
                                 'Accept-Language': this.currentLang || 'az',
                                 'X-Language': this.currentLang || 'az'
                             }
@@ -7127,7 +7236,7 @@
                         return;
                     }
                     if (course.isPro && !this.isPro) {
-                        this.showProModal = true;
+                        await this.openAccountSettings('membership');
                         return;
                     }
                     try {
@@ -7136,11 +7245,12 @@
                             headers: { 'Authorization': `Bearer ${this.token}` }
                         });
                         if (res.status === 403) {
-                            this.showProModal = true;
+                            await this.openAccountSettings('membership');
                             return;
                         }
                         if (res.ok) {
                             await this.loadEnrolledCourses();
+                            await this.loadCourses();
                             await this.openCourseHome(course.id);
                         } else {
                             const err = await res.json().catch(() => ({}));
@@ -7157,7 +7267,7 @@
                         return;
                     }
                     try {
-                        const courseRes = await fetch(`/api/courses/${courseId}`);
+                        const courseRes = await fetch(`/api/courses/${courseId}`, this.token ? { headers: { 'Authorization': `Bearer ${this.token}` } } : {});
                         if (!courseRes.ok) throw new Error('Kurs tapılmadı');
                         this.activeCourse = await courseRes.json();
 
@@ -7960,8 +8070,8 @@
                             await this.loadAdminCourses();
                             await this.loadCourses(); // Kataloqu da yeniləyir
                         } else {
-                            const err = await res.text();
-                            this.showToast('Xəta: ' + err, 'error');
+                            const err = await res.json().catch(() => ({}));
+                            this.showToast(this.extractProblemMessage(err, res.statusText), 'error');
                         }
                     } catch (e) {
                         this.showToast('Əməliyyat yerinə yetirilmədi: ' + e.message, 'error');
@@ -8116,7 +8226,7 @@
                     }
                 },
 
-                async toggleCoursePublish(course) {
+                async toggleInstructorCoursePublish(course) {
                     try {
                         const endpoint = course.isPublished
                             ? `/api/courses/${course.id}/unpublish`
@@ -8129,9 +8239,11 @@
 
                         if (res.ok) {
                             course.isPublished = !course.isPublished;
+                            await this.loadInstructorData();
+                            await this.loadCourses();
                         } else {
                             const err = await res.json().catch(() => ({}));
-                            this.showToast('Status dəyişdirilə bilmədi: ' + (err.detail || res.statusText), 'error');
+                            this.showToast(this.extractProblemMessage(err, res.statusText), 'error');
                         }
                     } catch (e) {
                         this.showToast('Xəta: ' + e.message, 'error');

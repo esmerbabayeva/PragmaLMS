@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
@@ -81,6 +82,32 @@ public static class DependencyInjection
                 ValidAudience = audience,
                 ValidateLifetime = true,
                 ClockSkew = TimeSpan.Zero
+            };
+            options.Events = new JwtBearerEvents
+            {
+                OnTokenValidated = async context =>
+                {
+                    var stampClaim = context.Principal?.FindFirst("security_stamp")?.Value;
+                    var userIdStr = context.Principal?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                    if (stampClaim != null && Guid.TryParse(userIdStr, out var userId))
+                    {
+                        var db = context.HttpContext.RequestServices.GetService<AppDbContext>();
+                        if (db != null)
+                        {
+                            var userState = await db.Users
+                                .AsNoTracking()
+                                .Where(u => u.Id == userId)
+                                .Select(u => new { u.IsActive, u.IsDeleted, u.SecurityStamp })
+                                .FirstOrDefaultAsync(context.HttpContext.RequestAborted);
+
+                            if (userState == null || userState.IsDeleted || !userState.IsActive ||
+                                !string.Equals(userState.SecurityStamp ?? string.Empty, stampClaim, StringComparison.Ordinal))
+                            {
+                                context.Fail("Token invalidated by security stamp or account status change.");
+                            }
+                        }
+                    }
+                }
             };
         });
 

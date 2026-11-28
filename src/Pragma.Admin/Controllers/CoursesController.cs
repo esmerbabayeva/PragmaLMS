@@ -91,26 +91,32 @@ public class CoursesController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Publish(Guid id)
+    public async Task<IActionResult> Publish(Guid id, string? returnTo = null)
     {
-        var success = await _apiClient.PublishCourseAsync(id);
+        var (success, errorMessage) = await _apiClient.PublishCourseAsync(id);
         if (success)
             TempData["Success"] = "Kurs uğurla dərc edildi (Published)! Tələbələr artıq qeydiyyatdan keçə bilər.";
         else
-            TempData["Error"] = "Kurs dərc edilərkən xəta baş verdi.";
+            TempData["Error"] = errorMessage ?? "Kurs dərc edilərkən xəta baş verdi.";
+
+        if (string.Equals(returnTo, "Details", StringComparison.OrdinalIgnoreCase))
+            return RedirectToAction(nameof(Details), new { id });
 
         return RedirectToAction(nameof(Index));
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Unpublish(Guid id)
+    public async Task<IActionResult> Unpublish(Guid id, string? returnTo = null)
     {
-        var success = await _apiClient.UnpublishCourseAsync(id);
+        var (success, errorMessage) = await _apiClient.UnpublishCourseAsync(id);
         if (success)
             TempData["Success"] = "Kurs qaralama rejiminə (Draft) keçirildi.";
         else
-            TempData["Error"] = "Əməliyyat uğursuz oldu.";
+            TempData["Error"] = errorMessage ?? "Əməliyyat uğursuz oldu.";
+
+        if (string.Equals(returnTo, "Details", StringComparison.OrdinalIgnoreCase))
+            return RedirectToAction(nameof(Details), new { id });
 
         return RedirectToAction(nameof(Index));
     }

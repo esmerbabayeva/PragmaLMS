@@ -481,6 +481,11 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
             entity.HasIndex(a => a.UserId);
         });
 
+        builder.Entity<ApplicationUser>(entity =>
+        {
+            entity.Property(u => u.PendingEmail).HasMaxLength(256);
+        });
+
         // 6. BaseEntity RowVersion (Optimistic Concurrency)
         foreach (var entityType in builder.Model.GetEntityTypes())
         {

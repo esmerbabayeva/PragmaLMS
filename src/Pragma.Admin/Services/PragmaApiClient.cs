@@ -127,18 +127,26 @@ public class PragmaApiClient : IPragmaApiClient
         return null;
     }
 
-    public async Task<bool> PublishCourseAsync(Guid id, CancellationToken ct = default)
+    public async Task<(bool Success, string? ErrorMessage)> PublishCourseAsync(Guid id, CancellationToken ct = default)
     {
         AttachBearerToken();
         var response = await _httpClient.PutAsync($"courses/{id}/publish", null, ct);
-        return response.IsSuccessStatusCode;
+        if (response.IsSuccessStatusCode)
+            return (true, null);
+
+        var err = await ExtractErrorMessageAsync(response, "Kurs dərc edilərkən xəta baş verdi.", ct);
+        return (false, err);
     }
 
-    public async Task<bool> UnpublishCourseAsync(Guid id, CancellationToken ct = default)
+    public async Task<(bool Success, string? ErrorMessage)> UnpublishCourseAsync(Guid id, CancellationToken ct = default)
     {
         AttachBearerToken();
         var response = await _httpClient.PutAsync($"courses/{id}/unpublish", null, ct);
-        return response.IsSuccessStatusCode;
+        if (response.IsSuccessStatusCode)
+            return (true, null);
+
+        var err = await ExtractErrorMessageAsync(response, "Kurs qaralamaya qaytarılarkən xəta baş verdi.", ct);
+        return (false, err);
     }
 
     public async Task<bool> DeleteCourseAsync(Guid id, CancellationToken ct = default)
@@ -214,23 +222,31 @@ public class PragmaApiClient : IPragmaApiClient
         return JsonSerializer.Deserialize<IReadOnlyList<CategoryDto>>(json, JsonOptions);
     }
 
-    public async Task<bool> CreateCategoryAsync(CreateCategoryDto dto, CancellationToken ct = default)
+    public async Task<(bool Success, string? ErrorMessage)> CreateCategoryAsync(CreateCategoryDto dto, CancellationToken ct = default)
     {
         AttachBearerToken();
         var payload = JsonSerializer.Serialize(dto);
         var content = new StringContent(payload, Encoding.UTF8, "application/json");
 
         var response = await _httpClient.PostAsync("categories", content, ct);
-        return response.IsSuccessStatusCode;
+        if (response.IsSuccessStatusCode)
+            return (true, null);
+
+        var err = await ExtractErrorMessageAsync(response, "Kateqoriya yaradılarkən xəta baş verdi.", ct);
+        return (false, err);
     }
 
-    public async Task<bool> UpdateCategoryAsync(Guid id, CreateCategoryDto dto, CancellationToken ct = default)
+    public async Task<(bool Success, string? ErrorMessage)> UpdateCategoryAsync(Guid id, CreateCategoryDto dto, CancellationToken ct = default)
     {
         AttachBearerToken();
         var payload = JsonSerializer.Serialize(dto);
         var content = new StringContent(payload, Encoding.UTF8, "application/json");
         var response = await _httpClient.PutAsync($"categories/{id}", content, ct);
-        return response.IsSuccessStatusCode;
+        if (response.IsSuccessStatusCode)
+            return (true, null);
+
+        var err = await ExtractErrorMessageAsync(response, "Kateqoriya yenilənərkən xəta baş verdi.", ct);
+        return (false, err);
     }
 
     public async Task<(bool Success, string? ErrorMessage)> DeleteCategoryAsync(Guid id, CancellationToken ct = default)
@@ -240,8 +256,8 @@ public class PragmaApiClient : IPragmaApiClient
         if (response.IsSuccessStatusCode)
             return (true, null);
 
-        var err = await response.Content.ReadAsStringAsync(ct);
-        return (false, string.IsNullOrWhiteSpace(err) ? "Kateqoriya silinə bilmədi." : err);
+        var err = await ExtractErrorMessageAsync(response, "Kateqoriya silinə bilmədi.", ct);
+        return (false, err);
     }
 
     // ==========================================
@@ -548,17 +564,73 @@ public class PragmaApiClient : IPragmaApiClient
         return JsonSerializer.Deserialize<AdminAccountProfileDto>(json, JsonOptions);
     }
 
-    public async Task<bool> ChangeMyPasswordAsync(AdminChangePasswordRequest request, CancellationToken ct = default)
+    public async Task<AdminChangePasswordResponse> ChangeMyPasswordAsync(AdminChangePasswordRequest request, CancellationToken ct = default)
     {
         AttachBearerToken();
         var payload = JsonSerializer.Serialize(new
         {
             currentPassword = request.CurrentPassword,
             newPassword = request.NewPassword,
-            confirmNewPassword = request.ConfirmNewPassword
+            confirmNewPassword = request.ConfirmNewPassword,
+            currentRefreshToken = request.CurrentRefreshToken
         });
         var content = new StringContent(payload, Encoding.UTF8, "application/json");
         var response = await _httpClient.PutAsync("account/password", content, ct);
-        return response.IsSuccessStatusCode;
+        if (!response.IsSuccessStatusCode)
+        {
+            var err = await ExtractErrorMessageAsync(response, "Şifrə dəyişdirilə bilmədi. Cari şifrəni yoxlayın.", ct);
+            return new AdminChangePasswordResponse(false, ErrorMessage: err);
+        }
+
+        var json = await response.Content.ReadAsStringAsync(ct);
+        if (string.IsNullOrWhiteSpace(json))
+            return new AdminChangePasswordResponse(true);
+
+        try
+        {
+            var parsed = JsonSerializer.Deserialize<AdminChangePasswordResponse>(json, JsonOptions);
+            return parsed != null ? parsed with { Success = true } : new AdminChangePasswordResponse(true);
+        }
+        catch
+        {
+            return new AdminChangePasswordResponse(true);
+        }
+    }
+
+    private static async Task<string> ExtractErrorMessageAsync(HttpResponseMessage response, string fallback, CancellationToken ct)
+    {
+        var raw = await response.Content.ReadAsStringAsync(ct);
+        if (string.IsNullOrWhiteSpace(raw))
+            return $"{fallback} (HTTP {(int)response.StatusCode})";
+
+        try
+        {
+            using var doc = JsonDocument.Parse(raw);
+            var root = doc.RootElement;
+            if (root.TryGetProperty("errors", out var errors) && errors.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var prop in errors.EnumerateObject())
+                {
+                    if (prop.Value.ValueKind == JsonValueKind.Array && prop.Value.GetArrayLength() > 0)
+                    {
+                        var first = prop.Value[0].GetString();
+                        if (!string.IsNullOrWhiteSpace(first))
+                            return first;
+                    }
+                }
+            }
+
+            if (root.TryGetProperty("detail", out var detail) && !string.IsNullOrWhiteSpace(detail.GetString()))
+                return detail.GetString()!;
+
+            if (root.TryGetProperty("title", out var title) && !string.IsNullOrWhiteSpace(title.GetString()))
+                return title.GetString()!;
+        }
+        catch
+        {
+            // Non-JSON payload
+        }
+
+        return raw.Length <= 300 ? raw : fallback;
     }
 }

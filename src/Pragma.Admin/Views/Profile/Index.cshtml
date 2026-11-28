@@ -115,7 +115,7 @@
                         <h6 class="fw-semibold mb-4">Şifrəni Dəyiş</h6>
                         <div class="alert alert-info d-flex align-items-start gap-2 mb-4" role="note">
                             <i class="fa-solid fa-circle-info mt-1"></i>
-                            <div>Şifrə dəyişdirildikdən sonra bütün aktiv sessiyalar sonlandırılır. Yeni şifrə ilə yenidən daxil olmalısınız.</div>
+                            <div>Şifrə dəyişdirildikdə cari sessiyanız aktiv qalır, digər bütün cihazlardakı aktiv sessiyalar sonlandırılır.</div>
                         </div>
                         <form asp-action="ChangePassword" asp-controller="Profile" method="post">
                             @Html.AntiForgeryToken()

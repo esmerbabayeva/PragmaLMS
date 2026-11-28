@@ -48,7 +48,7 @@ public class CoursesController : BaseApiController
 
         filter = filter with { Language = resolvedLanguage };
 
-        var result = await _courseService.GetCoursesAsync(filter, cancellationToken);
+        var result = await _courseService.GetCoursesAsync(filter, _currentUserService.UserId, cancellationToken);
         return Ok(result);
     }
 
@@ -68,7 +68,7 @@ public class CoursesController : BaseApiController
                     ? cookieLang
                     : Request.Headers.AcceptLanguage.ToString()));
 
-        var result = await _courseService.GetCourseByIdAsync(id, language, cancellationToken);
+        var result = await _courseService.GetCourseByIdAsync(id, language, _currentUserService.UserId, cancellationToken);
         return HandleResult(result);
     }
 
@@ -88,7 +88,7 @@ public class CoursesController : BaseApiController
                     ? cookieLang
                     : Request.Headers.AcceptLanguage.ToString()));
 
-        var result = await _courseService.GetCourseBySlugAsync(slug, language, cancellationToken);
+        var result = await _courseService.GetCourseBySlugAsync(slug, language, _currentUserService.UserId, cancellationToken);
         return HandleResult(result);
     }
 

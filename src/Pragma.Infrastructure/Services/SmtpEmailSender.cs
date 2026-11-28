@@ -34,15 +34,15 @@ public class SmtpEmailSender : IEmailSender
         {
             if (_env.IsDevelopment())
             {
-                _logger.LogInformation("================ [DEVELOPMENT EMAIL DISPATCH] ================");
-                _logger.LogInformation("To: {To}", to);
-                _logger.LogInformation("Subject: {Subject}", subject);
-                _logger.LogInformation("Body: {HtmlBody}", htmlBody);
-                _logger.LogInformation("==============================================================");
-                return;
+                _logger.LogWarning("================ [DEVELOPMENT EMAIL DISPATCH — SMTP KONFİQURASİYA EDİLMƏYİB] ================");
+                _logger.LogWarning("To: {To}", to);
+                _logger.LogWarning("Subject: {Subject}", subject);
+                _logger.LogWarning("Body: {HtmlBody}", htmlBody);
+                _logger.LogWarning("==============================================================================================");
+                Console.WriteLine($"[DEV EMAIL] To: {to} | Subject: {subject}\n{htmlBody}");
             }
 
-            throw new InvalidOperationException("SMTP credentials are not configured in production.");
+            throw new SmtpNotConfiguredException("SMTP credentials are not configured.");
         }
 
         var port = int.TryParse(_configuration["Smtp:Port"], out var p) ? p : 587;

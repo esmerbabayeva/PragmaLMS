@@ -16,7 +16,8 @@ public record AccountProfileDto(
     bool IsActive,
     bool IsPro,
     DateTime? ProExpiresAtUtc,
-    DateTime CreatedAtUtc
+    DateTime CreatedAtUtc,
+    string? PendingEmail = null
 );
 
 // PUT /api/v1/account/profile
@@ -50,7 +51,16 @@ public record ConfirmEmailChangeRequest(
 public record ChangePasswordRequest(
     string CurrentPassword,
     string NewPassword,
-    string ConfirmNewPassword
+    string ConfirmNewPassword,
+    string? CurrentRefreshToken = null
+);
+
+public record ChangePasswordResultDto(
+    bool Success,
+    string? AccessToken = null,
+    string? RefreshToken = null,
+    int? ExpiresInMinutes = null,
+    DateTime? ExpiresUtc = null
 );
 
 // PUT /api/v1/account/preferences

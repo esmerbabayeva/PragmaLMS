@@ -62,6 +62,8 @@ public class TokenService : ITokenService
         var issuer = _configuration["Jwt:Issuer"] ?? "PragmaAPI";
         var audience = _configuration["Jwt:Audience"] ?? "PragmaClient";
 
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, userId.ToString()),
@@ -72,6 +74,11 @@ public class TokenService : ITokenService
             new(JwtRegisteredClaimNames.Name, fullName),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
+
+        if (user != null)
+        {
+            claims.Add(new Claim("security_stamp", user.SecurityStamp ?? string.Empty));
+        }
 
         foreach (var role in roles)
         {
@@ -109,7 +116,6 @@ public class TokenService : ITokenService
         _context.RefreshTokens.Add(refreshTokenEntity);
         await _context.SaveChangesAsync(cancellationToken);
 
-        var user = await _userManager.FindByIdAsync(userId.ToString());
         var isPro = user != null && user.IsPro && (user.ProExpiresAtUtc == null || user.ProExpiresAtUtc > DateTime.UtcNow);
 
         var nameParts = fullName.Split(' ', 2);
@@ -212,7 +218,8 @@ public class TokenService : ITokenService
             new(JwtRegisteredClaimNames.Email, user.Email ?? string.Empty),
             new(ClaimTypes.Name, user.FullName),
             new(JwtRegisteredClaimNames.Name, user.FullName),
-            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+            new("security_stamp", user.SecurityStamp ?? string.Empty)
         };
 
         foreach (var role in roles)
@@ -281,6 +288,30 @@ public class TokenService : ITokenService
     {
         var tokens = await _context.RefreshTokens
             .Where(r => r.UserId == userId && r.RevokedUtc == null)
+            .ToListAsync(cancellationToken);
+
+        foreach (var t in tokens)
+        {
+            t.RevokedUtc = DateTime.UtcNow;
+        }
+
+        await _context.SaveChangesAsync(cancellationToken);
+        return Result<bool>.Success(true);
+    }
+
+    public async Task<Result<bool>> RevokeOtherUserTokensAsync(
+        Guid userId,
+        string rawRefreshTokenToKeep,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(rawRefreshTokenToKeep))
+        {
+            return await RevokeAllUserTokensAsync(userId, cancellationToken);
+        }
+
+        var keepHash = HashToken(rawRefreshTokenToKeep);
+        var tokens = await _context.RefreshTokens
+            .Where(r => r.UserId == userId && r.RevokedUtc == null && r.TokenHash != keepHash)
             .ToListAsync(cancellationToken);
 
         foreach (var t in tokens)

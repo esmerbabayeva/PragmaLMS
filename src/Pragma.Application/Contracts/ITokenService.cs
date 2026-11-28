@@ -29,4 +29,9 @@ public interface ITokenService
     Task<Result<bool>> RevokeAllUserTokensAsync(
         Guid userId,
         CancellationToken cancellationToken = default);
+
+    Task<Result<bool>> RevokeOtherUserTokensAsync(
+        Guid userId,
+        string rawRefreshTokenToKeep,
+        CancellationToken cancellationToken = default);
 }

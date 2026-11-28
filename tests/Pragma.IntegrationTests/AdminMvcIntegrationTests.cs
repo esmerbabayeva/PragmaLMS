@@ -224,7 +224,7 @@ public class AdminMvcIntegrationTests : IClassFixture<AdminMvcWebApplicationFact
 
         // 3. Setup mock for CreateCategoryAsync
         _factory.ApiClientMock.Setup(x => x.CreateCategoryAsync(It.IsAny<CreateCategoryDto>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(true);
+            .ReturnsAsync((true, (string?)null));
 
         var validPost = new FormUrlEncodedContent(new Dictionary<string, string>
         {

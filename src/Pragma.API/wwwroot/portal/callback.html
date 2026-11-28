@@ -46,6 +46,9 @@
                 const data = await res.json();
                 if (res.ok) {
                     localStorage.setItem('pragma-token', data.accessToken);
+                    if (data.refreshToken) {
+                        localStorage.setItem('pragma-refresh-token', data.refreshToken);
+                    }
                     localStorage.setItem('pragma-user-id', data.user?.id || '');
                     localStorage.setItem('pragma-user-email', data.user?.email || '');
                     localStorage.setItem('pragma-user-fullname', data.user?.fullName || '');

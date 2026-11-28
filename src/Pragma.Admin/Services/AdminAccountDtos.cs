@@ -23,5 +23,15 @@ public record AdminUpdateProfileRequest(
 public record AdminChangePasswordRequest(
     string CurrentPassword,
     string NewPassword,
-    string ConfirmNewPassword
+    string ConfirmNewPassword,
+    string? CurrentRefreshToken = null
+);
+
+public record AdminChangePasswordResponse(
+    bool Success,
+    string? AccessToken = null,
+    string? RefreshToken = null,
+    int? ExpiresInMinutes = null,
+    DateTime? ExpiresUtc = null,
+    string? ErrorMessage = null
 );

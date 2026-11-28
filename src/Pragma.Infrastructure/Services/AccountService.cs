@@ -117,11 +117,79 @@ public class AccountService : IAccountService
             return Result<EmailChangeInitiatedDto>.Failure(
                 Error.Conflict("Account.EmailTaken", "Bu e-poçt artıq istifadə olunur."));
 
+        var dispatchResult = await DispatchEmailChangeConfirmationAsync(user, cleanNewEmail, ct);
+        if (dispatchResult.IsFailure)
+            return dispatchResult;
+
+        user.PendingEmail = cleanNewEmail;
+        user.UpdatedAtUtc = DateTime.UtcNow;
+        await _userManager.UpdateAsync(user);
+
+        await _auditLogService.LogAsync(userId, user.Email, "EmailChangeRequested", "ApplicationUser", userId.ToString(), $"E-poçt dəyişikliyi təsdiq linki göndərildi: {cleanNewEmail}", cancellationToken: ct);
+        return dispatchResult;
+    }
+
+    public async Task<Result<EmailChangeInitiatedDto>> ResendEmailChangeAsync(
+        Guid userId, CancellationToken ct = default)
+    {
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+        if (user == null || user.IsDeleted || !user.IsActive)
+            return Result<EmailChangeInitiatedDto>.Failure(
+                Error.NotFound("Account.UserNotFound", "İstifadəçi tapılmadı."));
+
+        if (string.IsNullOrWhiteSpace(user.PendingEmail))
+            return Result<EmailChangeInitiatedDto>.Failure(
+                Error.Validation("Account.NoPendingEmail", "Gözləyən e-poçt dəyişikliyi yoxdur."));
+
+        var cleanNewEmail = user.PendingEmail.Trim().ToLowerInvariant();
+        var existing = await _userManager.FindByEmailAsync(cleanNewEmail);
+        if (existing != null && existing.Id != userId)
+            return Result<EmailChangeInitiatedDto>.Failure(
+                Error.Conflict("Account.EmailTaken", "Bu e-poçt artıq istifadə olunur."));
+
+        var dispatchResult = await DispatchEmailChangeConfirmationAsync(user, cleanNewEmail, ct);
+        if (dispatchResult.IsFailure)
+            return dispatchResult;
+
+        await _auditLogService.LogAsync(userId, user.Email, "EmailChangeResent", "ApplicationUser", userId.ToString(), $"E-poçt təsdiq linki yenidən göndərildi: {cleanNewEmail}", cancellationToken: ct);
+        return dispatchResult;
+    }
+
+    public async Task<Result<bool>> CancelEmailChangeAsync(
+        Guid userId, CancellationToken ct = default)
+    {
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+        if (user == null || user.IsDeleted || !user.IsActive)
+            return Result<bool>.Failure(
+                Error.NotFound("Account.UserNotFound", "İstifadəçi tapılmadı."));
+
+        var cancelledEmail = user.PendingEmail;
+        user.PendingEmail = null;
+        user.UpdatedAtUtc = DateTime.UtcNow;
+        var updateRes = await _userManager.UpdateAsync(user);
+        if (!updateRes.Succeeded)
+        {
+            var errors = string.Join(", ", updateRes.Errors.Select(e => e.Description));
+            return Result<bool>.Failure(
+                Error.Failure("Account.UpdateFailed", $"Gözləyən e-poçt ləğv edilə bilmədi: {errors}"));
+        }
+
+        if (!string.IsNullOrWhiteSpace(cancelledEmail))
+        {
+            await _auditLogService.LogAsync(userId, user.Email, "EmailChangeCancelled", "ApplicationUser", userId.ToString(), $"E-poçt dəyişikliyi ləğv edildi: {cancelledEmail}", cancellationToken: ct);
+        }
+
+        return Result<bool>.Success(true);
+    }
+
+    private async Task<Result<EmailChangeInitiatedDto>> DispatchEmailChangeConfirmationAsync(
+        ApplicationUser user, string cleanNewEmail, CancellationToken ct)
+    {
         var rawToken = await _userManager.GenerateChangeEmailTokenAsync(user, cleanNewEmail);
         var encodedToken = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(rawToken));
 
-        var baseUrl = (_publicSettings.GetPublicBaseUrl()
-            ?? _configuration["App:PublicBaseUrl"]
+        var baseUrl = (_configuration["App:PublicBaseUrl"]
+            ?? _publicSettings.GetPublicBaseUrl()
             ?? "http://localhost:5298").TrimEnd('/');
 
         var confirmUrl = $"{baseUrl}/api/v1/account/confirm-email?userId={user.Id}&newEmail={Uri.EscapeDataString(cleanNewEmail)}&token={Uri.EscapeDataString(encodedToken)}";
@@ -144,14 +212,19 @@ public class AccountService : IAccountService
         {
             await _emailSender.SendAsync(cleanNewEmail, subject, body, ct);
         }
+        catch (SmtpNotConfiguredException ex)
+        {
+            _logger.LogWarning(ex, "SMTP not configured; email change confirmation could not be dispatched for user {UserId}", user.Id);
+            return Result<EmailChangeInitiatedDto>.Failure(
+                Error.Failure("Account.SmtpNotConfigured", "SMTP xidməti konfiqurasiya edilməyib; təsdiq e-poçtu göndərilə bilmədi."));
+        }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to dispatch email change confirmation to {Email}", cleanNewEmail);
+            _logger.LogError(ex, "Failed to dispatch email change confirmation for user {UserId}", user.Id);
             return Result<EmailChangeInitiatedDto>.Failure(
                 Error.Failure("Account.EmailDispatchFailed", "Təsdiq e-poçtu göndərilə bilmədi."));
         }
 
-        await _auditLogService.LogAsync(userId, user.Email, "EmailChangeRequested", "ApplicationUser", userId.ToString(), $"E-poçt dəyişikliyi təsdiq linki göndərildi: {cleanNewEmail}", cancellationToken: ct);
         return Result<EmailChangeInitiatedDto>.Success(new EmailChangeInitiatedDto(
             ConfirmationSent: true,
             Message: "Təsdiq linki yeni e-poçt ünvanınıza göndərildi.",
@@ -200,6 +273,7 @@ public class AccountService : IAccountService
                 Error.Failure("Account.EmailChangeFailed", $"İstifadəçi adı yenilənə bilmədi: {errors}"));
         }
 
+        user.PendingEmail = null;
         user.UpdatedAtUtc = DateTime.UtcNow;
         await _userManager.UpdateAsync(user);
         await _userManager.UpdateSecurityStampAsync(user);
@@ -209,20 +283,25 @@ public class AccountService : IAccountService
         return Result<bool>.Success(true);
     }
 
-    public async Task<Result<bool>> ChangePasswordAsync(
-        Guid userId, ChangePasswordRequest request, CancellationToken ct = default)
+    public async Task<Result<ChangePasswordResultDto>> ChangePasswordAsync(
+        Guid userId,
+        ChangePasswordRequest request,
+        string? currentRefreshToken = null,
+        string? ipAddress = null,
+        string? userAgent = null,
+        CancellationToken ct = default)
     {
         var user = await _userManager.FindByIdAsync(userId.ToString());
         if (user == null || user.IsDeleted || !user.IsActive)
-            return Result<bool>.Failure(
+            return Result<ChangePasswordResultDto>.Failure(
                 Error.NotFound("Account.UserNotFound", "İstifadəçi tapılmadı."));
 
         if (user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTimeOffset.UtcNow)
-            return Result<bool>.Failure(
+            return Result<ChangePasswordResultDto>.Failure(
                 Error.Forbidden("Auth.LockedOut", "Hesab təhlükəsizlik səbəbilə müvəqqəti kilidlənib."));
 
         if (!await _userManager.HasPasswordAsync(user))
-            return Result<bool>.Failure(
+            return Result<ChangePasswordResultDto>.Failure(
                 Error.Validation("Account.NoPasswordSet", "Bu hesab üçün şifrə təyin edilməyib."));
 
         // Cari şifrə yoxlanışı
@@ -232,7 +311,7 @@ public class AccountService : IAccountService
             if (user.LockoutEnabled)
                 await _userManager.AccessFailedAsync(user);
 
-            return Result<bool>.Failure(
+            return Result<ChangePasswordResultDto>.Failure(
                 Error.Validation("Account.WrongCurrentPassword", "Cari şifrə yanlışdır."));
         }
 
@@ -245,16 +324,50 @@ public class AccountService : IAccountService
         if (!changeResult.Succeeded)
         {
             var errors = string.Join(", ", changeResult.Errors.Select(e => e.Description));
-            return Result<bool>.Failure(
+            return Result<ChangePasswordResultDto>.Failure(
                 Error.Validation("Account.PasswordChangeFailed", $"Şifrə dəyişdirilə bilmədi: {errors}"));
         }
 
-        // SecurityStamp yenilə → bütün köhnə refresh tokenləri ləğv et
+        // SecurityStamp yenilə → digər cihazlardakı köhnə tokenləri ləğv et, cari sessiyanı yenilə
         await _userManager.UpdateSecurityStampAsync(user);
-        await _tokenService.RevokeAllUserTokensAsync(userId, ct);
+
+        string? newAccessToken = null;
+        string? newRefreshToken = null;
+        int? expiresInMinutes = null;
+        DateTime? expiresUtc = null;
+
+        var effectiveRefreshToken = !string.IsNullOrWhiteSpace(currentRefreshToken)
+            ? currentRefreshToken
+            : request.CurrentRefreshToken;
+
+        if (!string.IsNullOrWhiteSpace(effectiveRefreshToken))
+        {
+            await _tokenService.RevokeOtherUserTokensAsync(userId, effectiveRefreshToken, ct);
+            var rotateResult = await _tokenService.RotateRefreshTokenAsync(effectiveRefreshToken, ipAddress, userAgent, ct);
+            if (rotateResult.IsSuccess)
+            {
+                newAccessToken = rotateResult.Value.AccessToken;
+                newRefreshToken = rotateResult.Value.RefreshToken;
+                expiresInMinutes = rotateResult.Value.ExpiresInMinutes;
+                expiresUtc = rotateResult.Value.ExpiresUtc;
+            }
+            else
+            {
+                await _tokenService.RevokeAllUserTokensAsync(userId, ct);
+            }
+        }
+        else
+        {
+            await _tokenService.RevokeAllUserTokensAsync(userId, ct);
+        }
 
         await _auditLogService.LogAsync(userId, user.Email, "PasswordChanged", "ApplicationUser", userId.ToString(), $"Şifrə dəyişdirildi: {user.Email}", cancellationToken: ct);
-        return Result<bool>.Success(true);
+        return Result<ChangePasswordResultDto>.Success(new ChangePasswordResultDto(
+            Success: true,
+            AccessToken: newAccessToken,
+            RefreshToken: newRefreshToken,
+            ExpiresInMinutes: expiresInMinutes,
+            ExpiresUtc: expiresUtc));
     }
 
     public async Task<Result<bool>> UpdatePreferencesAsync(
@@ -315,5 +428,6 @@ public class AccountService : IAccountService
             IsActive: user.IsActive,
             IsPro: user.IsProActive,
             ProExpiresAtUtc: user.ProExpiresAtUtc,
-            CreatedAtUtc: user.CreatedAtUtc);
+            CreatedAtUtc: user.CreatedAtUtc,
+            PendingEmail: user.PendingEmail);
 }

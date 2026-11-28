@@ -321,7 +321,7 @@ public class AdminProfileMvcIntegrationTests : IClassFixture<AdminMvcWebApplicat
         _factory.ApiClientMock.Setup(x => x.UpdateMyProfileAsync(It.IsAny<AdminUpdateProfileRequest>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(profile with { FirstName = "Updated", FullName = "Updated Super" });
         _factory.ApiClientMock.Setup(x => x.ChangeMyPasswordAsync(It.IsAny<AdminChangePasswordRequest>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(true);
+            .ReturnsAsync(new AdminChangePasswordResponse(true, "new-admin-jwt", "new-admin-rt", 120, DateTime.UtcNow.AddMinutes(120)));
 
         var client = await CreateAuthenticatedAdminClientAsync();
 

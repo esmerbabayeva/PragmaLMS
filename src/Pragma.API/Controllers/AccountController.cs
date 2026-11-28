@@ -22,6 +22,7 @@ public class AccountController : BaseApiController
 {
     private readonly IAccountService _accountService;
     private readonly ICurrentUserService _currentUserService;
+    private readonly IWebHostEnvironment _environment;
     private readonly IValidator<UpdateProfileRequest> _profileValidator;
     private readonly IValidator<ChangeEmailRequest> _emailValidator;
     private readonly IValidator<ConfirmEmailChangeRequest> _confirmEmailValidator;
@@ -31,6 +32,7 @@ public class AccountController : BaseApiController
     public AccountController(
         IAccountService accountService,
         ICurrentUserService currentUserService,
+        IWebHostEnvironment environment,
         IValidator<UpdateProfileRequest> profileValidator,
         IValidator<ChangeEmailRequest> emailValidator,
         IValidator<ConfirmEmailChangeRequest> confirmEmailValidator,
@@ -39,6 +41,7 @@ public class AccountController : BaseApiController
     {
         _accountService = accountService;
         _currentUserService = currentUserService;
+        _environment = environment;
         _profileValidator = profileValidator;
         _emailValidator = emailValidator;
         _confirmEmailValidator = confirmEmailValidator;
@@ -112,6 +115,43 @@ public class AccountController : BaseApiController
     }
 
     /// <summary>
+    /// Gözləyən e-poçt dəyişikliyi üçün təsdiq linkini yenidən göndərir.
+    /// </summary>
+    [HttpPost("email/resend")]
+    [EnableRateLimiting("auth")]
+    [ProducesResponseType(typeof(EmailChangeInitiatedDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<EmailChangeInitiatedDto>> ResendEmailChange(CancellationToken ct)
+    {
+        var userId = _currentUserService.UserId;
+        if (!userId.HasValue)
+            return HandleResult(Result<EmailChangeInitiatedDto>.Failure(
+                Error.Unauthorized("Account.Unauthorized", "İstifadəçi təsdiqlənməyib.")));
+
+        var result = await _accountService.ResendEmailChangeAsync(userId.Value, ct);
+        return HandleResult(result);
+    }
+
+    /// <summary>
+    /// Gözləyən e-poçt dəyişikliyini ləğv edir.
+    /// </summary>
+    [HttpDelete("email/pending")]
+    [HttpPost("email/cancel")]
+    [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<bool>> CancelEmailChange(CancellationToken ct)
+    {
+        var userId = _currentUserService.UserId;
+        if (!userId.HasValue)
+            return HandleResult(Result<bool>.Failure(
+                Error.Unauthorized("Account.Unauthorized", "İstifadəçi təsdiqlənməyib.")));
+
+        var result = await _accountService.CancelEmailChangeAsync(userId.Value, ct);
+        return HandleResult(result);
+    }
+
+    /// <summary>
     /// E-poçta göndərilən təsdiq linki vasitəsilə e-poçt dəyişikliyini tamamlayır.
     /// UserName/NormalizedEmail uyğunluğu qorunur və bütün refresh token-lər ləğv edilir.
     /// </summary>
@@ -164,26 +204,49 @@ public class AccountController : BaseApiController
 
     /// <summary>
     /// Şifrəni dəyişdirir. RegisterRequestValidator ilə eyni siyasət tətbiq edilir.
-    /// Yeni şifrə köhnədən fərqli olmalıdır. Uğurlu olduqdan sonra bütün refresh token-lər ləğv edilir.
+    /// Cari sessiya qorunur və yeni token cütü qaytarılır; digər bütün sessiyalar ləğv edilir.
     /// </summary>
     [HttpPut("password")]
     [EnableRateLimiting("auth")]
-    [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ChangePasswordResultDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
-    public async Task<ActionResult<bool>> ChangePassword(
+    public async Task<ActionResult<ChangePasswordResultDto>> ChangePassword(
         [FromBody] ChangePasswordRequest request, CancellationToken ct)
     {
         var userId = _currentUserService.UserId;
         if (!userId.HasValue)
-            return HandleResult(Result<bool>.Failure(
+            return HandleResult(Result<ChangePasswordResultDto>.Failure(
                 Error.Unauthorized("Account.Unauthorized", "İstifadəçi təsdiqlənməyib.")));
 
         var validation = await _passwordValidator.ValidateAsync(request, ct);
         if (!validation.IsValid)
             return BadRequest(ValidationProblem(validation));
 
-        var result = await _accountService.ChangePasswordAsync(userId.Value, request, ct);
+        var currentRefreshToken = !string.IsNullOrWhiteSpace(request.CurrentRefreshToken)
+            ? request.CurrentRefreshToken
+            : (Request.Cookies.TryGetValue("pragma_rt", out var cookieRt) ? cookieRt : null);
+
+        var result = await _accountService.ChangePasswordAsync(
+            userId.Value,
+            request,
+            currentRefreshToken,
+            HttpContext?.Connection?.RemoteIpAddress?.ToString(),
+            Request.Headers.UserAgent.ToString(),
+            ct);
+
+        if (result.IsSuccess && !string.IsNullOrWhiteSpace(result.Value.RefreshToken) && result.Value.ExpiresUtc.HasValue)
+        {
+            Response.Cookies.Append("pragma_rt", result.Value.RefreshToken, new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = Request.IsHttps || _environment.IsProduction(),
+                SameSite = SameSiteMode.Strict,
+                Expires = result.Value.ExpiresUtc.Value,
+                Path = "/"
+            });
+        }
+
         return HandleResult(result);
     }
 

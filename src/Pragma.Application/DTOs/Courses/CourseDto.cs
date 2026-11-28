@@ -32,7 +32,8 @@ public record CourseSummaryDto(
     bool IsPublished = false,
     IReadOnlyCollection<CourseTranslationDto>? Translations = null,
     DeliveryMode DeliveryMode = DeliveryMode.SelfPaced,
-    bool IsPro = false
+    bool IsPro = false,
+    bool IsEnrolled = false
 );
 
 public record CourseDetailDto(
@@ -57,7 +58,8 @@ public record CourseDetailDto(
     DateTime CreatedAtUtc,
     IReadOnlyCollection<CourseTranslationDto>? Translations = null,
     DeliveryMode DeliveryMode = DeliveryMode.SelfPaced,
-    bool IsPro = false
+    bool IsPro = false,
+    bool IsEnrolled = false
 );
 
 public record CreateCourseDto(

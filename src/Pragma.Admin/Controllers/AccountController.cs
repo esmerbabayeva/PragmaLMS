@@ -89,7 +89,8 @@ public class AccountController : Controller
             new(ClaimTypes.NameIdentifier, authResult.User.Id.ToString()),
             new(ClaimTypes.Name, authResult.User.FullName),
             new(ClaimTypes.Email, authResult.User.Email),
-            new("AccessToken", authResult.AccessToken)
+            new("AccessToken", authResult.AccessToken),
+            new("RefreshToken", authResult.RefreshToken ?? string.Empty)
         };
 
         foreach (var role in authResult.User.Roles)

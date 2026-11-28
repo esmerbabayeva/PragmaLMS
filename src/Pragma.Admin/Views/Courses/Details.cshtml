@@ -21,7 +21,7 @@
         </a>
         @if (Model.Status == CourseStatus.Published)
         {
-            <form asp-action="Unpublish" asp-route-id="@Model.Id" method="post" class="d-inline">
+            <form asp-action="Unpublish" asp-route-id="@Model.Id" asp-route-returnTo="Details" method="post" class="d-inline">
                 @Html.AntiForgeryToken()
                 <button type="submit" class="btn btn-warning btn-sm rounded-pill px-3">
                     <i class="fa-solid fa-eye-slash me-1"></i> Qaralama Rejiminə Keçir
@@ -30,7 +30,7 @@
         }
         else
         {
-            <form asp-action="Publish" asp-route-id="@Model.Id" method="post" class="d-inline">
+            <form asp-action="Publish" asp-route-id="@Model.Id" asp-route-returnTo="Details" method="post" class="d-inline">
                 @Html.AntiForgeryToken()
                 <button type="submit" class="btn btn-success btn-sm rounded-pill px-3">
                     <i class="fa-solid fa-cloud-arrow-up me-1"></i> Dərc Et (Publish)

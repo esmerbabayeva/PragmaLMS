@@ -633,7 +633,7 @@ window.PragmaI18n.ru = {
     acc_toast_email_sent: "Ссылка подтверждения отправлена на новую почту.",
     acc_toast_email_confirmed: "Ваш адрес эл. почты успешно подтвержден и обновлен!",
     acc_toast_email_confirm_err: "Не удалось подтвердить эл. почту или ссылка устарела.",
-    acc_toast_pw_changed: "Пароль изменен. Пожалуйста, войдите снова.",
+    acc_toast_pw_changed: "Пароль изменен. Все остальные активные сеансы завершены.",
     acc_toast_prefs_saved: "Настройки сохранены.",
     acc_toast_logout_all: "Выход со всех устройств выполнен.",
     acc_err_name_required: "Имя и фамилия обязательны.",
@@ -642,7 +642,15 @@ window.PragmaI18n.ru = {
     acc_err_pw_required: "Текущий и новый пароль обязательны.",
     acc_err_pw_policy: "Пароль должен содержать мин. 8 символов, заглавную и строчную буквы, цифру и спецсимвол.",
     acc_err_pw_mismatch: "Новый пароль и подтверждение не совпадают.",
-    acc_err_pw_same: "Новый пароль должен отличаться от текущего."
+    acc_err_pw_same: "Новый пароль должен отличаться от текущего.",
+    badge_enrolled: "Вы записаны",
+    btn_continue_course: "Продолжить курс",
+    acc_pending_email: "Ожидающий эл. адрес",
+    acc_btn_resend_email: "Отправить повторно",
+    acc_btn_cancel_email: "Отменить",
+    acc_toast_email_resent: "Ссылка подтверждения отправлена повторно.",
+    acc_toast_email_cancelled: "Ожидающее изменение эл. почты отменено.",
+    acc_err_smtp_not_configured: "SMTP не настроен; письмо подтверждения не может быть отправлено."
 };
 
 window.PragmaBadgeI18n = window.PragmaBadgeI18n || {};

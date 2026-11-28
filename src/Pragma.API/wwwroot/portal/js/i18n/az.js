@@ -633,7 +633,7 @@ window.PragmaI18n.az = {
     acc_toast_email_sent: "Təsdiq linki yeni e-poçt ünvanınıza göndərildi.",
     acc_toast_email_confirmed: "E-poçt ünvanınız uğurla təsdiqləndi və yeniləndi!",
     acc_toast_email_confirm_err: "E-poçt təsdiqi uğursuz oldu və ya linkin vaxtı bitib.",
-    acc_toast_pw_changed: "Şifrə dəyişdirildi. Yenidən daxil olun.",
+    acc_toast_pw_changed: "Şifrə dəyişdirildi. Digər bütün cihazlardakı sessiyalar sonlandırıldı.",
     acc_toast_prefs_saved: "Üstünlüklər saxlanıldı.",
     acc_toast_logout_all: "Bütün cihazlardan çıxış edildi.",
     acc_err_name_required: "Ad və soyad mütləq daxil edilməlidir.",
@@ -642,7 +642,15 @@ window.PragmaI18n.az = {
     acc_err_pw_required: "Cari və yeni şifrə daxil edilməlidir.",
     acc_err_pw_policy: "Şifrə minimum 8 simvol, böyük/kiçik hərf, rəqəm və xüsusi simvol ehtiva etməlidir.",
     acc_err_pw_mismatch: "Yeni şifrə və təkrarı uyğun gəlmir.",
-    acc_err_pw_same: "Yeni şifrə cari şifrədən fərqli olmalıdır."
+    acc_err_pw_same: "Yeni şifrə cari şifrədən fərqli olmalıdır.",
+    badge_enrolled: "Üzvsən",
+    btn_continue_course: "Kursa davam et",
+    acc_pending_email: "Gözləyən e-poçt",
+    acc_btn_resend_email: "Yenidən göndər",
+    acc_btn_cancel_email: "Ləğv et",
+    acc_toast_email_resent: "Təsdiq linki yenidən göndərildi.",
+    acc_toast_email_cancelled: "Gözləyən e-poçt dəyişikliyi ləğv edildi.",
+    acc_err_smtp_not_configured: "SMTP xidməti konfiqurasiya edilməyib; təsdiq e-poçtu göndərilə bilmədi."
 };
 
 window.PragmaBadgeI18n = window.PragmaBadgeI18n || {};

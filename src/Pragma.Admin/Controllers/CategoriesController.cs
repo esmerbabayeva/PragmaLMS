@@ -57,11 +57,11 @@ public class CategoriesController : Controller
             Translations: translations
         );
 
-        var success = await _apiClient.CreateCategoryAsync(dto);
+        var (success, errorMessage) = await _apiClient.CreateCategoryAsync(dto);
         if (success)
             TempData["Success"] = $"'{model.Name}' kateqoriyası uğurla yaradıldı!";
         else
-            TempData["Error"] = "Kateqoriya yaradılarkən xəta baş verdi.";
+            TempData["Error"] = errorMessage ?? "Kateqoriya yaradılarkən xəta baş verdi.";
 
         return RedirectToAction(nameof(Index));
     }
@@ -93,14 +93,14 @@ public class CategoriesController : Controller
             Translations: translations
         );
 
-        var success = await _apiClient.UpdateCategoryAsync(model.Id, dto);
+        var (success, errorMessage) = await _apiClient.UpdateCategoryAsync(model.Id, dto);
         if (success)
         {
             if (TempData != null) TempData["Success"] = $"'{model.Name}' kateqoriyası uğurla yeniləndi!";
         }
         else
         {
-            if (TempData != null) TempData["Error"] = "Kateqoriya yenilənərkən xəta baş verdi.";
+            if (TempData != null) TempData["Error"] = errorMessage ?? "Kateqoriya yenilənərkən xəta baş verdi.";
         }
 
         return RedirectToAction(nameof(Index));

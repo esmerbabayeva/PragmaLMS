@@ -26,8 +26,8 @@ public interface IPragmaApiClient
     Task<CourseDetailDto?> GetCourseByIdAsync(Guid id, CancellationToken ct = default);
     Task<Guid?> CreateCourseAsync(CreateCourseDto dto, CancellationToken ct = default);
     Task<bool> DeleteCourseAsync(Guid id, CancellationToken ct = default);
-    Task<bool> PublishCourseAsync(Guid id, CancellationToken ct = default);
-    Task<bool> UnpublishCourseAsync(Guid id, CancellationToken ct = default);
+    Task<(bool Success, string? ErrorMessage)> PublishCourseAsync(Guid id, CancellationToken ct = default);
+    Task<(bool Success, string? ErrorMessage)> UnpublishCourseAsync(Guid id, CancellationToken ct = default);
     Task<Guid?> CreateModuleAsync(Guid courseId, CreateModuleDto dto, CancellationToken ct = default);
     Task<bool> UpdateModuleAsync(Guid courseId, Guid moduleId, UpdateModuleDto dto, CancellationToken ct = default);
     Task<bool> DeleteModuleAsync(Guid courseId, Guid moduleId, CancellationToken ct = default);
@@ -35,8 +35,8 @@ public interface IPragmaApiClient
     Task<bool> UpdateLessonAsync(Guid courseId, Guid moduleId, Guid lessonId, UpdateLessonDto dto, CancellationToken ct = default);
     Task<bool> DeleteLessonAsync(Guid courseId, Guid moduleId, Guid lessonId, CancellationToken ct = default);
     Task<IReadOnlyList<CategoryDto>?> GetCategoriesAsync(CancellationToken ct = default);
-    Task<bool> CreateCategoryAsync(CreateCategoryDto dto, CancellationToken ct = default);
-    Task<bool> UpdateCategoryAsync(Guid id, CreateCategoryDto dto, CancellationToken ct = default);
+    Task<(bool Success, string? ErrorMessage)> CreateCategoryAsync(CreateCategoryDto dto, CancellationToken ct = default);
+    Task<(bool Success, string? ErrorMessage)> UpdateCategoryAsync(Guid id, CreateCategoryDto dto, CancellationToken ct = default);
     Task<(bool Success, string? ErrorMessage)> DeleteCategoryAsync(Guid id, CancellationToken ct = default);
 
     // Cohorts (Groups, Schedule & Attendance)
@@ -75,5 +75,5 @@ public interface IPragmaApiClient
     // Account (Profilim) - P1
     Task<AdminAccountProfileDto?> GetMyProfileAsync(CancellationToken ct = default);
     Task<AdminAccountProfileDto?> UpdateMyProfileAsync(AdminUpdateProfileRequest request, CancellationToken ct = default);
-    Task<bool> ChangeMyPasswordAsync(AdminChangePasswordRequest request, CancellationToken ct = default);
+    Task<AdminChangePasswordResponse> ChangeMyPasswordAsync(AdminChangePasswordRequest request, CancellationToken ct = default);
 }

@@ -120,15 +120,17 @@ public class ProfileController : Controller
             });
         }
 
+        var currentRefreshToken = User.FindFirst("RefreshToken")?.Value;
         var request = new AdminChangePasswordRequest(
             model.CurrentPassword!,
             model.NewPassword!,
-            model.ConfirmNewPassword!);
+            model.ConfirmNewPassword!,
+            currentRefreshToken);
 
-        var success = await _apiClient.ChangeMyPasswordAsync(request, ct);
-        if (!success)
+        var pwResult = await _apiClient.ChangeMyPasswordAsync(request, ct);
+        if (!pwResult.Success)
         {
-            ModelState.AddModelError(string.Empty, "Şifrə dəyişdirilə bilmədi. Cari şifrəni yoxlayın.");
+            ModelState.AddModelError(string.Empty, pwResult.ErrorMessage ?? "Şifrə dəyişdirilə bilmədi. Cari şifrəni yoxlayın.");
             var profile = await _apiClient.GetMyProfileAsync(ct);
             return View("Index", new AdminProfileViewModel
             {
@@ -147,7 +149,31 @@ public class ProfileController : Controller
             });
         }
 
-        TempData["Success"] = "Şifrə uğurla dəyişdirildi. Bütün aktiv sessiyalar yenilənməlidir.";
+        // Cari Admin sessiyasını yeni AccessToken + RefreshToken ilə yenilə (çıxış olmasın)
+        if (!string.IsNullOrWhiteSpace(pwResult.AccessToken) && User.Identity is ClaimsIdentity existingIdentity)
+        {
+            var claims = existingIdentity.Claims
+                .Where(c => c.Type != "AccessToken" && c.Type != "RefreshToken")
+                .ToList();
+            claims.Add(new Claim("AccessToken", pwResult.AccessToken));
+            if (!string.IsNullOrWhiteSpace(pwResult.RefreshToken))
+            {
+                claims.Add(new Claim("RefreshToken", pwResult.RefreshToken));
+            }
+            var newPrincipal = new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme));
+            await HttpContext.SignInAsync(
+                CookieAuthenticationDefaults.AuthenticationScheme,
+                newPrincipal,
+                new AuthenticationProperties
+                {
+                    IsPersistent = true,
+                    ExpiresUtc = pwResult.ExpiresUtc.HasValue
+                        ? new DateTimeOffset(pwResult.ExpiresUtc.Value)
+                        : DateTimeOffset.UtcNow.AddMinutes(pwResult.ExpiresInMinutes ?? 120)
+                });
+        }
+
+        TempData["Success"] = "Şifrə uğurla dəyişdirildi. Cari sessiyanız aktiv qaldı, digər bütün sessiyalar sonlandırıldı.";
         return RedirectToAction("Index", null, "password");
     }
 }

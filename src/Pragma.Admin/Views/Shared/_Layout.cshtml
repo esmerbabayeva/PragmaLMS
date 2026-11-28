@@ -58,8 +58,33 @@
         .main-content {
             margin-left: 260px;
             min-height: 100vh;
+            min-width: 0;
+            max-width: calc(100vw - 260px);
+            overflow-x: hidden;
             display: flex;
             flex-direction: column;
+        }
+        @@media (max-width: 991.98px) {
+            .sidebar {
+                position: static;
+                width: 100%;
+                min-height: auto;
+            }
+            .main-content {
+                margin-left: 0;
+                max-width: 100%;
+            }
+        }
+        .table-responsive {
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            width: 100%;
+        }
+        .table .badge {
+            white-space: nowrap;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
         }
         .topbar {
             background-color: #ffffff;

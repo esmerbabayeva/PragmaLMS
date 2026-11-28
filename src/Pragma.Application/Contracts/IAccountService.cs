@@ -19,15 +19,26 @@ public interface IAccountService
         ChangeEmailRequest request,
         CancellationToken ct = default);
 
+    Task<Result<EmailChangeInitiatedDto>> ResendEmailChangeAsync(
+        Guid userId,
+        CancellationToken ct = default);
+
+    Task<Result<bool>> CancelEmailChangeAsync(
+        Guid userId,
+        CancellationToken ct = default);
+
     Task<Result<bool>> ConfirmEmailChangeAsync(
         Guid userId,
         string newEmail,
         string token,
         CancellationToken ct = default);
 
-    Task<Result<bool>> ChangePasswordAsync(
+    Task<Result<ChangePasswordResultDto>> ChangePasswordAsync(
         Guid userId,
         ChangePasswordRequest request,
+        string? currentRefreshToken = null,
+        string? ipAddress = null,
+        string? userAgent = null,
         CancellationToken ct = default);
 
     Task<Result<bool>> UpdatePreferencesAsync(
