@@ -18,25 +18,31 @@ public class CourseService : ICourseService
     private readonly IValidator<CreateCourseDto> _createValidator;
     private readonly IValidator<UpdateCourseDto> _updateValidator;
     private readonly IAuditLogService? _auditLogService;
+    private readonly IUserLookupService? _userLookup;
 
     public CourseService(
         IAppDbContext context,
         ICourseAccessService accessService,
         IValidator<CreateCourseDto> createValidator,
         IValidator<UpdateCourseDto> updateValidator,
-        IAuditLogService? auditLogService = null)
+        IAuditLogService? auditLogService = null,
+        IUserLookupService? userLookup = null)
     {
         _context = context;
         _accessService = accessService;
         _createValidator = createValidator;
         _updateValidator = updateValidator;
         _auditLogService = auditLogService;
+        _userLookup = userLookup;
     }
 
     public Task<PagedResult<CourseSummaryDto>> GetCoursesAsync(CourseFilterDto filter, CancellationToken cancellationToken = default)
-        => GetCoursesAsync(filter, null, cancellationToken);
+        => GetCoursesAsync(filter, null, false, cancellationToken);
 
-    public async Task<PagedResult<CourseSummaryDto>> GetCoursesAsync(CourseFilterDto filter, Guid? currentUserId, CancellationToken cancellationToken = default)
+    public Task<PagedResult<CourseSummaryDto>> GetCoursesAsync(CourseFilterDto filter, Guid? currentUserId, CancellationToken cancellationToken = default)
+        => GetCoursesAsync(filter, currentUserId, false, cancellationToken);
+
+    public async Task<PagedResult<CourseSummaryDto>> GetCoursesAsync(CourseFilterDto filter, Guid? currentUserId, bool isAdmin, CancellationToken cancellationToken = default)
     {
         var lang = LanguageResolutionHelper.NormalizeLanguage(filter.Language);
 
@@ -52,9 +58,34 @@ public class CourseService : ICourseService
 
         if (filter.Status.HasValue)
         {
-            query = query.Where(c => c.Status == filter.Status.Value);
+            if (isAdmin || filter.Status.Value == CourseStatus.Published)
+            {
+                query = query.Where(c => c.Status == filter.Status.Value);
+            }
+            else if (currentUserId.HasValue && currentUserId.Value != Guid.Empty)
+            {
+                query = query.Where(c => c.Status == filter.Status.Value && c.InstructorId == currentUserId.Value);
+            }
+            else
+            {
+                query = query.Where(c => false);
+            }
         }
-        else if (!filter.IncludeAllStatuses)
+        else if (filter.IncludeAllStatuses)
+        {
+            if (!isAdmin)
+            {
+                if (currentUserId.HasValue && currentUserId.Value != Guid.Empty)
+                {
+                    query = query.Where(c => c.Status == CourseStatus.Published || c.InstructorId == currentUserId.Value);
+                }
+                else
+                {
+                    query = query.Where(c => c.Status == CourseStatus.Published);
+                }
+            }
+        }
+        else
         {
             query = query.Where(c => c.Status == CourseStatus.Published);
         }
@@ -141,52 +172,86 @@ public class CourseService : ICourseService
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 
-        // İstifadəçiyə aid üzvlük sahəsi ümumi keşə düşmədən hər istifadəçi üçün ayrıca hesablanır
+        // İstifadəçiyə aid üzvlük və giriş hüququ ümumi keşə düşmədən hər istifadəçi üçün ayrıca hesablanır
         HashSet<Guid> enrolledCourseIds = [];
+        HashSet<Guid> taughtCohortCourseIds = [];
+        var isProUser = false;
         if (currentUserId.HasValue && currentUserId.Value != Guid.Empty && coursesList.Count > 0)
         {
             var courseIds = coursesList.Select(c => c.Id).ToList();
-            var enrolled = await _context.Enrollments
+            var directEnrolled = await _context.Enrollments
                 .AsNoTracking()
                 .Where(e => e.StudentId == currentUserId.Value && !e.IsDeleted && courseIds.Contains(e.CourseId))
                 .Select(e => e.CourseId)
                 .ToListAsync(cancellationToken);
-            enrolledCourseIds = enrolled.ToHashSet();
+
+            var cohortEnrolled = await _context.CohortEnrollments
+                .AsNoTracking()
+                .Where(ce => ce.StudentId == currentUserId.Value && !ce.IsDeleted && ce.Cohort != null && !ce.Cohort.IsDeleted && courseIds.Contains(ce.Cohort.CourseId))
+                .Select(ce => ce.Cohort!.CourseId)
+                .ToListAsync(cancellationToken);
+
+            enrolledCourseIds = directEnrolled.Concat(cohortEnrolled).ToHashSet();
+
+            taughtCohortCourseIds = (await _context.Cohorts
+                .AsNoTracking()
+                .Where(ch => ch.TeacherId == currentUserId.Value && !ch.IsDeleted && courseIds.Contains(ch.CourseId))
+                .Select(ch => ch.CourseId)
+                .ToListAsync(cancellationToken)).ToHashSet();
+
+            if (!isAdmin && _userLookup != null)
+            {
+                var uInfo = await _userLookup.GetUserByIdAsync(currentUserId.Value, cancellationToken);
+                isProUser = uInfo?.IsPro ?? false;
+            }
         }
 
-        var courses = coursesList.Select(c => new CourseSummaryDto(
-            c.Id,
-            LanguageResolutionHelper.ResolveTitle(c, lang),
-            c.Slug,
-            LanguageResolutionHelper.ResolveShortDescription(c, lang),
-            c.ThumbnailUrl,
-            c.Price,
-            c.IsFree,
-            c.Level,
-            c.Status,
-            c.CategoryId,
-            LanguageResolutionHelper.ResolveCategoryName(c.Category, lang),
-            c.InstructorId,
-            "Instructor",
-            c.Reviews.Any() ? Math.Round(c.Reviews.Average(r => r.Rating), 1) : 5.0,
-            c.Reviews.Count,
-            c.Modules.SelectMany(m => m.Lessons).Count(),
-            c.Modules.SelectMany(m => m.Lessons).Sum(l => l.DurationSeconds) / 60,
-            c.CreatedAtUtc,
-            c.Status == CourseStatus.Published,
-            c.Translations.Select(t => new CourseTranslationDto(t.Language, t.Title, t.ShortDescription, t.Description)).ToList(),
-            c.DeliveryMode,
-            c.IsPro,
-            enrolledCourseIds.Contains(c.Id)
-        )).ToList();
+        var courses = coursesList.Select(c =>
+        {
+            var isEnrolled = enrolledCourseIds.Contains(c.Id);
+            var hasAccess = isAdmin || (currentUserId.HasValue && currentUserId.Value != Guid.Empty && (
+                c.InstructorId == currentUserId.Value ||
+                taughtCohortCourseIds.Contains(c.Id) ||
+                (isEnrolled && (!c.IsPro || isProUser))));
+
+            return new CourseSummaryDto(
+                c.Id,
+                LanguageResolutionHelper.ResolveTitle(c, lang),
+                c.Slug,
+                LanguageResolutionHelper.ResolveShortDescription(c, lang),
+                c.ThumbnailUrl,
+                c.Price,
+                c.IsFree,
+                c.Level,
+                c.Status,
+                c.CategoryId,
+                LanguageResolutionHelper.ResolveCategoryName(c.Category, lang),
+                c.InstructorId,
+                "Instructor",
+                c.Reviews.Any() ? Math.Round(c.Reviews.Average(r => r.Rating), 1) : 5.0,
+                c.Reviews.Count,
+                c.Modules.SelectMany(m => m.Lessons).Count(),
+                c.Modules.SelectMany(m => m.Lessons).Sum(l => l.DurationSeconds) / 60,
+                c.CreatedAtUtc,
+                c.Status == CourseStatus.Published,
+                c.Translations.Select(t => new CourseTranslationDto(t.Language, t.Title, t.ShortDescription, t.Description)).ToList(),
+                c.DeliveryMode,
+                c.IsPro,
+                isEnrolled,
+                hasAccess
+            );
+        }).ToList();
 
         return new PagedResult<CourseSummaryDto>(courses, totalCount, pageNumber, pageSize);
     }
 
     public Task<Result<CourseDetailDto>> GetCourseByIdAsync(Guid id, string? language = null, CancellationToken cancellationToken = default)
-        => GetCourseByIdAsync(id, language, null, cancellationToken);
+        => GetCourseByIdAsync(id, language, null, false, cancellationToken);
 
-    public async Task<Result<CourseDetailDto>> GetCourseByIdAsync(Guid id, string? language, Guid? currentUserId, CancellationToken cancellationToken = default)
+    public Task<Result<CourseDetailDto>> GetCourseByIdAsync(Guid id, string? language, Guid? currentUserId, CancellationToken cancellationToken = default)
+        => GetCourseByIdAsync(id, language, currentUserId, false, cancellationToken);
+
+    public async Task<Result<CourseDetailDto>> GetCourseByIdAsync(Guid id, string? language, Guid? currentUserId, bool isAdmin, CancellationToken cancellationToken = default)
     {
         var lang = LanguageResolutionHelper.NormalizeLanguage(language);
 
@@ -228,13 +293,16 @@ public class CourseService : ICourseService
             return Result<CourseDetailDto>.Failure(Error.NotFound("Course.NotFound", "Axtarılan kurs tapılmadı."));
         }
 
-        return MapToDetailDto(course, lang, currentUserId);
+        return await BuildCourseDetailAsync(course, lang, currentUserId, isAdmin, cancellationToken);
     }
 
     public Task<Result<CourseDetailDto>> GetCourseBySlugAsync(string slug, string? language = null, CancellationToken cancellationToken = default)
-        => GetCourseBySlugAsync(slug, language, null, cancellationToken);
+        => GetCourseBySlugAsync(slug, language, null, false, cancellationToken);
 
-    public async Task<Result<CourseDetailDto>> GetCourseBySlugAsync(string slug, string? language, Guid? currentUserId, CancellationToken cancellationToken = default)
+    public Task<Result<CourseDetailDto>> GetCourseBySlugAsync(string slug, string? language, Guid? currentUserId, CancellationToken cancellationToken = default)
+        => GetCourseBySlugAsync(slug, language, currentUserId, false, cancellationToken);
+
+    public async Task<Result<CourseDetailDto>> GetCourseBySlugAsync(string slug, string? language, Guid? currentUserId, bool isAdmin, CancellationToken cancellationToken = default)
     {
         var lang = LanguageResolutionHelper.NormalizeLanguage(language);
 
@@ -255,7 +323,36 @@ public class CourseService : ICourseService
             return Result<CourseDetailDto>.Failure(Error.NotFound("Course.NotFound", "Axtarılan kurs tapılmadı."));
         }
 
-        return MapToDetailDto(course, lang, currentUserId);
+        return await BuildCourseDetailAsync(course, lang, currentUserId, isAdmin, cancellationToken);
+    }
+
+    private async Task<Result<CourseDetailDto>> BuildCourseDetailAsync(
+        Course course, string lang, Guid? currentUserId, bool isAdmin, CancellationToken cancellationToken)
+    {
+        if (course.Status != CourseStatus.Published &&
+            !isAdmin &&
+            (!currentUserId.HasValue || course.InstructorId != currentUserId.Value))
+        {
+            return Result<CourseDetailDto>.Failure(Error.NotFound("Course.NotFound", "Axtarılan kurs tapılmadı."));
+        }
+
+        var isEnrolled = false;
+        var hasAccess = isAdmin;
+        if (currentUserId.HasValue && currentUserId.Value != Guid.Empty)
+        {
+            var uid = currentUserId.Value;
+            isEnrolled = course.Enrollments.Any(e => e.StudentId == uid && !e.IsDeleted)
+                || await _context.CohortEnrollments
+                    .AsNoTracking()
+                    .AnyAsync(ce => ce.StudentId == uid && !ce.IsDeleted && ce.Cohort != null && !ce.Cohort.IsDeleted && ce.Cohort.CourseId == course.Id, cancellationToken);
+
+            if (!hasAccess)
+            {
+                hasAccess = await _accessService.CanAccessCourseAsync(course.Id, uid, isAdmin: false, cancellationToken);
+            }
+        }
+
+        return Result<CourseDetailDto>.Success(MapToDetailDto(course, lang, isEnrolled, hasAccess));
     }
 
     public async Task<Result<Guid>> CreateCourseAsync(CreateCourseDto dto, Guid instructorId, CancellationToken cancellationToken = default)
@@ -549,7 +646,7 @@ public class CourseService : ICourseService
         return Result.Success();
     }
 
-    private static CourseDetailDto MapToDetailDto(Course course, string language, Guid? currentUserId = null)
+    private static CourseDetailDto MapToDetailDto(Course course, string language, bool isEnrolled = false, bool hasAccess = false)
     {
         var modules = course.Modules.OrderBy(m => m.OrderIndex).Select(m => new ModuleDto(
             m.Id,
@@ -571,8 +668,6 @@ public class CourseService : ICourseService
         )).ToList();
 
         var avgRating = course.Reviews.Any() ? Math.Round(course.Reviews.Average(r => r.Rating), 1) : 5.0;
-        var isEnrolled = currentUserId.HasValue && currentUserId.Value != Guid.Empty &&
-            course.Enrollments.Any(e => e.StudentId == currentUserId.Value && !e.IsDeleted);
 
         return new CourseDetailDto(
             course.Id,
@@ -597,7 +692,8 @@ public class CourseService : ICourseService
             course.Translations.Select(t => new CourseTranslationDto(t.Language, t.Title, t.ShortDescription, t.Description)).ToList(),
             course.DeliveryMode,
             course.IsPro,
-            isEnrolled
+            isEnrolled,
+            hasAccess
         );
     }
 

@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Pragma.Application.Common;
 using Pragma.Application.Contracts;
@@ -20,6 +21,7 @@ public class AccountService : IAccountService
     private readonly ICertificatePublicSettings _publicSettings;
     private readonly IConfiguration _configuration;
     private readonly ILogger<AccountService> _logger;
+    private readonly IHostEnvironment? _env;
 
     public AccountService(
         UserManager<ApplicationUser> userManager,
@@ -28,7 +30,8 @@ public class AccountService : IAccountService
         IEmailSender emailSender,
         ICertificatePublicSettings publicSettings,
         IConfiguration configuration,
-        ILogger<AccountService> logger)
+        ILogger<AccountService> logger,
+        IHostEnvironment? env = null)
     {
         _userManager = userManager;
         _tokenService = tokenService;
@@ -37,6 +40,7 @@ public class AccountService : IAccountService
         _publicSettings = publicSettings;
         _configuration = configuration;
         _logger = logger;
+        _env = env;
     }
 
     public async Task<Result<AccountProfileDto>> GetProfileAsync(
@@ -214,6 +218,19 @@ public class AccountService : IAccountService
         }
         catch (SmtpNotConfiguredException ex)
         {
+            if (_env?.IsDevelopment() == true)
+            {
+                _logger.LogWarning("SMTP is not configured in Development; email change link for {UserId} ({Email}): {ConfirmUrl}",
+                    user.Id, cleanNewEmail, confirmUrl);
+                Console.WriteLine($"[DEV EMAIL CONFIRM LINK] UserId={user.Id} | NewEmail={cleanNewEmail} | Link={confirmUrl}");
+
+                return Result<EmailChangeInitiatedDto>.Success(new EmailChangeInitiatedDto(
+                    ConfirmationSent: false,
+                    Message: "SMTP konfiqurasiya edilməyib (Development): təsdiq linki konsola yazıldı.",
+                    PendingEmail: cleanNewEmail,
+                    DevConsoleFallback: true));
+            }
+
             _logger.LogWarning(ex, "SMTP not configured; email change confirmation could not be dispatched for user {UserId}", user.Id);
             return Result<EmailChangeInitiatedDto>.Failure(
                 Error.Failure("Account.SmtpNotConfigured", "SMTP xidməti konfiqurasiya edilməyib; təsdiq e-poçtu göndərilə bilmədi."));

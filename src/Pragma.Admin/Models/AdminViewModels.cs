@@ -204,6 +204,25 @@ public class UserListViewModel
     public string? Search { get; set; }
     public string? Role { get; set; }
     public CreateUserViewModel NewUser { get; set; } = new();
+    public CreateStaffUserViewModel NewStaff { get; set; } = new();
+}
+
+public class CreateStaffUserViewModel
+{
+    [Required(ErrorMessage = "Ad və Soyad mütləqdir")]
+    public string FullName { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Email mütləqdir")]
+    [EmailAddress(ErrorMessage = "Düzgün email formatı daxil edin")]
+    public string Email { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Rol seçilməlidir")]
+    public string Role { get; set; } = "Teacher";
+}
+
+public class UserDetailsViewModel
+{
+    public required AdminUserDetailDto User { get; set; }
 }
 
 public class CreateUserViewModel

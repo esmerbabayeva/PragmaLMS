@@ -82,6 +82,10 @@ public class AdminApiClientRouteParityTests : IClassFixture<CustomWebApplication
         await client.GetCertificatesAsync("q", false, 1, 20);
         await client.RevokeCertificateAsync("CODE-1", "reason");
         await client.GetUsersAsync("q", "Student", 1, 20);
+        await client.GetUserByIdAsync(id);
+        await client.CreateStaffUserAsync(Dummy<CreateStaffUserDto>());
+        await client.GrantUserProAsync(id, 3);
+        await client.RevokeUserProAsync(id);
         await client.CreateUserAsync(Dummy<CreateAdminUserDto>());
         await client.UpdateUserAsync(id, Dummy<UpdateAdminUserDto>());
         await client.DeleteUserAsync(id);
@@ -96,7 +100,7 @@ public class AdminApiClientRouteParityTests : IClassFixture<CustomWebApplication
         await client.UpdateMyProfileAsync(new AdminUpdateProfileRequest("Test", "Admin", null, null));
         await client.ChangeMyPasswordAsync(new AdminChangePasswordRequest("OldPass1!", "NewPass2!", "NewPass2!"));
 
-        recordedRequests.Count.Should().Be(45);
+        recordedRequests.Count.Should().Be(49);
 
         using var scope = _factory.Services.CreateScope();
         var endpointSource = scope.ServiceProvider.GetRequiredService<EndpointDataSource>();

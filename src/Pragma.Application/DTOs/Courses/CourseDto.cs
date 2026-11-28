@@ -33,7 +33,8 @@ public record CourseSummaryDto(
     IReadOnlyCollection<CourseTranslationDto>? Translations = null,
     DeliveryMode DeliveryMode = DeliveryMode.SelfPaced,
     bool IsPro = false,
-    bool IsEnrolled = false
+    bool IsEnrolled = false,
+    bool HasAccess = false
 );
 
 public record CourseDetailDto(
@@ -59,7 +60,8 @@ public record CourseDetailDto(
     IReadOnlyCollection<CourseTranslationDto>? Translations = null,
     DeliveryMode DeliveryMode = DeliveryMode.SelfPaced,
     bool IsPro = false,
-    bool IsEnrolled = false
+    bool IsEnrolled = false,
+    bool HasAccess = false
 );
 
 public record CreateCourseDto(

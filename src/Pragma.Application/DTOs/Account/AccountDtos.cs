@@ -37,7 +37,8 @@ public record ChangeEmailRequest(
 public record EmailChangeInitiatedDto(
     bool ConfirmationSent,
     string Message,
-    string PendingEmail
+    string PendingEmail,
+    bool DevConsoleFallback = false
 );
 
 // POST /api/v1/account/confirm-email

@@ -856,7 +856,7 @@
                                         <!-- Qeydiyyat / Kursa Davam Düyməsi -->
                                         <button @click="enrollOrOpenCourse(course)" type="button"
                                                 class="py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs transition shadow-sm cursor-pointer inline-flex items-center justify-center gap-1.5 max-w-full">
-                                            <span class="truncate" x-text="course.isEnrolled ? t('btn_continue_course') : t('btn_enroll')">Qeydiyyatdan Keç</span>
+                                            <span class="truncate" x-text="(course.hasAccess || (course.isEnrolled && (!course.isPro || isPro))) ? t('btn_continue_course') : t('btn_enroll')">Qeydiyyatdan Keç</span>
                                         </button>
                                     </div>
                                 </div>
@@ -2611,7 +2611,7 @@
             <div class="pt-3 border-t border-neutral-100 dark:border-neutral-800 flex items-center justify-between gap-3 shrink-0">
                 <button @click="showCourseDetailsModal = false" class="px-4 py-2.5 rounded-xl border border-neutral-300 dark:border-neutral-700 text-xs font-semibold text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer" x-text="t('btn_close')">Bağla</button>
                 <button @click="showCourseDetailsModal = false; enrollOrOpenCourse(selectedCourseDetails)" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md cursor-pointer flex items-center gap-1.5">
-                    <span x-text="selectedCourseDetails?.isEnrolled ? t('btn_continue_course') : t('btn_enroll')">Qeydiyyatdan Keç</span>
+                    <span x-text="(selectedCourseDetails?.hasAccess || (selectedCourseDetails?.isEnrolled && (!selectedCourseDetails?.isPro || isPro))) ? t('btn_continue_course') : t('btn_enroll')">Qeydiyyatdan Keç</span>
                 </button>
             </div>
         </div>
@@ -4686,6 +4686,7 @@
                         "acc_btn_cancel_email": "Ləğv et",
                         "acc_toast_email_resent": "Təsdiq linki yenidən göndərildi.",
                         "acc_toast_email_cancelled": "Gözləyən e-poçt dəyişikliyi ləğv edildi.",
+                        "acc_toast_email_dev_console": "SMTP konfiqurasiya edilməyib (Development): təsdiq linki server konsoluna yazıldı.",
                         "acc_err_smtp_not_configured": "SMTP xidməti konfiqurasiya edilməyib; təsdiq e-poçtu göndərilə bilmədi."
                     },
                     en: {
@@ -5339,6 +5340,7 @@
                         "acc_btn_cancel_email": "Cancel",
                         "acc_toast_email_resent": "Confirmation link resent.",
                         "acc_toast_email_cancelled": "Pending email change cancelled.",
+                        "acc_toast_email_dev_console": "SMTP is not configured (Development): confirmation link logged to server console.",
                         "acc_err_smtp_not_configured": "SMTP is not configured; confirmation email could not be sent."
                     },
                     ru: {
@@ -5992,6 +5994,7 @@
                         "acc_btn_cancel_email": "Отменить",
                         "acc_toast_email_resent": "Ссылка подтверждения отправлена повторно.",
                         "acc_toast_email_cancelled": "Ожидающее изменение эл. почты отменено.",
+                        "acc_toast_email_dev_console": "SMTP не настроен (Development): ссылка подтверждения записана в консоль сервера.",
                         "acc_err_smtp_not_configured": "SMTP не настроен; письмо подтверждения не может быть отправлено."
                     }
                 },
@@ -6565,7 +6568,11 @@
                             this.pendingEmail = data.pendingEmail || newEmail;
                             this.showEmailChangeForm = false;
                             this.emailForm = { newEmail: '', currentPassword: '' };
-                            this.showToast(this.t('acc_toast_email_sent'), 'success');
+                            if (data.devConsoleFallback || data.confirmationSent === false) {
+                                this.showToast(data.message || this.t('acc_toast_email_dev_console'), 'info');
+                            } else {
+                                this.showToast(this.t('acc_toast_email_sent'), 'success');
+                            }
                         } else {
                             const err = await res.json().catch(() => ({}));
                             const msg = err?.title === 'Account.SmtpNotConfigured'
@@ -6592,7 +6599,12 @@
                             headers: { 'Authorization': `Bearer ${this.token}` }
                         });
                         if (res.ok) {
-                            this.showToast(this.t('acc_toast_email_resent'), 'success');
+                            const data = await res.json().catch(() => ({}));
+                            if (data.devConsoleFallback || data.confirmationSent === false) {
+                                this.showToast(data.message || this.t('acc_toast_email_dev_console'), 'info');
+                            } else {
+                                this.showToast(this.t('acc_toast_email_resent'), 'success');
+                            }
                         } else {
                             const err = await res.json().catch(() => ({}));
                             const msg = err?.title === 'Account.SmtpNotConfigured'
@@ -7231,12 +7243,16 @@
                         this.showLoginModal = true;
                         return;
                     }
-                    if (course.isEnrolled) {
+                    if (course.hasAccess) {
                         await this.openCourseHome(course.id);
                         return;
                     }
                     if (course.isPro && !this.isPro) {
                         await this.openAccountSettings('membership');
+                        return;
+                    }
+                    if (course.isEnrolled) {
+                        await this.openCourseHome(course.id);
                         return;
                     }
                     try {

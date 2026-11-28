@@ -650,6 +650,7 @@ window.PragmaI18n.ru = {
     acc_btn_cancel_email: "Отменить",
     acc_toast_email_resent: "Ссылка подтверждения отправлена повторно.",
     acc_toast_email_cancelled: "Ожидающее изменение эл. почты отменено.",
+    acc_toast_email_dev_console: "SMTP не настроен (Development): ссылка подтверждения записана в консоль сервера.",
     acc_err_smtp_not_configured: "SMTP не настроен; письмо подтверждения не может быть отправлено."
 };
 

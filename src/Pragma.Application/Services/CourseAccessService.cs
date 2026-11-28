@@ -93,6 +93,11 @@ public class CourseAccessService : ICourseAccessService
         // Kursun müəllimi öz dərslərinə hər zaman baxa bilər
         if (course.InstructorId == userId.Value) return true;
 
+        var isCohortTeacher = await _context.Cohorts
+            .AsNoTracking()
+            .AnyAsync(c => c.CourseId == course.Id && c.TeacherId == userId.Value && !c.IsDeleted, cancellationToken);
+        if (isCohortTeacher) return true;
+
         // Pro kursdursa, tələbənin cari aktiv Pro abunəliyi olmalıdır (vaxtı bitibsə və ya Pro deyilsə dərslər bağlanır)
         if (course.IsPro && _userLookup != null)
         {
@@ -103,9 +108,14 @@ public class CourseAccessService : ICourseAccessService
             }
         }
 
-        // Tələbənin qeydiyyatı (Enrollment) yoxlanılır
-        return await _context.Enrollments
+        // Tələbənin qeydiyyatı (Enrollment və ya CohortEnrollment) yoxlanılır
+        var hasEnrollment = await _context.Enrollments
             .AsNoTracking()
-            .AnyAsync(e => e.CourseId == course.Id && e.StudentId == userId.Value, cancellationToken);
+            .AnyAsync(e => e.CourseId == course.Id && e.StudentId == userId.Value && !e.IsDeleted, cancellationToken);
+        if (hasEnrollment) return true;
+
+        return await _context.CohortEnrollments
+            .AsNoTracking()
+            .AnyAsync(ce => ce.Cohort != null && ce.Cohort.CourseId == course.Id && ce.StudentId == userId.Value && !ce.IsDeleted && !ce.Cohort.IsDeleted, cancellationToken);
     }
 }

@@ -46,9 +46,22 @@ public class CoursesController : BaseApiController
                         ? filter.Language
                         : Request.Headers.AcceptLanguage.ToString())));
 
+        var isAdmin = _currentUserService.IsInRole(UserRoles.Admin);
+        var canSeeNonPublishedOwn = isAdmin
+            || _currentUserService.IsInRole(UserRoles.Instructor)
+            || _currentUserService.IsInRole(UserRoles.Teacher);
+
+        if (!canSeeNonPublishedOwn)
+        {
+            filter = filter with
+            {
+                IncludeAllStatuses = false
+            };
+        }
+
         filter = filter with { Language = resolvedLanguage };
 
-        var result = await _courseService.GetCoursesAsync(filter, _currentUserService.UserId, cancellationToken);
+        var result = await _courseService.GetCoursesAsync(filter, _currentUserService.UserId, isAdmin, cancellationToken);
         return Ok(result);
     }
 
@@ -68,7 +81,8 @@ public class CoursesController : BaseApiController
                     ? cookieLang
                     : Request.Headers.AcceptLanguage.ToString()));
 
-        var result = await _courseService.GetCourseByIdAsync(id, language, _currentUserService.UserId, cancellationToken);
+        var isAdmin = _currentUserService.IsInRole(UserRoles.Admin);
+        var result = await _courseService.GetCourseByIdAsync(id, language, _currentUserService.UserId, isAdmin, cancellationToken);
         return HandleResult(result);
     }
 
@@ -88,9 +102,12 @@ public class CoursesController : BaseApiController
                     ? cookieLang
                     : Request.Headers.AcceptLanguage.ToString()));
 
-        var result = await _courseService.GetCourseBySlugAsync(slug, language, _currentUserService.UserId, cancellationToken);
+        var isAdmin = _currentUserService.IsInRole(UserRoles.Admin);
+        var result = await _courseService.GetCourseBySlugAsync(slug, language, _currentUserIdOrNull(), isAdmin, cancellationToken);
         return HandleResult(result);
     }
+
+    private Guid? _currentUserIdOrNull() => _currentUserService.UserId;
 
     /// <summary>
     /// Yeni kurs yaradır (Admin və Moderator üçün).

@@ -650,6 +650,7 @@ window.PragmaI18n.az = {
     acc_btn_cancel_email: "Ləğv et",
     acc_toast_email_resent: "Təsdiq linki yenidən göndərildi.",
     acc_toast_email_cancelled: "Gözləyən e-poçt dəyişikliyi ləğv edildi.",
+    acc_toast_email_dev_console: "SMTP konfiqurasiya edilməyib (Development): təsdiq linki server konsoluna yazıldı.",
     acc_err_smtp_not_configured: "SMTP xidməti konfiqurasiya edilməyib; təsdiq e-poçtu göndərilə bilmədi."
 };
 

@@ -27,10 +27,51 @@ public class UsersController : Controller
             Users = users ?? new([], 0, 1, 20),
             Search = search,
             Role = role,
-            NewUser = new CreateUserViewModel()
+            NewUser = new CreateUserViewModel(),
+            NewStaff = new CreateStaffUserViewModel()
         };
 
         return View(vm);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Details(Guid id)
+    {
+        var detail = await _apiClient.GetUserByIdAsync(id);
+        if (detail == null)
+        {
+            TempData["Error"] = "İstifadəçi tapılmadı.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        return View(new UserDetailsViewModel { User = detail });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateStaff([Bind(Prefix = "NewStaff")] CreateStaffUserViewModel vm)
+    {
+        if (!ModelState.IsValid)
+        {
+            TempData["Error"] = "Müəllim məlumatları düzgün daxil edilməyib.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var (result, errorMessage) = await _apiClient.CreateStaffUserAsync(
+            new CreateStaffUserDto(vm.FullName, vm.Email, vm.Role));
+
+        if (result == null)
+        {
+            TempData["Error"] = errorMessage ?? "Müəllim hesabı yaradılarkən xəta baş verdi.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        TempData["Success"] = $"{result.Role} hesabı ({result.Email}) uğurla yaradıldı.";
+        TempData["CreatedStaffEmail"] = result.Email;
+        TempData["CreatedStaffRole"] = result.Role;
+        TempData["CreatedStaffPassword"] = result.TemporaryPassword;
+
+        return RedirectToAction(nameof(Index), new { role = result.Role });
     }
 
     [HttpPost]
@@ -65,17 +106,52 @@ public class UsersController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ToggleLock(Guid id)
+    public async Task<IActionResult> ToggleLock(Guid id, string? returnTo = null)
     {
-        var ok = await _apiClient.ToggleUserLockAsync(id);
+        var (ok, errorMessage) = await _apiClient.ToggleUserLockAsync(id);
         if (!ok)
         {
-            TempData["Error"] = "İstifadəçinin blok vəziyyətini dəyişmək mümkün olmadı (sonuncu Admin və ya öz hesabınız ola bilməz).";
+            TempData["Error"] = errorMessage ?? "İstifadəçinin blok vəziyyətini dəyişmək mümkün olmadı (sonuncu Admin və ya öz hesabınız ola bilməz).";
         }
         else
         {
             TempData["Success"] = "İstifadəçinin statusu dəyişdirildi.";
         }
+
+        if (string.Equals(returnTo, "Details", StringComparison.OrdinalIgnoreCase))
+            return RedirectToAction(nameof(Details), new { id });
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> GrantPro(Guid id, int months = 1, string? returnTo = null)
+    {
+        var (ok, errorMessage) = await _apiClient.GrantUserProAsync(id, months);
+        if (!ok)
+            TempData["Error"] = errorMessage ?? "Pro statusu verilə bilmədi.";
+        else
+            TempData["Success"] = $"İstifadəçiyə {months} aylıq Pro abunəlik verildi.";
+
+        if (string.Equals(returnTo, "Details", StringComparison.OrdinalIgnoreCase))
+            return RedirectToAction(nameof(Details), new { id });
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RevokePro(Guid id, string? returnTo = null)
+    {
+        var (ok, errorMessage) = await _apiClient.RevokeUserProAsync(id);
+        if (!ok)
+            TempData["Error"] = errorMessage ?? "Pro statusu ləğv edilə bilmədi.";
+        else
+            TempData["Success"] = "İstifadəçinin Pro abunəliyi ləğv edildi.";
+
+        if (string.Equals(returnTo, "Details", StringComparison.OrdinalIgnoreCase))
+            return RedirectToAction(nameof(Details), new { id });
 
         return RedirectToAction(nameof(Index));
     }

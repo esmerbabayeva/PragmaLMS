@@ -101,9 +101,14 @@ public class AuthService : IAuthService
             }
         }
 
-        if (!user.IsActive)
+        if (user.IsDeleted || !user.IsActive)
         {
             return Result<TokenResultDto>.Failure(Error.Forbidden("Auth.AccountDeactivated", "Account is deactivated. Please contact support."));
+        }
+
+        if (user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTimeOffset.UtcNow)
+        {
+            return Result<TokenResultDto>.Failure(Error.Forbidden("Auth.LockedOut", "Hesab bloklanıb."));
         }
 
         var roles = await _userManager.GetRolesAsync(user);
@@ -265,9 +270,14 @@ public class AuthService : IAuthService
             }
         }
 
-        if (!user.IsActive)
+        if (user.IsDeleted || !user.IsActive)
         {
             return Result<TokenResultDto>.Failure(Error.Forbidden("Auth.AccountDeactivated", "Account is deactivated. Please contact support."));
+        }
+
+        if (user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTimeOffset.UtcNow)
+        {
+            return Result<TokenResultDto>.Failure(Error.Forbidden("Auth.LockedOut", "Hesab bloklanıb."));
         }
 
         var roles = await _userManager.GetRolesAsync(user);

@@ -12,8 +12,31 @@ public interface IAdminService
         int pageSize = 20,
         CancellationToken cancellationToken = default);
 
+    Task<Result<AdminUserDetailDto>> GetUserByIdAsync(
+        Guid id,
+        CancellationToken cancellationToken = default);
+
     Task<Result<Guid>> CreateUserAsync(
         CreateAdminUserDto dto,
+        Guid currentAdminId,
+        string currentAdminEmail,
+        CancellationToken cancellationToken = default);
+
+    Task<Result<CreateStaffUserResultDto>> CreateStaffUserAsync(
+        CreateStaffUserDto dto,
+        Guid currentAdminId,
+        string currentAdminEmail,
+        CancellationToken cancellationToken = default);
+
+    Task<Result> GrantProAsync(
+        Guid id,
+        int months,
+        Guid currentAdminId,
+        string currentAdminEmail,
+        CancellationToken cancellationToken = default);
+
+    Task<Result> RevokeProAsync(
+        Guid id,
         Guid currentAdminId,
         string currentAdminEmail,
         CancellationToken cancellationToken = default);

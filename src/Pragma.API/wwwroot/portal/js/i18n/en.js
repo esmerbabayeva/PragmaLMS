@@ -650,6 +650,7 @@ window.PragmaI18n.en = {
     acc_btn_cancel_email: "Cancel",
     acc_toast_email_resent: "Confirmation link resent.",
     acc_toast_email_cancelled: "Pending email change cancelled.",
+    acc_toast_email_dev_console: "SMTP is not configured (Development): confirmation link logged to server console.",
     acc_err_smtp_not_configured: "SMTP is not configured; confirmation email could not be sent."
 };
 

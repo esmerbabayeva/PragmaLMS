@@ -44,6 +44,68 @@ public class AdminController : BaseApiController
     }
 
     /// <summary>
+    /// İstifadəçinin ətraflı profili, Pro vəziyyəti, kohortları və kursları.
+    /// </summary>
+    [Authorize(Policy = AuthorizationPolicies.CanManageUsers)]
+    [HttpGet("users/{id:guid}")]
+    public async Task<ActionResult<AdminUserDetailDto>> GetUserById(
+        Guid id,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _adminService.GetUserByIdAsync(id, cancellationToken);
+        return HandleResult(result);
+    }
+
+    /// <summary>
+    /// Yeni Teacher və ya Instructor hesabı yaradır və birdəfəlik müvəqqəti şifrə qaytarır.
+    /// </summary>
+    [Authorize(Policy = AuthorizationPolicies.CanManageUsers)]
+    [HttpPost("users/staff")]
+    public async Task<ActionResult<CreateStaffUserResultDto>> CreateStaffUser(
+        [FromBody] CreateStaffUserDto dto,
+        CancellationToken cancellationToken = default)
+    {
+        var currentUserId = _currentUserService.UserId ?? Guid.Empty;
+        var currentUserEmail = _currentUserService.Email ?? "admin@pragma.edu.az";
+
+        var result = await _adminService.CreateStaffUserAsync(dto, currentUserId, currentUserEmail, cancellationToken);
+        return HandleResult(result);
+    }
+
+    /// <summary>
+    /// İstifadəçiyə müəyyən ay müddətinə Pro abunəlik verir.
+    /// </summary>
+    [Authorize(Policy = AuthorizationPolicies.CanManageUsers)]
+    [HttpPost("users/{id:guid}/grant-pro")]
+    public async Task<ActionResult> GrantPro(
+        Guid id,
+        [FromBody] GrantProDto dto,
+        CancellationToken cancellationToken = default)
+    {
+        var currentUserId = _currentUserService.UserId ?? Guid.Empty;
+        var currentUserEmail = _currentUserService.Email ?? "admin@pragma.edu.az";
+
+        var result = await _adminService.GrantProAsync(id, dto.Months, currentUserId, currentUserEmail, cancellationToken);
+        return HandleResult(result);
+    }
+
+    /// <summary>
+    /// İstifadəçinin Pro abunəliyini ləğv edir.
+    /// </summary>
+    [Authorize(Policy = AuthorizationPolicies.CanManageUsers)]
+    [HttpPost("users/{id:guid}/revoke-pro")]
+    public async Task<ActionResult> RevokePro(
+        Guid id,
+        CancellationToken cancellationToken = default)
+    {
+        var currentUserId = _currentUserService.UserId ?? Guid.Empty;
+        var currentUserEmail = _currentUserService.Email ?? "admin@pragma.edu.az";
+
+        var result = await _adminService.RevokeProAsync(id, currentUserId, currentUserEmail, cancellationToken);
+        return HandleResult(result);
+    }
+
+    /// <summary>
     /// Yeni istifadəçi yaradır və rol təyin edir.
     /// </summary>
     [Authorize(Policy = AuthorizationPolicies.CanManageUsers)]

@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using ClosedXML.Excel;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -16,17 +17,20 @@ public class AdminService : IAdminService
     private readonly RoleManager<ApplicationRole> _roleManager;
     private readonly AppDbContext _context;
     private readonly IAuditLogService _auditLogService;
+    private readonly ITokenService? _tokenService;
 
     public AdminService(
         UserManager<ApplicationUser> userManager,
         RoleManager<ApplicationRole> roleManager,
         AppDbContext context,
-        IAuditLogService auditLogService)
+        IAuditLogService auditLogService,
+        ITokenService? tokenService = null)
     {
         _userManager = userManager;
         _roleManager = roleManager;
         _context = context;
         _auditLogService = auditLogService;
+        _tokenService = tokenService;
     }
 
     public async Task<PagedResult<AdminUserListItemDto>> GetUsersAsync(
@@ -36,7 +40,12 @@ public class AdminService : IAdminService
         int pageSize = 20,
         CancellationToken cancellationToken = default)
     {
-        var query = _userManager.Users.AsNoTracking().AsQueryable();
+        pageNumber = Math.Max(1, pageNumber);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
+        var query = _userManager.Users
+            .AsNoTracking()
+            .Where(u => !u.IsDeleted);
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -47,10 +56,29 @@ public class AdminService : IAdminService
                 u.LastName.ToLower().Contains(s));
         }
 
-        var totalCount = await query.CountAsync(cancellationToken);
+        if (!string.IsNullOrWhiteSpace(role))
+        {
+            var normalizedRole = role.Trim().ToUpperInvariant();
+            var roleId = await _context.Roles
+                .AsNoTracking()
+                .Where(r => r.NormalizedName == normalizedRole)
+                .Select(r => (Guid?)r.Id)
+                .FirstOrDefaultAsync(cancellationToken);
 
-        pageNumber = Math.Max(1, pageNumber);
-        pageSize = Math.Clamp(pageSize, 1, 100);
+            if (!roleId.HasValue)
+            {
+                return new PagedResult<AdminUserListItemDto>([], 0, pageNumber, pageSize);
+            }
+
+            var userIdsInRole = _context.UserRoles
+                .AsNoTracking()
+                .Where(ur => ur.RoleId == roleId.Value)
+                .Select(ur => ur.UserId);
+
+            query = query.Where(u => userIdsInRole.Contains(u.Id));
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
 
         var users = await query
             .OrderByDescending(u => u.CreatedAtUtc)
@@ -58,27 +86,351 @@ public class AdminService : IAdminService
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 
-        var list = new List<AdminUserListItemDto>();
-        foreach (var u in users)
+        if (users.Count == 0)
         {
-            var roles = await _userManager.GetRolesAsync(u);
-            if (!string.IsNullOrWhiteSpace(role) && !roles.Contains(role, StringComparer.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            var isLocked = u.LockoutEnd.HasValue && u.LockoutEnd.Value > DateTimeOffset.UtcNow;
-            list.Add(new AdminUserListItemDto(
-                u.Id,
-                u.Email ?? string.Empty,
-                $"{u.FirstName} {u.LastName}".Trim(),
-                roles.ToList(),
-                isLocked,
-                u.CreatedAtUtc
-            ));
+            return new PagedResult<AdminUserListItemDto>([], totalCount, pageNumber, pageSize);
         }
 
+        var pageUserIds = users.Select(u => u.Id).ToList();
+
+        var userRoleRows = await (
+            from ur in _context.UserRoles.AsNoTracking()
+            join r in _context.Roles.AsNoTracking() on ur.RoleId equals r.Id
+            where pageUserIds.Contains(ur.UserId) && r.Name != null
+            select new { ur.UserId, RoleName = r.Name! }
+        ).ToListAsync(cancellationToken);
+
+        var rolesByUser = userRoleRows
+            .GroupBy(x => x.UserId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<string>)g.Select(x => x.RoleName).ToList());
+
+        var cohortRows = await _context.Cohorts
+            .AsNoTracking()
+            .Where(c => !c.IsDeleted && pageUserIds.Contains(c.TeacherId))
+            .Select(c => new { c.TeacherId, c.Id, c.CourseId })
+            .ToListAsync(cancellationToken);
+
+        var authoredCourseRows = await _context.Courses
+            .AsNoTracking()
+            .Where(c => !c.IsDeleted && pageUserIds.Contains(c.InstructorId))
+            .Select(c => new { c.InstructorId, c.Id })
+            .ToListAsync(cancellationToken);
+
+        var cohortsByUser = cohortRows
+            .GroupBy(x => x.TeacherId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        var authoredByUser = authoredCourseRows
+            .GroupBy(x => x.InstructorId)
+            .ToDictionary(g => g.Key, g => g.Select(x => x.Id).ToList());
+
+        var now = DateTimeOffset.UtcNow;
+        var list = users.Select(u =>
+        {
+            var isLocked = !u.IsActive || (u.LockoutEnd.HasValue && u.LockoutEnd.Value > now);
+            var userCohorts = cohortsByUser.TryGetValue(u.Id, out var cList) ? cList : [];
+            var authoredIds = authoredByUser.TryGetValue(u.Id, out var aList) ? aList : [];
+            var distinctCourseCount = authoredIds
+                .Concat(userCohorts.Select(x => x.CourseId))
+                .Distinct()
+                .Count();
+
+            return new AdminUserListItemDto(
+                Id: u.Id,
+                Email: u.Email ?? string.Empty,
+                FullName: $"{u.FirstName} {u.LastName}".Trim(),
+                Roles: rolesByUser.TryGetValue(u.Id, out var rList) ? rList : [],
+                IsLockedOut: isLocked,
+                CreatedAtUtc: u.CreatedAtUtc,
+                IsActive: u.IsActive && !isLocked,
+                IsPro: u.IsProActive,
+                ProExpiresAtUtc: u.ProExpiresAtUtc,
+                CohortCount: userCohorts.Count,
+                CourseCount: distinctCourseCount
+            );
+        }).ToList();
+
         return new PagedResult<AdminUserListItemDto>(list, totalCount, pageNumber, pageSize);
+    }
+
+    public async Task<Result<AdminUserDetailDto>> GetUserByIdAsync(
+        Guid id,
+        CancellationToken cancellationToken = default)
+    {
+        var user = await _userManager.Users
+            .AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Id == id && !u.IsDeleted, cancellationToken);
+
+        if (user == null)
+        {
+            return Result<AdminUserDetailDto>.Failure(Error.NotFound("Admin.UserNotFound", "İstifadəçi tapılmadı."));
+        }
+
+        var roles = await (
+            from ur in _context.UserRoles.AsNoTracking()
+            join r in _context.Roles.AsNoTracking() on ur.RoleId equals r.Id
+            where ur.UserId == id && r.Name != null
+            select r.Name!
+        ).ToListAsync(cancellationToken);
+
+        var taughtCohorts = await _context.Cohorts
+            .AsNoTracking()
+            .Include(c => c.Course)
+            .Where(c => !c.IsDeleted && c.TeacherId == id)
+            .Select(c => new AdminUserCohortItemDto(
+                c.Id,
+                c.Name,
+                c.Course != null ? c.Course.Title : string.Empty,
+                c.Status,
+                "Teacher",
+                null))
+            .ToListAsync(cancellationToken);
+
+        var enrolledCohorts = await _context.CohortEnrollments
+            .AsNoTracking()
+            .Include(ce => ce.Cohort)
+            .ThenInclude(c => c!.Course)
+            .Where(ce => !ce.IsDeleted && ce.StudentId == id && ce.Cohort != null && !ce.Cohort.IsDeleted)
+            .Select(ce => new AdminUserCohortItemDto(
+                ce.CohortId,
+                ce.Cohort!.Name,
+                ce.Cohort.Course != null ? ce.Cohort.Course.Title : string.Empty,
+                ce.Cohort.Status,
+                "Student",
+                ce.Status.ToString()))
+            .ToListAsync(cancellationToken);
+
+        var authoredCourses = await _context.Courses
+            .AsNoTracking()
+            .Where(c => !c.IsDeleted && c.InstructorId == id)
+            .Select(c => new AdminUserCourseItemDto(
+                c.Id,
+                c.Title,
+                c.Status,
+                "Instructor",
+                0m))
+            .ToListAsync(cancellationToken);
+
+        var enrolledCourses = await _context.Enrollments
+            .AsNoTracking()
+            .Include(e => e.Course)
+            .Where(e => !e.IsDeleted && e.StudentId == id && e.Course != null && !e.Course.IsDeleted)
+            .Select(e => new AdminUserCourseItemDto(
+                e.CourseId,
+                e.Course!.Title,
+                e.Course.Status,
+                "Student",
+                (decimal)e.ProgressPercentage))
+            .ToListAsync(cancellationToken);
+
+        var isLocked = !user.IsActive || (user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTimeOffset.UtcNow);
+
+        var detail = new AdminUserDetailDto(
+            Id: user.Id,
+            Email: user.Email ?? string.Empty,
+            FirstName: user.FirstName,
+            LastName: user.LastName,
+            FullName: user.FullName,
+            PhoneNumber: user.PhoneNumber,
+            Roles: roles,
+            IsActive: user.IsActive && !isLocked,
+            IsLockedOut: isLocked,
+            LockoutEnd: user.LockoutEnd,
+            IsPro: user.IsProActive,
+            ProExpiresAtUtc: user.ProExpiresAtUtc,
+            CreatedAtUtc: user.CreatedAtUtc,
+            Cohorts: taughtCohorts.Concat(enrolledCohorts).ToList(),
+            Courses: authoredCourses.Concat(enrolledCourses).ToList());
+
+        return Result<AdminUserDetailDto>.Success(detail);
+    }
+
+    public async Task<Result<CreateStaffUserResultDto>> CreateStaffUserAsync(
+        CreateStaffUserDto dto,
+        Guid currentAdminId,
+        string currentAdminEmail,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(dto.Email) || string.IsNullOrWhiteSpace(dto.FullName))
+        {
+            return Result<CreateStaffUserResultDto>.Failure(
+                Error.Validation("Admin.InvalidInput", "Ad, soyad və e-poçt mütləq daxil edilməlidir."));
+        }
+
+        var role = dto.Role?.Trim() ?? string.Empty;
+        if (!string.Equals(role, UserRoles.Teacher, StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(role, UserRoles.Instructor, StringComparison.OrdinalIgnoreCase))
+        {
+            return Result<CreateStaffUserResultDto>.Failure(
+                Error.Validation("Admin.InvalidStaffRole", "Yalnız Teacher və ya Instructor hesabı yaradıla bilər."));
+        }
+
+        var canonicalRole = string.Equals(role, UserRoles.Teacher, StringComparison.OrdinalIgnoreCase)
+            ? UserRoles.Teacher
+            : UserRoles.Instructor;
+
+        var cleanEmail = dto.Email.Trim().ToLowerInvariant();
+        var existing = await _userManager.FindByEmailAsync(cleanEmail);
+        if (existing != null)
+        {
+            return Result<CreateStaffUserResultDto>.Failure(
+                Error.Conflict("Admin.UserExists", "Bu e-poçt ünvanı ilə artıq istifadəçi mövcuddur."));
+        }
+
+        if (!await _roleManager.RoleExistsAsync(canonicalRole))
+        {
+            await _roleManager.CreateAsync(new ApplicationRole(canonicalRole));
+        }
+
+        var nameParts = dto.FullName.Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+        var firstName = nameParts.Length > 0 ? nameParts[0] : dto.FullName.Trim();
+        var lastName = nameParts.Length > 1 ? nameParts[1] : string.Empty;
+
+        var tempPassword = GenerateStrongTemporaryPassword();
+
+        var user = new ApplicationUser
+        {
+            UserName = cleanEmail,
+            Email = cleanEmail,
+            EmailConfirmed = true,
+            FirstName = firstName,
+            LastName = lastName,
+            IsActive = true,
+            IsDeleted = false,
+            CreatedAtUtc = DateTime.UtcNow
+        };
+
+        var createRes = await _userManager.CreateAsync(user, tempPassword);
+        if (!createRes.Succeeded)
+        {
+            var errors = string.Join("; ", createRes.Errors.Select(e => e.Description));
+            return Result<CreateStaffUserResultDto>.Failure(Error.Validation("Admin.CreateFailed", errors));
+        }
+
+        await _userManager.AddToRoleAsync(user, canonicalRole);
+
+        await _auditLogService.LogAsync(
+            currentAdminId,
+            currentAdminEmail,
+            "StaffUserCreated",
+            "User",
+            user.Id.ToString(),
+            $"Created staff user {user.Email} with role '{canonicalRole}'",
+            cancellationToken: cancellationToken);
+
+        return Result<CreateStaffUserResultDto>.Success(new CreateStaffUserResultDto(
+            Id: user.Id,
+            Email: user.Email!,
+            FullName: user.FullName,
+            Role: canonicalRole,
+            TemporaryPassword: tempPassword));
+    }
+
+    public async Task<Result> GrantProAsync(
+        Guid id,
+        int months,
+        Guid currentAdminId,
+        string currentAdminEmail,
+        CancellationToken cancellationToken = default)
+    {
+        if (months < 1 || months > 120)
+        {
+            return Result.Failure(Error.Validation("Admin.InvalidProMonths", "Müddət 1 ilə 120 ay arasında olmalıdır."));
+        }
+
+        var user = await _userManager.FindByIdAsync(id.ToString());
+        if (user == null || user.IsDeleted)
+        {
+            return Result.Failure(Error.NotFound("Admin.UserNotFound", "İstifadəçi tapılmadı."));
+        }
+
+        var now = DateTime.UtcNow;
+        var baseDate = (user.IsPro && user.ProExpiresAtUtc.HasValue && user.ProExpiresAtUtc.Value > now)
+            ? user.ProExpiresAtUtc.Value
+            : now;
+
+        user.IsPro = true;
+        user.ProExpiresAtUtc = baseDate.AddMonths(months);
+        user.UpdatedAtUtc = now;
+
+        var res = await _userManager.UpdateAsync(user);
+        if (!res.Succeeded)
+        {
+            return Result.Failure(Error.Failure("Admin.ProGrantFailed", "Pro statusu yenilənə bilmədi."));
+        }
+
+        await _auditLogService.LogAsync(
+            currentAdminId,
+            currentAdminEmail,
+            "UserProGranted",
+            "User",
+            user.Id.ToString(),
+            $"Granted Pro for {months} month(s) to {user.Email}. Expires: {user.ProExpiresAtUtc:yyyy-MM-dd HH:mm} UTC",
+            cancellationToken: cancellationToken);
+
+        return Result.Success();
+    }
+
+    public async Task<Result> RevokeProAsync(
+        Guid id,
+        Guid currentAdminId,
+        string currentAdminEmail,
+        CancellationToken cancellationToken = default)
+    {
+        var user = await _userManager.FindByIdAsync(id.ToString());
+        if (user == null || user.IsDeleted)
+        {
+            return Result.Failure(Error.NotFound("Admin.UserNotFound", "İstifadəçi tapılmadı."));
+        }
+
+        user.IsPro = false;
+        user.ProExpiresAtUtc = null;
+        user.UpdatedAtUtc = DateTime.UtcNow;
+
+        var res = await _userManager.UpdateAsync(user);
+        if (!res.Succeeded)
+        {
+            return Result.Failure(Error.Failure("Admin.ProRevokeFailed", "Pro statusu ləğv edilə bilmədi."));
+        }
+
+        await _auditLogService.LogAsync(
+            currentAdminId,
+            currentAdminEmail,
+            "UserProRevoked",
+            "User",
+            user.Id.ToString(),
+            $"Revoked Pro status from {user.Email}",
+            cancellationToken: cancellationToken);
+
+        return Result.Success();
+    }
+
+    private static string GenerateStrongTemporaryPassword()
+    {
+        const string upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+        const string lower = "abcdefghijkmnopqrstuvwxyz";
+        const string digits = "23456789";
+        const string special = "!@#$%^&*_-+=";
+        const string all = upper + lower + digits + special;
+
+        var chars = new char[14];
+        chars[0] = upper[RandomNumberGenerator.GetInt32(upper.Length)];
+        chars[1] = lower[RandomNumberGenerator.GetInt32(lower.Length)];
+        chars[2] = digits[RandomNumberGenerator.GetInt32(digits.Length)];
+        chars[3] = special[RandomNumberGenerator.GetInt32(special.Length)];
+
+        for (var i = 4; i < chars.Length; i++)
+        {
+            chars[i] = all[RandomNumberGenerator.GetInt32(all.Length)];
+        }
+
+        for (var i = chars.Length - 1; i > 0; i--)
+        {
+            var j = RandomNumberGenerator.GetInt32(i + 1);
+            (chars[i], chars[j]) = (chars[j], chars[i]);
+        }
+
+        return new string(chars);
     }
 
     public async Task<Result<Guid>> CreateUserAsync(
@@ -246,14 +598,14 @@ public class AdminService : IAdminService
             return Result<bool>.Failure(Error.NotFound("Admin.UserNotFound", "İstifadəçi tapılmadı."));
         }
 
-        var isCurrentlyLocked = user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTimeOffset.UtcNow;
+        var isCurrentlyLocked = !user.IsActive || (user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTimeOffset.UtcNow);
         bool willBeLocked = !isCurrentlyLocked;
 
         // Əgər bloklanacaqsa və admindirsə, sonuncu aktiv admin olub-olmadığını yoxla
         if (willBeLocked && await _userManager.IsInRoleAsync(user, UserRoles.Admin))
         {
             var adminUsers = await _userManager.GetUsersInRoleAsync(UserRoles.Admin);
-            var activeAdmins = adminUsers.Where(u => !u.LockoutEnd.HasValue || u.LockoutEnd <= DateTimeOffset.UtcNow).ToList();
+            var activeAdmins = adminUsers.Where(u => !u.IsDeleted && u.IsActive && (!u.LockoutEnd.HasValue || u.LockoutEnd <= DateTimeOffset.UtcNow)).ToList();
             if (activeAdmins.Count <= 1 && activeAdmins.Any(u => u.Id == id))
             {
                 return Result<bool>.Failure(Error.Forbidden("Admin.LastAdmin", "Sistemdə ən azı bir aktiv Admin qalmalıdır; sonuncu Admin bloklana bilməz."));
@@ -263,13 +615,22 @@ public class AdminService : IAdminService
         if (willBeLocked)
         {
             user.LockoutEnd = DateTimeOffset.UtcNow.AddYears(100);
+            user.IsActive = false;
+            await _userManager.UpdateSecurityStampAsync(user);
         }
         else
         {
             user.LockoutEnd = null;
+            user.IsActive = true;
         }
 
+        user.UpdatedAtUtc = DateTime.UtcNow;
         await _userManager.UpdateAsync(user);
+
+        if (willBeLocked && _tokenService != null)
+        {
+            await _tokenService.RevokeAllUserTokensAsync(user.Id, cancellationToken);
+        }
 
         await _auditLogService.LogAsync(
             currentAdminId,

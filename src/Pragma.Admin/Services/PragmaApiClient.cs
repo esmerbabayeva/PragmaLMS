@@ -417,6 +417,58 @@ public class PragmaApiClient : IPragmaApiClient
         return JsonSerializer.Deserialize<PagedResult<AdminUserListItemDto>>(json, JsonOptions);
     }
 
+    public async Task<AdminUserDetailDto?> GetUserByIdAsync(Guid id, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var response = await _httpClient.GetAsync($"admin/users/{id}", ct);
+        if (!response.IsSuccessStatusCode)
+            return null;
+
+        var json = await response.Content.ReadAsStringAsync(ct);
+        return JsonSerializer.Deserialize<AdminUserDetailDto>(json, JsonOptions);
+    }
+
+    public async Task<(CreateStaffUserResultDto? Result, string? ErrorMessage)> CreateStaffUserAsync(CreateStaffUserDto dto, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var payload = JsonSerializer.Serialize(dto);
+        var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PostAsync("admin/users/staff", content, ct);
+        if (!response.IsSuccessStatusCode)
+        {
+            var err = await ExtractErrorMessageAsync(response, "Müəllim hesabı yaradılarkən xəta baş verdi.", ct);
+            return (null, err);
+        }
+
+        var json = await response.Content.ReadAsStringAsync(ct);
+        var parsed = JsonSerializer.Deserialize<CreateStaffUserResultDto>(json, JsonOptions);
+        return (parsed, parsed == null ? "Cavab oxunmadı." : null);
+    }
+
+    public async Task<(bool Success, string? ErrorMessage)> GrantUserProAsync(Guid id, int months, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var payload = JsonSerializer.Serialize(new GrantProDto(months));
+        var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PostAsync($"admin/users/{id}/grant-pro", content, ct);
+        if (response.IsSuccessStatusCode)
+            return (true, null);
+
+        var err = await ExtractErrorMessageAsync(response, "Pro statusu verilə bilmədi.", ct);
+        return (false, err);
+    }
+
+    public async Task<(bool Success, string? ErrorMessage)> RevokeUserProAsync(Guid id, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var response = await _httpClient.PostAsync($"admin/users/{id}/revoke-pro", null, ct);
+        if (response.IsSuccessStatusCode)
+            return (true, null);
+
+        var err = await ExtractErrorMessageAsync(response, "Pro statusu ləğv edilə bilmədi.", ct);
+        return (false, err);
+    }
+
     public async Task<Guid?> CreateUserAsync(CreateAdminUserDto dto, CancellationToken ct = default)
     {
         AttachBearerToken();
@@ -445,11 +497,15 @@ public class PragmaApiClient : IPragmaApiClient
         return response.IsSuccessStatusCode;
     }
 
-    public async Task<bool> ToggleUserLockAsync(Guid id, CancellationToken ct = default)
+    public async Task<(bool Success, string? ErrorMessage)> ToggleUserLockAsync(Guid id, CancellationToken ct = default)
     {
         AttachBearerToken();
         var response = await _httpClient.PostAsync($"admin/users/{id}/toggle-lock", null, ct);
-        return response.IsSuccessStatusCode;
+        if (response.IsSuccessStatusCode)
+            return (true, null);
+
+        var err = await ExtractErrorMessageAsync(response, "İstifadəçinin blok vəziyyəti dəyişdirilə bilmədi.", ct);
+        return (false, err);
     }
 
     public async Task<bool> ResetUserPasswordAsync(Guid id, string newPassword, CancellationToken ct = default)

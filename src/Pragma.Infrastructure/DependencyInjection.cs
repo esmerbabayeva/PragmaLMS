@@ -97,10 +97,11 @@ public static class DependencyInjection
                             var userState = await db.Users
                                 .AsNoTracking()
                                 .Where(u => u.Id == userId)
-                                .Select(u => new { u.IsActive, u.IsDeleted, u.SecurityStamp })
+                                .Select(u => new { u.IsActive, u.IsDeleted, u.LockoutEnd, u.SecurityStamp })
                                 .FirstOrDefaultAsync(context.HttpContext.RequestAborted);
 
-                            if (userState == null || userState.IsDeleted || !userState.IsActive ||
+                            var isLocked = userState?.LockoutEnd.HasValue == true && userState.LockoutEnd.Value > DateTimeOffset.UtcNow;
+                            if (userState == null || userState.IsDeleted || !userState.IsActive || isLocked ||
                                 !string.Equals(userState.SecurityStamp ?? string.Empty, stampClaim, StringComparison.Ordinal))
                             {
                                 context.Fail("Token invalidated by security stamp or account status change.");

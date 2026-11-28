@@ -180,7 +180,8 @@ public class TokenService : ITokenService
         }
 
         var user = await _userManager.FindByIdAsync(storedToken.UserId.ToString());
-        if (user == null || !user.IsActive)
+        if (user == null || user.IsDeleted || !user.IsActive ||
+            (user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTimeOffset.UtcNow))
         {
             return Result<TokenResultDto>.Failure(Error.Unauthorized("Auth.UserDeactivated", "User not found or account deactivated."));
         }
