@@ -66,7 +66,7 @@
                 <label asp-for="Email" class="form-label small fw-semibold text-secondary">Admin Email</label>
                 <div class="input-group">
                     <span class="input-group-text bg-light border-end-0 text-muted"><i class="fa-regular fa-envelope"></i></span>
-                    <input asp-for="Email" class="form-control border-start-0 ps-0" placeholder="admin@pragma.edu.az" required autofocus />
+                    <input asp-for="Email" class="form-control border-start-0 ps-0" placeholder="name@domain.com" required autofocus />
                 </div>
                 <span asp-validation-for="Email" class="text-danger small"></span>
             </div>
@@ -80,13 +80,6 @@
                 <span asp-validation-for="Password" class="text-danger small"></span>
             </div>
 
-            <!-- İlkin Məlumatları Doldur Düyməsi (Testing Convenience) -->
-            <div class="mb-3 text-center">
-                <button type="button" class="btn btn-link btn-sm text-primary text-decoration-none small" onclick="fillAdmin()">
-                    <i class="fa-solid fa-wand-magic-sparkles me-1"></i> Seed Admin məlumatlarını doldur
-                </button>
-            </div>
-
             <button type="submit" class="btn btn-primary w-100 py-2.5 rounded-3 fw-semibold shadow-sm">
                 Sistemə Daxil Ol
             </button>
@@ -94,23 +87,7 @@
 
         <div class="text-center mt-4 pt-3 border-top">
             <small class="text-muted d-block">Pragma Learning Management System</small>
-            <div class="mt-2">
-                <a href="http://localhost:5298/portal/index.html" target="_blank" class="text-secondary small text-decoration-none me-2">
-                    <i class="fa-solid fa-laptop-code"></i> Tələbə Portalı
-                </a>
-                <a href="http://localhost:5298/scalar/v1" target="_blank" class="text-secondary small text-decoration-none">
-                    <i class="fa-solid fa-code"></i> Scalar API
-                </a>
-            </div>
         </div>
     </div>
-
-    <script>
-        function fillAdmin() {
-            document.getElementById('Email').value = 'admin@pragma.edu.az';
-            document.getElementById('Password').value = '';
-            document.getElementById('Password').focus();
-        }
-    </script>
 </body>
 </html>

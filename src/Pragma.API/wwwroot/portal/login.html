@@ -137,16 +137,6 @@
             </div>
         </div>
 
-        <!-- 4. QUICK TEST LOGINS -->
-        <div class="pt-2 text-center space-y-2">
-            <span class="text-[10px] font-mono uppercase text-neutral-400">Tez Doldurma</span>
-            <div class="grid grid-cols-3 gap-2">
-                <button @click="fillEmail('student@pragma.edu.az')" class="py-1.5 px-2 text-[11px] font-medium rounded-lg bg-blue-500/10 text-blue-400 hover:bg-blue-500/20 border border-blue-500/20 transition">🎓 Tələbə</button>
-                <button @click="fillEmail('teacher@pragma.edu.az')" class="py-1.5 px-2 text-[11px] font-medium rounded-lg bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 border border-emerald-500/20 transition">👨‍🏫 Müəllim</button>
-                <button @click="fillEmail('admin@pragma.edu.az')" class="py-1.5 px-2 text-[11px] font-medium rounded-lg bg-purple-500/10 text-purple-400 hover:bg-purple-500/20 border border-purple-500/20 transition">🛡️ Admin</button>
-            </div>
-        </div>
-
     </div>
 
     <script>
@@ -341,13 +331,6 @@
                     } finally {
                         this.loading = false;
                     }
-                },
-
-                fillEmail(email) {
-                    this.email = email;
-                    this.passwordEmail = email;
-                    this.passwordValue = '';
-                    this.showPassword = true;
                 },
 
                 startResendTimer() {

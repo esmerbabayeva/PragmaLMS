@@ -213,8 +213,10 @@ builder.Services.AddAuthorization(options =>
         policy.RequireAuthenticatedUser());
 });
 
-var allowedOrigins = builder.Configuration.GetSection("AllowedOrigins").Get<string[]>() ?? [];
-if (allowedOrigins.Length == 0)
+var corsSectionOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+var rootAllowedOrigins = builder.Configuration.GetSection("AllowedOrigins").Get<string[]>() ?? [];
+var allowedOrigins = corsSectionOrigins.Length > 0 ? corsSectionOrigins : rootAllowedOrigins;
+if (allowedOrigins.Length == 0 && (builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing")))
 {
     allowedOrigins = ["http://localhost:5089", "http://localhost:5000", "http://localhost:5298", "https://localhost:5001"];
 }
@@ -223,10 +225,17 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAll", policy =>
     {
-        policy.WithOrigins(allowedOrigins)
-              .AllowAnyHeader()
-              .AllowAnyMethod()
-              .AllowCredentials();
+        if (allowedOrigins.Length > 0)
+        {
+            policy.WithOrigins(allowedOrigins)
+                  .AllowAnyHeader()
+                  .AllowAnyMethod()
+                  .AllowCredentials();
+        }
+        else
+        {
+            policy.DisallowCredentials();
+        }
     });
 });
 
@@ -341,10 +350,16 @@ app.MapGet("/api/config", (IConfiguration configuration, IWebHostEnvironment env
 {
     var adminUrl = configuration["AdminPanel:Url"] ?? "http://localhost:5089";
     var isDev = environment.IsDevelopment();
+    var allowDemoConfig = configuration["Subscription:AllowDemoUpgrade"];
+    var allowDemoUpgrade = !string.IsNullOrWhiteSpace(allowDemoConfig)
+        ? bool.TryParse(allowDemoConfig, out var parsed) && parsed
+        : isDev;
+
     return Results.Ok(new
     {
         adminPanelUrl = adminUrl,
-        isDevelopment = isDev
+        isDevelopment = isDev,
+        allowDemoUpgrade
     });
 }).AllowAnonymous();
 
@@ -361,6 +376,7 @@ app.MapGet("/verify", () => Results.Redirect("/portal/verify.html")).AllowAnonym
 
 if (!app.Environment.IsDevelopment())
 {
+    app.UseHsts();
     app.UseHttpsRedirection();
 }
 

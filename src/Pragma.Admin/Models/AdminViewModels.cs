@@ -16,7 +16,7 @@ public class LoginViewModel
 {
     [Required(ErrorMessage = "Email daxil edilməlidir")]
     [EmailAddress(ErrorMessage = "Düzgün email formatı daxil edin")]
-    public string Email { get; set; } = "admin@pragma.edu.az";
+    public string Email { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Şifrə daxil edilməlidir")]
     [DataType(DataType.Password)]

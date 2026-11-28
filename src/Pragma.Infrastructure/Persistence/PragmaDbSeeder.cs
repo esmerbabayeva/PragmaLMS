@@ -119,23 +119,46 @@ public static class PragmaDbSeeder
             }
         }
 
-        // 2. Production (və ya konfiqurasiya olunmuş) Admin hesabı yoxlaması
-        var adminEmail = configuration?["Seed:AdminEmail"];
-        var adminPassword = configuration?["Seed:AdminPassword"];
-
         var envName = environment?.EnvironmentName ?? Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT");
         var isProd = string.Equals(envName, "Production", StringComparison.OrdinalIgnoreCase);
 
-        if (!string.IsNullOrWhiteSpace(adminEmail) && !string.IsNullOrWhiteSpace(adminPassword))
+        // 2. Opsional ilkin Admin bootstrap (yalnız sistemdə heç bir Admin yoxdursa bir dəfə yaradılır)
+        var existingAdmins = await userManager.GetUsersInRoleAsync(UserRoles.Admin);
+        var hasActiveAdmin = existingAdmins?.Any(u => !u.IsDeleted) == true;
+
+        if (!hasActiveAdmin)
         {
-            var adminUser = await EnsureUserAsync(userManager, adminEmail.Trim(), adminPassword, "Admin", "User", UserRoles.Admin);
-            logger.LogInformation("PragmaDbSeeder: Konfiqurasiyadan oxunmuş admin hesabı ({AdminEmail}) uğurla təmin edildi.", adminEmail.Trim());
-        }
-        else if (isProd)
-        {
-            logger.LogWarning("PragmaDbSeeder: Production mühitində admin hesabı üçün 'Seed:AdminEmail' və ya 'Seed:AdminPassword' konfiqurasiyası təyin edilməyib. İlkin admin hesabı yaradılmadı.");
+            var bootstrapEmail = FirstNonEmpty(
+                configuration?["Bootstrap:AdminEmail"],
+                configuration?["BOOTSTRAP_ADMIN_EMAIL"],
+                Environment.GetEnvironmentVariable("BOOTSTRAP_ADMIN_EMAIL"));
+            var bootstrapPassword = FirstNonEmpty(
+                configuration?["Bootstrap:AdminPassword"],
+                configuration?["BOOTSTRAP_ADMIN_PASSWORD"],
+                Environment.GetEnvironmentVariable("BOOTSTRAP_ADMIN_PASSWORD"));
+
+            if (!string.IsNullOrWhiteSpace(bootstrapEmail) && !string.IsNullOrWhiteSpace(bootstrapPassword))
+            {
+                if (bootstrapPassword.Length < 12 || PasswordPolicy.Validate(bootstrapPassword).Count > 0)
+                {
+                    logger.LogError("PragmaDbSeeder: Bootstrap Admin parolu minimum 12 simvol olmalı və şifrə siyasətinə cavab verməlidir. İlkin Admin yaradılmadı.");
+                }
+                else
+                {
+                    var cleanBootstrapEmail = bootstrapEmail.Trim().ToLowerInvariant();
+                    await EnsureUserAsync(userManager, cleanBootstrapEmail, bootstrapPassword, "System", "Admin", UserRoles.Admin);
+                    logger.LogInformation("PragmaDbSeeder: İlkin Admin hesabı ({AdminEmail}) bootstrap konfiqurasiyası ilə yaradıldı.", cleanBootstrapEmail);
+                }
+            }
+            else if (isProd)
+            {
+                logger.LogInformation("PragmaDbSeeder: Production mühitində ilkin Admin bootstrap dəyişənləri təyin edilməyib; hesab yaradılmadı.");
+            }
         }
     }
+
+    private static string? FirstNonEmpty(params string?[] values)
+        => values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
 
     private static async Task SeedDemoAsync(
         AppDbContext context,

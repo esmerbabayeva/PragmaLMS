@@ -19,20 +19,7 @@ public static class JwtKeyValidator
         var isTesting = string.Equals(environmentName, "Testing", StringComparison.OrdinalIgnoreCase);
         if (isTesting) return;
 
-        if (string.IsNullOrWhiteSpace(secretKey))
-        {
-            throw new InvalidOperationException(MissingKeyErrorMessage);
-        }
-
-        if (secretKey.Length < 32)
-        {
-            throw new InvalidOperationException("Jwt:SecretKey ən azı 32 simvol uzunluğunda olmalıdır. 'dotnet user-secrets' və ya 'JWT_SECRET_KEY' mühit dəyişəni ilə təyin edin.");
-        }
-
-        if (secretKey.StartsWith("CHANGE_ME", StringComparison.OrdinalIgnoreCase))
-        {
-            throw new InvalidOperationException("Bütün mühitlərdə (Development daxil) yer tutucu (CHANGE_ME) JWT açarından istifadə qadağandır. 'dotnet user-secrets set \"Jwt:SecretKey\" \"<güclü_açar>\" --project src/Pragma.API' və ya 'JWT_SECRET_KEY' mühit dəyişəni ilə real açar təyin edin.");
-        }
+        ValidateAndGetKey(secretKey, environmentName);
     }
 
     /// <summary>

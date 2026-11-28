@@ -54,7 +54,10 @@ flowchart TD
 
 ---
 
-## 🔑 Test Hesabları və İlkin Məlumatlar (Seed Data)
+## 🔑 Test Hesabları və İlkin Məlumatlar (**Yalnız Development / Demo**)
+
+> [!CAUTION]
+> Bu bölmədəki 6 demo hesab **YALNIZ `Development` və `Testing` mühitləri** üçündür (`Seed:DemoData` + `setup-dev.ps1`). **`Production` mühitində demo hesablar və nümunə məlumatlar avtomatik olaraq deaktiv edilir.** Production-da boş bazaya ilk giriş üçün aşağıdakı *Production Quraşdırma və İlk Admin Bootstrap* bölməsinə baxın.
 
 Sistem `Development` mühitində işə düşdükdə zəngin və real ssenarilərə uyğun seed məlumatları ilə avtomatik təmin olunur:
 
@@ -245,7 +248,7 @@ Yerli inkişaf və işləyən proseslərlə (`7143`, `5298`, `5089`) port toqqu�
    * Kohortların idarə edilməsi, çəkilərin yoxlanışı (sum=100%), tələbə qeydiyyatı və ləğv edilmiş sertifikatların idarə edilməsi göstərilir.
 
 2. **Dəqiqə 1–2: Müəllim Kabineti və Davamiyyət Jurnalı (Port 5298)**
-   * `http://localhost:5298/portal/index.html` açılır, `teacher@pragma.edu.az` ilə 1-kliklə daxil olunur.
+   * `http://localhost:5298/portal/index.html` açılır, Development müəllim hesabı (`teacher@pragma.edu.az`) ilə daxil olunur.
    * Qrup jurnalı açılır: 7 günlük redaktə qaydası serverdə yoxlanılır (7 gündən köhnə tarixə yazmaq istədikdə 403 Forbidden).
    * Quiz sual bankı və fərdi imtahan təyinatı (Assignment) nümayiş etdirilir.
 
@@ -318,7 +321,48 @@ Production mühitində e-poçt təsdiq linklərinin (o cümlədən e-poçt dəyi
 | `Certificates__PublicBaseUrl` | `Certificates:PublicBaseUrl` | Sertifikat QR və ictimai doğrulama əsas URL-i (məs. `https://lms.example.com`) |
 
 > [!NOTE]
-> `Development` mühitində SMTP təyin edilmədikdə təsdiq linki konsola yazılır, lakin sistem e-poçtun real göndərilmədiyini bildirir (`Account.SmtpNotConfigured`). `Production` mühitində heç bir təsdiq tokeni və ya linki loqlara yazılmır.
+> `Development` mühitində SMTP təyin edilmədikdə təsdiq linki konsola yazılır və xəbərdarlıq tipli uğurlu cavab qaytarılır. `Production` mühitində isə SMTP olmadan xəta (`Account.SmtpNotConfigured`) qaytarılır və heç bir təsdiq tokeni/linki loqlara yazılmır.
+
+---
+
+## 🏭 Production Quraşdırma və Təhvil Bələdçisi
+
+`Production` mühitində sistem aşağıdakı sərt təhlükəsizlik siyasətləri ilə işləyir:
+* **Demo seed tam qapalıdır:** `Seed:DemoData` və 6 demo hesab Production-da yaradılmır.
+* **Giriş ekranları təmizdir:** Portal və Admin login səhifələrində heç bir demo doldurma düyməsi, default e-poçt və ya ipucu yoxdur.
+* **Demo Pro upgrade qapalıdır:** `Subscription:AllowDemoUpgrade` Production-da `false`-dur (tələbə özü Pro aktivləşdirə bilməz; Pro abunəliyi Admin MVC paneldə **İstifadəçilər > Pro Ver** ilə təyin olunur).
+* **Scalar / OpenAPI qapalıdır:** `/scalar` və `/openapi/v1.json` `404 Not Found` qaytarır.
+* **Exception gizliliyi:** Gözlənilməz xətalar RFC 7807 `ProblemDetails` (`traceId`) qaytarır; stack trace gizlədilir.
+* **HTTPS, HSTS və Reverse Proxy:** `ForwardedHeaders:Enabled=true` (`appsettings.Production.json`), `UseHsts()` və `UseHttpsRedirection()` aktivdir.
+* **Sağlamlıq yoxlanışı:** API `/health` (DB yoxlaması ilə) və Admin `/health` `200 OK` qaytarır.
+
+### 1. Məcburi Mühit Dəyişənləri (`Environment Variables`)
+
+| Dəyişən | Məcburi | Təsvir |
+| :--- | :---: | :--- |
+| `ASPNETCORE_ENVIRONMENT` | Bəli | `Production` təyin edilməlidir |
+| `ConnectionStrings__DefaultConnection` | Bəli | Production SQL Server bağlantı sətri |
+| `Jwt__SecretKey` | Bəli | Minimum 32 simvolluq kriptoqrafik açar (`CHANGE_ME_*` / yer tutucular tətbiqi dayandırır) |
+| `Cors__AllowedOrigins__0` (və ya `AllowedOrigins__0`) | Bəli | İcazəli frontend / Admin MVC origin-ləri (məs. `https://admin.example.com`) |
+| `AdminPanel__Url` | Tövsiyə | Admin MVC panelinin ictimai URL-i |
+| `BOOTSTRAP_ADMIN_EMAIL` | Opsional (İlk Admin) | Boş bazada sistemdə **heç bir Admin yoxdursa** bir dəfə ilk Admin hesabını yaradır |
+| `BOOTSTRAP_ADMIN_PASSWORD` | Opsional (İlk Admin) | İlk Admin parolu (**minimum 12 simvol** + şifrə siyasəti; defoltu yoxdur, loqa yazılmır) |
+| `Subscription__AllowDemoUpgrade` | Xeyr | Production-da default `false` qalmalıdır |
+| `ApiSettings__BaseUrl` *(Admin MVC)* | Bəli | `Pragma.Admin` konteynerinin `Pragma.API`-yə çatacağı ünvan (məs. `http://pragma-api:8080/api/`) |
+
+> [!IMPORTANT]
+> **İlk Admin Bootstrap Qaydası:** `BOOTSTRAP_ADMIN_EMAIL` və `BOOTSTRAP_ADMIN_PASSWORD` yalnız verilənlər bazasında **heç bir `Admin` istifadəçi olmadıqda** tətbiqin başlanğıcında **bir dəfə** Admin yaradır. İlk Admin yarandıqdan və ya yeni müəllim/admin əlavə edildikdən sonra bu dəyişənləri mühitdən silməyiniz tövsiyə olunur.
+
+### 2. Docker Compose ilə Production Başlatma
+1. `.env` faylını real istehsal sirləri ilə hazırlayın (git-ə əlavə etməyin) və `ASPNETCORE_ENVIRONMENT=Production`, `SEED_DEMO_DATA=false`, `ALLOW_DEMO_UPGRADE=false` dəyərlərini təmin edin.
+2. Konteynerləri qaldırın:
+   ```powershell
+   docker compose up -d --build
+   ```
+3. İşlək vəziyyəti yoxlayın:
+   ```powershell
+   curl https://localhost/health
+   ```
 
 ---
 
