@@ -8,7 +8,8 @@ public record AdminAccountProfileDto(
     string LastName,
     string FullName,
     string? PhoneNumber,
-    string? Bio
+    string? Bio,
+    string? AvatarUrl = null
 );
 
 // Admin profil yeniləmə

@@ -22,6 +22,7 @@ public class AccountService : IAccountService
     private readonly IConfiguration _configuration;
     private readonly ILogger<AccountService> _logger;
     private readonly IHostEnvironment? _env;
+    private readonly IAvatarStorageService? _avatarStorage;
 
     public AccountService(
         UserManager<ApplicationUser> userManager,
@@ -31,7 +32,8 @@ public class AccountService : IAccountService
         ICertificatePublicSettings publicSettings,
         IConfiguration configuration,
         ILogger<AccountService> logger,
-        IHostEnvironment? env = null)
+        IHostEnvironment? env = null,
+        IAvatarStorageService? avatarStorage = null)
     {
         _userManager = userManager;
         _tokenService = tokenService;
@@ -41,6 +43,7 @@ public class AccountService : IAccountService
         _configuration = configuration;
         _logger = logger;
         _env = env;
+        _avatarStorage = avatarStorage;
     }
 
     public async Task<Result<AccountProfileDto>> GetProfileAsync(
@@ -429,8 +432,89 @@ public class AccountService : IAccountService
         return Result<bool>.Success(true);
     }
 
+    public async Task<Result<AvatarUpdatedDto>> UploadAvatarAsync(
+        Guid userId, Stream content, CancellationToken ct = default)
+    {
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+        if (user == null || user.IsDeleted || !user.IsActive)
+            return Result<AvatarUpdatedDto>.Failure(
+                Error.NotFound("Account.UserNotFound", "İstifadəçi tapılmadı."));
+
+        if (_avatarStorage == null)
+            return Result<AvatarUpdatedDto>.Failure(
+                Error.Failure("Account.AvatarStorageUnavailable", "Profil şəkli saxlama xidməti konfiqurasiya edilməyib."));
+
+        var saveResult = await _avatarStorage.SaveAvatarAsync(content, ct);
+        if (!saveResult.IsSuccess)
+            return Result<AvatarUpdatedDto>.Failure(saveResult.Error!);
+
+        var newFileName = saveResult.Value!;
+        var oldFileName = user.AvatarPath;
+        var avatarUrl = $"/media/avatars/{newFileName}";
+
+        user.AvatarPath = newFileName;
+        user.ProfilePictureUrl = avatarUrl;
+        user.UpdatedAtUtc = DateTime.UtcNow;
+
+        var updateResult = await _userManager.UpdateAsync(user);
+        if (!updateResult.Succeeded)
+        {
+            await _avatarStorage.DeleteAvatarAsync(newFileName, ct);
+            var msg = string.Join("; ", updateResult.Errors.Select(e => e.Description));
+            return Result<AvatarUpdatedDto>.Failure(Error.Validation("Account.AvatarUpdateFailed", msg));
+        }
+
+        if (!string.IsNullOrWhiteSpace(oldFileName) &&
+            !string.Equals(oldFileName, newFileName, StringComparison.Ordinal))
+        {
+            await _avatarStorage.DeleteAvatarAsync(oldFileName, ct);
+        }
+
+        await _auditLogService.LogAsync(
+            userId, user.Email, "AvatarUpdated", "ApplicationUser", userId.ToString(),
+            $"Profil şəkli yeniləndi: {user.Email}", cancellationToken: ct);
+
+        return Result<AvatarUpdatedDto>.Success(new AvatarUpdatedDto(avatarUrl));
+    }
+
+    public async Task<Result<bool>> DeleteAvatarAsync(Guid userId, CancellationToken ct = default)
+    {
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+        if (user == null || user.IsDeleted || !user.IsActive)
+            return Result<bool>.Failure(
+                Error.NotFound("Account.UserNotFound", "İstifadəçi tapılmadı."));
+
+        var oldFileName = user.AvatarPath;
+        user.AvatarPath = null;
+        user.ProfilePictureUrl = null;
+        user.UpdatedAtUtc = DateTime.UtcNow;
+
+        var updateResult = await _userManager.UpdateAsync(user);
+        if (!updateResult.Succeeded)
+        {
+            var msg = string.Join("; ", updateResult.Errors.Select(e => e.Description));
+            return Result<bool>.Failure(Error.Validation("Account.AvatarDeleteFailed", msg));
+        }
+
+        if (_avatarStorage != null && !string.IsNullOrWhiteSpace(oldFileName))
+        {
+            await _avatarStorage.DeleteAvatarAsync(oldFileName, ct);
+        }
+
+        await _auditLogService.LogAsync(
+            userId, user.Email, "AvatarDeleted", "ApplicationUser", userId.ToString(),
+            $"Profil şəkli silindi: {user.Email}", cancellationToken: ct);
+
+        return Result<bool>.Success(true);
+    }
+
     private static AccountProfileDto MapToDto(ApplicationUser user, IList<string> roles)
-        => new(
+    {
+        var avatarUrl = !string.IsNullOrWhiteSpace(user.AvatarPath)
+            ? $"/media/avatars/{user.AvatarPath}"
+            : user.ProfilePictureUrl;
+
+        return new(
             Id: user.Id,
             Email: user.Email ?? string.Empty,
             FirstName: user.FirstName,
@@ -438,7 +522,7 @@ public class AccountService : IAccountService
             FullName: user.FullName,
             PhoneNumber: user.PhoneNumber,
             Bio: user.Bio,
-            ProfilePictureUrl: user.ProfilePictureUrl,
+            ProfilePictureUrl: avatarUrl,
             PreferredLanguage: user.PreferredLanguage,
             ThemePreference: user.ThemePreference,
             Roles: roles,
@@ -446,5 +530,7 @@ public class AccountService : IAccountService
             IsPro: user.IsProActive,
             ProExpiresAtUtc: user.ProExpiresAtUtc,
             CreatedAtUtc: user.CreatedAtUtc,
-            PendingEmail: user.PendingEmail);
+            PendingEmail: user.PendingEmail,
+            AvatarUrl: avatarUrl);
+    }
 }

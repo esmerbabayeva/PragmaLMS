@@ -31,6 +31,7 @@ public class ApplicationUser : IdentityUser<Guid>
     public string? PreferredLanguage { get; set; }   // "az" | "en" | "ru"
     public string? ThemePreference { get; set; }     // "light" | "dark" | "system"
     public string? PendingEmail { get; set; }        // max 256 chars, confirmed on email link
+    public string? AvatarPath { get; set; }          // server-generated GUID + ext
 
     public string FullName => $"{FirstName} {LastName}".Trim();
 }

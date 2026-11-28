@@ -41,6 +41,8 @@ public class ExceptionHandlingMiddleware
 
         var (statusCode, title, defaultDetail) = exception switch
         {
+            BadHttpRequestException badReq => ((HttpStatusCode)badReq.StatusCode, "Sorğu qəbul olunmadı.", badReq.StatusCode == StatusCodes.Status413PayloadTooLarge ? "Göndərilən fayl ölçüsü icazə verilən limiti aşır." : "Sorğu formatı yanlışdır."),
+            InvalidDataException => (HttpStatusCode.BadRequest, "Göndərilən məlumat etibarsızdır.", "Form və ya fayl ölçüsü tələblərə uyğun deyil."),
             KeyNotFoundException => (HttpStatusCode.NotFound, "Axtarılan resurs tapılmadı.", "Müraciət olunan resurs sistemdə mövcud deyil."),
             UnauthorizedAccessException => (HttpStatusCode.Unauthorized, "Giriş icazəsi yoxdur.", "Bu əməliyyatı icra etmək üçün icazəniz yoxdur."),
             ArgumentException => (HttpStatusCode.BadRequest, "Daxil edilən parametr yanlışdır.", "Daxil edilən parametr tələblərə uyğun deyil."),

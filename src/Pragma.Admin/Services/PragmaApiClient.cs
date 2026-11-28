@@ -653,6 +653,71 @@ public class PragmaApiClient : IPragmaApiClient
         }
     }
 
+    public async Task<(string? AvatarUrl, string? ErrorMessage)> UploadMyAvatarAsync(
+        Stream content, string fileName, string contentType, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        using var form = new MultipartFormDataContent();
+        using var streamContent = new StreamContent(content);
+        if (!string.IsNullOrWhiteSpace(contentType))
+        {
+            streamContent.Headers.TryAddWithoutValidation("Content-Type", contentType);
+        }
+        form.Add(streamContent, "file", string.IsNullOrWhiteSpace(fileName) ? "avatar.png" : Path.GetFileName(fileName));
+
+        var response = await _httpClient.PostAsync("account/avatar", form, ct);
+        if (!response.IsSuccessStatusCode)
+        {
+            var err = await ExtractErrorMessageAsync(response, "Profil şəkli yüklənə bilmədi.", ct);
+            return (null, err);
+        }
+
+        var json = await response.Content.ReadAsStringAsync(ct);
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.TryGetProperty("avatarUrl", out var prop))
+                return (prop.GetString(), null);
+        }
+        catch
+        {
+            // ignore parse fallback
+        }
+
+        return (null, null);
+    }
+
+    public async Task<(bool Success, string? ErrorMessage)> DeleteMyAvatarAsync(CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var response = await _httpClient.DeleteAsync("account/avatar", ct);
+        if (response.IsSuccessStatusCode)
+            return (true, null);
+
+        var err = await ExtractErrorMessageAsync(response, "Profil şəkli silinə bilmədi.", ct);
+        return (false, err);
+    }
+
+    public async Task<(byte[] Bytes, string ContentType)?> GetAvatarBytesAsync(string avatarUrl, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(avatarUrl) || _httpClient.BaseAddress == null)
+            return null;
+
+        if (!avatarUrl.StartsWith("/media/avatars/", StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        var origin = new Uri(_httpClient.BaseAddress.GetLeftPart(UriPartial.Authority));
+        var targetUri = new Uri(origin, avatarUrl);
+
+        var response = await _httpClient.GetAsync(targetUri, ct);
+        if (!response.IsSuccessStatusCode)
+            return null;
+
+        var bytes = await response.Content.ReadAsByteArrayAsync(ct);
+        var contentType = response.Content.Headers.ContentType?.MediaType ?? "application/octet-stream";
+        return (bytes, contentType);
+    }
+
     private static async Task<string> ExtractErrorMessageAsync(HttpResponseMessage response, string fallback, CancellationToken ct)
     {
         var raw = await response.Content.ReadAsStringAsync(ct);

@@ -650,7 +650,18 @@ window.PragmaI18n.ru = {
     acc_toast_email_resent: "Ссылка подтверждения отправлена повторно.",
     acc_toast_email_cancelled: "Ожидающее изменение эл. почты отменено.",
     acc_toast_email_dev_console: "SMTP не настроен (Development): ссылка подтверждения записана в консоль сервера.",
-    acc_err_smtp_not_configured: "SMTP не настроен; письмо подтверждения не может быть отправлено."
+    acc_err_smtp_not_configured: "SMTP не настроен; письмо подтверждения не может быть отправлено.",
+    acc_avatar_title: "Фото профиля",
+    acc_avatar_hint: "JPG, PNG или WebP (макс. 2 МБ)",
+    acc_avatar_upload: "Загрузить фото",
+    acc_avatar_uploading: "Загрузка...",
+    acc_avatar_delete: "Удалить фото",
+    acc_avatar_deleting: "Удаление...",
+    acc_toast_avatar_uploaded: "Фото профиля обновлено.",
+    acc_toast_avatar_deleted: "Фото профиля удалено.",
+    acc_err_avatar_type: "Допускаются только изображения JPG, PNG или WebP.",
+    acc_err_avatar_size: "Размер изображения не должен превышать 2 МБ.",
+    acc_err_avatar_failed: "Не удалось обновить фото профиля."
 };
 
 window.PragmaBadgeI18n = window.PragmaBadgeI18n || {};

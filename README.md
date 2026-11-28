@@ -197,6 +197,7 @@ Yerli inkişaf və işləyən proseslərlə (`7143`, `5298`, `5089`) port toqqu�
 * **API Host Portu:** `8081` (Konteyner daxili: `8080`)
 * **Admin Host Portu:** `8082` (Konteyner daxili: `8080`)
 * **SQL Server:** `1433` (Konteyner daxili: `1433`, `mssql_data` qalıcı volume ilə)
+* **Avatar Saxlama Qovluğu:** `pragma_avatars` qalıcı Docker volume-u `/app/avatars` (`Storage__AvatarsPath`) ünvanına bağlanır ki, konteyner yenidən qurulanda profil şəkilləri itməsin.
 
 ### Addım-addım Təlimat:
 

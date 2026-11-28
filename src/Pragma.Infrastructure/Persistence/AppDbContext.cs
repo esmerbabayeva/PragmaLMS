@@ -484,6 +484,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
         builder.Entity<ApplicationUser>(entity =>
         {
             entity.Property(u => u.PendingEmail).HasMaxLength(256);
+            entity.Property(u => u.AvatarPath).HasMaxLength(256);
         });
 
         // 6. BaseEntity RowVersion (Optimistic Concurrency)

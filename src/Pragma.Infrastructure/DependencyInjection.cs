@@ -126,6 +126,7 @@ public static class DependencyInjection
         services.AddScoped<ICertificateGenerator, QuestPdfCertificateGenerator>();
         services.AddScoped<ICertificatePublicSettings, CertificatePublicSettings>();
         services.AddScoped<IFileStorage, LocalFileStorage>();
+        services.AddSingleton<IAvatarStorageService, LocalAvatarStorageService>();
         services.AddScoped<IOtpService, OtpService>();
         services.AddScoped<IGoogleTokenValidator, GoogleTokenValidator>();
         services.AddScoped<IEmailSender, SmtpEmailSender>();

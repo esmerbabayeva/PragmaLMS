@@ -352,4 +352,47 @@ public class AdminProfileMvcIntegrationTests : IClassFixture<AdminMvcWebApplicat
         }));
         pwRes.StatusCode.Should().Be(HttpStatusCode.Redirect);
     }
+
+    [Fact]
+    public async Task Profile_AuthenticatedAdmin_CanUploadViewAndDeleteAvatar()
+    {
+        var adminId = Guid.NewGuid();
+        var profile = new AdminAccountProfileDto(
+            adminId, "admin@pragma.edu.az", "Admin", "Super", "Admin Super", null, null, "/media/avatars/test-admin.png");
+
+        _factory.ApiClientMock.Setup(x => x.GetMyProfileAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(profile);
+        _factory.ApiClientMock.Setup(x => x.UploadMyAvatarAsync(
+                It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(("/media/avatars/new-admin.png", null));
+        _factory.ApiClientMock.Setup(x => x.GetAvatarBytesAsync("/media/avatars/test-admin.png", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }, "image/png"));
+        _factory.ApiClientMock.Setup(x => x.DeleteMyAvatarAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync((true, null));
+
+        var client = await CreateAuthenticatedAdminClientAsync();
+        var getProfile = await client.GetAsync("/Profile");
+        getProfile.StatusCode.Should().Be(HttpStatusCode.OK);
+        var csrf = ExtractAntiForgeryToken(await getProfile.Content.ReadAsStringAsync());
+
+        using var form = new MultipartFormDataContent();
+        var png = new ByteArrayContent([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+        png.Headers.ContentType = MediaTypeHeaderValue.Parse("image/png");
+        form.Add(png, "avatarFile", "admin.png");
+        form.Add(new StringContent(csrf), "__RequestVerificationToken");
+
+        var uploadRes = await client.PostAsync("/Profile/UploadAvatar", form);
+        uploadRes.StatusCode.Should().Be(HttpStatusCode.Redirect);
+
+        var avatarRes = await client.GetAsync("/Profile/Avatar");
+        avatarRes.StatusCode.Should().Be(HttpStatusCode.OK);
+        avatarRes.Headers.TryGetValues("X-Content-Type-Options", out var nosniff).Should().BeTrue();
+        nosniff!.Should().Contain("nosniff");
+
+        var deleteRes = await client.PostAsync("/Profile/DeleteAvatar", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = csrf
+        }));
+        deleteRes.StatusCode.Should().Be(HttpStatusCode.Redirect);
+    }
 }

@@ -176,4 +176,72 @@ public class ProfileController : Controller
         TempData["Success"] = "Şifrə uğurla dəyişdirildi. Cari sessiyanız aktiv qaldı, digər bütün sessiyalar sonlandırıldı.";
         return RedirectToAction("Index", null, "password");
     }
+
+    // GET /Profile/Avatar
+    [HttpGet]
+    public async Task<IActionResult> Avatar(CancellationToken ct)
+    {
+        var profile = await _apiClient.GetMyProfileAsync(ct);
+        if (profile == null || string.IsNullOrWhiteSpace(profile.AvatarUrl))
+            return NotFound();
+
+        var media = await _apiClient.GetAvatarBytesAsync(profile.AvatarUrl, ct);
+        if (media == null || media.Value.Bytes.Length == 0)
+            return NotFound();
+
+        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        Response.Headers["Cache-Control"] = "no-store";
+        return File(media.Value.Bytes, media.Value.ContentType);
+    }
+
+    // POST /Profile/UploadAvatar
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [RequestSizeLimit(2 * 1024 * 1024 + 65536)]
+    public async Task<IActionResult> UploadAvatar(IFormFile? avatarFile, CancellationToken ct)
+    {
+        if (avatarFile == null || avatarFile.Length <= 0)
+        {
+            TempData["Error"] = "Zəhmət olmasa JPG, PNG və ya WebP formatında şəkil seçin.";
+            return RedirectToAction("Index");
+        }
+
+        if (avatarFile.Length > 2 * 1024 * 1024)
+        {
+            TempData["Error"] = "Şəkil ölçüsü maksimum 2 MB ola bilər.";
+            return RedirectToAction("Index");
+        }
+
+        await using var stream = avatarFile.OpenReadStream();
+        var (avatarUrl, err) = await _apiClient.UploadMyAvatarAsync(
+            stream,
+            avatarFile.FileName,
+            avatarFile.ContentType,
+            ct);
+
+        if (string.IsNullOrWhiteSpace(avatarUrl))
+        {
+            TempData["Error"] = err ?? "Profil şəkli yüklənə bilmədi.";
+            return RedirectToAction("Index");
+        }
+
+        TempData["Success"] = "Profil şəkli uğurla yeniləndi.";
+        return RedirectToAction("Index");
+    }
+
+    // POST /Profile/DeleteAvatar
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteAvatar(CancellationToken ct)
+    {
+        var (ok, err) = await _apiClient.DeleteMyAvatarAsync(ct);
+        if (!ok)
+        {
+            TempData["Error"] = err ?? "Profil şəkli silinə bilmədi.";
+            return RedirectToAction("Index");
+        }
+
+        TempData["Success"] = "Profil şəkli silindi.";
+        return RedirectToAction("Index");
+    }
 }

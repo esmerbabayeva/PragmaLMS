@@ -99,8 +99,13 @@ public class AdminApiClientRouteParityTests : IClassFixture<CustomWebApplication
         await client.GetMyProfileAsync();
         await client.UpdateMyProfileAsync(new AdminUpdateProfileRequest("Test", "Admin", null, null));
         await client.ChangeMyPasswordAsync(new AdminChangePasswordRequest("OldPass1!", "NewPass2!", "NewPass2!"));
+        using (var avatarStream = new MemoryStream([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]))
+        {
+            await client.UploadMyAvatarAsync(avatarStream, "avatar.png", "image/png");
+        }
+        await client.DeleteMyAvatarAsync();
 
-        recordedRequests.Count.Should().Be(49);
+        recordedRequests.Count.Should().Be(51);
 
         using var scope = _factory.Services.CreateScope();
         var endpointSource = scope.ServiceProvider.GetRequiredService<EndpointDataSource>();

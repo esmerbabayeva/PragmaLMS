@@ -650,7 +650,18 @@ window.PragmaI18n.az = {
     acc_toast_email_resent: "Təsdiq linki yenidən göndərildi.",
     acc_toast_email_cancelled: "Gözləyən e-poçt dəyişikliyi ləğv edildi.",
     acc_toast_email_dev_console: "SMTP konfiqurasiya edilməyib (Development): təsdiq linki server konsoluna yazıldı.",
-    acc_err_smtp_not_configured: "SMTP xidməti konfiqurasiya edilməyib; təsdiq e-poçtu göndərilə bilmədi."
+    acc_err_smtp_not_configured: "SMTP xidməti konfiqurasiya edilməyib; təsdiq e-poçtu göndərilə bilmədi.",
+    acc_avatar_title: "Profil şəkli",
+    acc_avatar_hint: "JPG, PNG və ya WebP (maks. 2 MB)",
+    acc_avatar_upload: "Şəkil yüklə",
+    acc_avatar_uploading: "Yüklənir...",
+    acc_avatar_delete: "Şəkli sil",
+    acc_avatar_deleting: "Silinir...",
+    acc_toast_avatar_uploaded: "Profil şəkli yeniləndi.",
+    acc_toast_avatar_deleted: "Profil şəkli silindi.",
+    acc_err_avatar_type: "Yalnız JPG, PNG və ya WebP formatında şəkillər seçilə bilər.",
+    acc_err_avatar_size: "Şəkil ölçüsü maksimum 2 MB ola bilər.",
+    acc_err_avatar_failed: "Profil şəkli yenilənə bilmədi."
 };
 
 window.PragmaBadgeI18n = window.PragmaBadgeI18n || {};

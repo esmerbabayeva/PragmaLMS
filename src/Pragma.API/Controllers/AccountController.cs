@@ -290,6 +290,57 @@ public class AccountController : BaseApiController
         return HandleResult(result);
     }
 
+    /// <summary>
+    /// İstifadəçinin profil şəklini yükləyir və ya yeniləyir (JPG, PNG, WebP, maksimum 2 MB).
+    /// </summary>
+    [HttpPost("avatar")]
+    [EnableRateLimiting("auth")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(2 * 1024 * 1024 + 65536)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 2 * 1024 * 1024 + 65536)]
+    [ProducesResponseType(typeof(AvatarUpdatedDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status413PayloadTooLarge)]
+    public async Task<ActionResult<AvatarUpdatedDto>> UploadAvatar(IFormFile? file, CancellationToken ct)
+    {
+        var userId = _currentUserService.UserId;
+        if (!userId.HasValue)
+            return HandleResult(Result<AvatarUpdatedDto>.Failure(
+                Error.Unauthorized("Account.Unauthorized", "İstifadəçi təsdiqlənməyib.")));
+
+        var uploadedFile = file ?? (Request.HasFormContentType ? Request.Form.Files.FirstOrDefault() : null);
+        if (uploadedFile == null || uploadedFile.Length <= 0)
+            return HandleResult(Result<AvatarUpdatedDto>.Failure(
+                Error.Validation("Avatar.Empty", "Şəkil faylı seçilməyib və ya boşdur.")));
+
+        if (uploadedFile.Length > 2 * 1024 * 1024)
+            return HandleResult(Result<AvatarUpdatedDto>.Failure(
+                Error.Validation("Avatar.TooLarge", "Şəkil ölçüsü maksimum 2 MB ola bilər.")));
+
+        await using var stream = uploadedFile.OpenReadStream();
+        var result = await _accountService.UploadAvatarAsync(userId.Value, stream, ct);
+        return HandleResult(result);
+    }
+
+    /// <summary>
+    /// İstifadəçinin profil şəklini silir.
+    /// </summary>
+    [HttpDelete("avatar")]
+    [EnableRateLimiting("auth")]
+    [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<bool>> DeleteAvatar(CancellationToken ct)
+    {
+        var userId = _currentUserService.UserId;
+        if (!userId.HasValue)
+            return HandleResult(Result<bool>.Failure(
+                Error.Unauthorized("Account.Unauthorized", "İstifadəçi təsdiqlənməyib.")));
+
+        var result = await _accountService.DeleteAvatarAsync(userId.Value, ct);
+        return HandleResult(result);
+    }
+
     private bool AcceptsJson()
     {
         var accept = Request.Headers.Accept.ToString();

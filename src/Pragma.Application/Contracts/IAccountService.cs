@@ -49,4 +49,13 @@ public interface IAccountService
     Task<Result<bool>> LogoutAllDevicesAsync(
         Guid userId,
         CancellationToken ct = default);
+
+    Task<Result<AvatarUpdatedDto>> UploadAvatarAsync(
+        Guid userId,
+        Stream content,
+        CancellationToken ct = default);
+
+    Task<Result<bool>> DeleteAvatarAsync(
+        Guid userId,
+        CancellationToken ct = default);
 }

@@ -650,7 +650,18 @@ window.PragmaI18n.en = {
     acc_toast_email_resent: "Confirmation link resent.",
     acc_toast_email_cancelled: "Pending email change cancelled.",
     acc_toast_email_dev_console: "SMTP is not configured (Development): confirmation link logged to server console.",
-    acc_err_smtp_not_configured: "SMTP is not configured; confirmation email could not be sent."
+    acc_err_smtp_not_configured: "SMTP is not configured; confirmation email could not be sent.",
+    acc_avatar_title: "Profile picture",
+    acc_avatar_hint: "JPG, PNG or WebP (max 2 MB)",
+    acc_avatar_upload: "Upload photo",
+    acc_avatar_uploading: "Uploading...",
+    acc_avatar_delete: "Remove photo",
+    acc_avatar_deleting: "Removing...",
+    acc_toast_avatar_uploaded: "Profile picture updated.",
+    acc_toast_avatar_deleted: "Profile picture removed.",
+    acc_err_avatar_type: "Only JPG, PNG, or WebP images are allowed.",
+    acc_err_avatar_size: "Image size must not exceed 2 MB.",
+    acc_err_avatar_failed: "Failed to update profile picture."
 };
 
 window.PragmaBadgeI18n = window.PragmaBadgeI18n || {};

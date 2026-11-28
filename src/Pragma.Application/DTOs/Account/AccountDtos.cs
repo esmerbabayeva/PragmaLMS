@@ -17,8 +17,11 @@ public record AccountProfileDto(
     bool IsPro,
     DateTime? ProExpiresAtUtc,
     DateTime CreatedAtUtc,
-    string? PendingEmail = null
+    string? PendingEmail = null,
+    string? AvatarUrl = null
 );
+
+public record AvatarUpdatedDto(string AvatarUrl);
 
 // PUT /api/v1/account/profile
 public record UpdateProfileRequest(

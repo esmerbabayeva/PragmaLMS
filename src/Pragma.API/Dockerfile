@@ -32,6 +32,7 @@ USER root
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 
 COPY --from=build /app/publish .
+RUN mkdir -p /app/avatars && chown -R $APP_UID:$APP_UID /app/avatars
 USER $APP_UID
 
 ENTRYPOINT ["dotnet", "Pragma.API.dll"]

@@ -267,8 +267,9 @@
             <template x-if="token">
                 <div class="flex items-center justify-between p-2 rounded-xl bg-white border border-neutral-200 dark:bg-neutral-900/60 dark:border-neutral-800/80 shadow-xs">
                     <div class="flex items-center gap-2.5 truncate">
-                        <div class="w-8 h-8 rounded-full bg-blue-600 text-white font-bold flex items-center justify-center text-xs shadow-sm font-mono shrink-0" :title="userEmail">
-                            <span x-text="userFullName ? userFullName[0].toUpperCase() : (userEmail ? userEmail[0].toUpperCase() : 'U')">U</span>
+                        <div class="w-8 h-8 rounded-full bg-blue-600 text-white font-bold flex items-center justify-center text-xs shadow-sm font-mono shrink-0 overflow-hidden" :title="userEmail">
+                            <img x-show="userAvatarUrl" :src="userAvatarUrl" :alt="userFullName || userEmail" class="w-full h-full object-cover" />
+                            <span x-show="!userAvatarUrl" x-text="getUserInitials()">U</span>
                         </div>
                         <div class="truncate">
                             <div class="text-xs font-bold text-neutral-900 dark:text-white truncate" x-text="userFullName || userEmail">Əsmər Babayeva</div>
@@ -384,6 +385,15 @@
                             </button>
                         </template>
                     </div>
+                </template>
+
+                <template x-if="token">
+                    <button type="button" @click="openAccountSettings('profile')" class="flex items-center gap-2 rounded-full p-0.5 border border-neutral-200 dark:border-neutral-700 hover:border-blue-500 transition cursor-pointer shrink-0" :title="t('account_settings_title')">
+                        <span class="w-8 h-8 rounded-full bg-blue-600 text-white font-bold flex items-center justify-center text-xs font-mono overflow-hidden">
+                            <img x-show="userAvatarUrl" :src="userAvatarUrl" :alt="userFullName || userEmail" class="w-full h-full object-cover" />
+                            <span x-show="!userAvatarUrl" x-text="getUserInitials()">U</span>
+                        </span>
+                    </button>
                 </template>
 
                 <template x-if="!token">
@@ -2654,6 +2664,34 @@
             <div class="p-5 overflow-y-auto space-y-5 flex-1">
                 <!-- TAB 1: PROFIL -->
                 <div x-show="accountTab === 'profile'" class="space-y-4">
+                    <!-- Profil Şəkli (Avatar) -->
+                    <div class="p-3.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/50 space-y-2.5">
+                        <div class="flex flex-wrap items-center gap-3.5">
+                            <div class="w-16 h-16 rounded-full bg-blue-600 text-white font-bold flex items-center justify-center text-lg font-mono shrink-0 overflow-hidden border border-neutral-200 dark:border-neutral-700 shadow-xs">
+                                <img x-show="userAvatarUrl" :src="userAvatarUrl" :alt="userFullName || userEmail" class="w-full h-full object-cover" />
+                                <span x-show="!userAvatarUrl" x-text="getUserInitials()">U</span>
+                            </div>
+                            <div class="min-w-0 flex-1 space-y-1.5">
+                                <div class="text-xs font-semibold text-neutral-800 dark:text-neutral-200" x-text="t('acc_avatar_title')">Profil şəkli</div>
+                                <div class="text-[11px] text-neutral-500 dark:text-neutral-400" x-text="t('acc_avatar_hint')">JPG, PNG və ya WebP (maks. 2 MB)</div>
+                                <div class="flex flex-wrap items-center gap-2 pt-0.5">
+                                    <input type="file" x-ref="avatarInput" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" @change="uploadAvatar($event)" class="hidden" />
+                                    <button type="button" @click="$refs.avatarInput.click()" :disabled="avatarUploading || accountSaving || accountLoading"
+                                            class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-[11px] font-semibold transition cursor-pointer">
+                                        <span x-show="!avatarUploading" x-text="t('acc_avatar_upload')">Şəkil yüklə</span>
+                                        <span x-show="avatarUploading" x-text="t('acc_avatar_uploading')">Yüklənir...</span>
+                                    </button>
+                                    <button type="button" x-show="userAvatarUrl" @click="deleteAvatar()" :disabled="avatarUploading || accountSaving || accountLoading"
+                                            class="px-3 py-1.5 rounded-lg border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-50 text-[11px] font-semibold transition cursor-pointer">
+                                        <span x-show="!avatarUploading" x-text="t('acc_avatar_delete')">Şəkli sil</span>
+                                        <span x-show="avatarUploading" x-text="t('acc_avatar_deleting')">Silinir...</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <p x-show="avatarError" class="text-[11px] text-rose-500 font-medium" x-text="avatarError"></p>
+                    </div>
+
                     <form @submit.prevent="saveAccountProfile()" class="space-y-3.5">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
@@ -3750,6 +3788,9 @@
                 userId: localStorage.getItem('pragma-user-id') || '',
                 userEmail: localStorage.getItem('pragma-user-email') || '',
                 userFullName: localStorage.getItem('pragma-user-fullname') || '',
+                userAvatarUrl: localStorage.getItem('pragma-user-avatar') || '',
+                avatarUploading: false,
+                avatarError: '',
                 userRoles: JSON.parse(localStorage.getItem('pragma-user-roles') || '[]'),
                 get isAdmin() { return this.userRoles.includes('Admin'); },
                 get isInstructor() { return this.userRoles.includes('Instructor'); },
@@ -4674,7 +4715,18 @@
                         "acc_toast_email_resent": "Təsdiq linki yenidən göndərildi.",
                         "acc_toast_email_cancelled": "Gözləyən e-poçt dəyişikliyi ləğv edildi.",
                         "acc_toast_email_dev_console": "SMTP konfiqurasiya edilməyib (Development): təsdiq linki server konsoluna yazıldı.",
-                        "acc_err_smtp_not_configured": "SMTP xidməti konfiqurasiya edilməyib; təsdiq e-poçtu göndərilə bilmədi."
+                        "acc_err_smtp_not_configured": "SMTP xidməti konfiqurasiya edilməyib; təsdiq e-poçtu göndərilə bilmədi.",
+                        "acc_avatar_title": "Profil şəkli",
+                        "acc_avatar_hint": "JPG, PNG və ya WebP (maks. 2 MB)",
+                        "acc_avatar_upload": "Şəkil yüklə",
+                        "acc_avatar_uploading": "Yüklənir...",
+                        "acc_avatar_delete": "Şəkli sil",
+                        "acc_avatar_deleting": "Silinir...",
+                        "acc_toast_avatar_uploaded": "Profil şəkli yeniləndi.",
+                        "acc_toast_avatar_deleted": "Profil şəkli silindi.",
+                        "acc_err_avatar_type": "Yalnız JPG, PNG və ya WebP formatında şəkillər seçilə bilər.",
+                        "acc_err_avatar_size": "Şəkil ölçüsü maksimum 2 MB ola bilər.",
+                        "acc_err_avatar_failed": "Profil şəkli yenilənə bilmədi."
                     },
                     en: {
                         "account_settings_title": "Account Settings",
@@ -5327,7 +5379,18 @@
                         "acc_toast_email_resent": "Confirmation link resent.",
                         "acc_toast_email_cancelled": "Pending email change cancelled.",
                         "acc_toast_email_dev_console": "SMTP is not configured (Development): confirmation link logged to server console.",
-                        "acc_err_smtp_not_configured": "SMTP is not configured; confirmation email could not be sent."
+                        "acc_err_smtp_not_configured": "SMTP is not configured; confirmation email could not be sent.",
+                        "acc_avatar_title": "Profile picture",
+                        "acc_avatar_hint": "JPG, PNG or WebP (max 2 MB)",
+                        "acc_avatar_upload": "Upload photo",
+                        "acc_avatar_uploading": "Uploading...",
+                        "acc_avatar_delete": "Remove photo",
+                        "acc_avatar_deleting": "Removing...",
+                        "acc_toast_avatar_uploaded": "Profile picture updated.",
+                        "acc_toast_avatar_deleted": "Profile picture removed.",
+                        "acc_err_avatar_type": "Only JPG, PNG, or WebP images are allowed.",
+                        "acc_err_avatar_size": "Image size must not exceed 2 MB.",
+                        "acc_err_avatar_failed": "Failed to update profile picture."
                     },
                     ru: {
                         "account_settings_title": "Настройки аккаунта",
@@ -5980,7 +6043,18 @@
                         "acc_toast_email_resent": "Ссылка подтверждения отправлена повторно.",
                         "acc_toast_email_cancelled": "Ожидающее изменение эл. почты отменено.",
                         "acc_toast_email_dev_console": "SMTP не настроен (Development): ссылка подтверждения записана в консоль сервера.",
-                        "acc_err_smtp_not_configured": "SMTP не настроен; письмо подтверждения не может быть отправлено."
+                        "acc_err_smtp_not_configured": "SMTP не настроен; письмо подтверждения не может быть отправлено.",
+                        "acc_avatar_title": "Фото профиля",
+                        "acc_avatar_hint": "JPG, PNG или WebP (макс. 2 МБ)",
+                        "acc_avatar_upload": "Загрузить фото",
+                        "acc_avatar_uploading": "Загрузка...",
+                        "acc_avatar_delete": "Удалить фото",
+                        "acc_avatar_deleting": "Удаление...",
+                        "acc_toast_avatar_uploaded": "Фото профиля обновлено.",
+                        "acc_toast_avatar_deleted": "Фото профиля удалено.",
+                        "acc_err_avatar_type": "Допускаются только изображения JPG, PNG или WebP.",
+                        "acc_err_avatar_size": "Размер изображения не должен превышать 2 МБ.",
+                        "acc_err_avatar_failed": "Не удалось обновить фото профиля."
                     }
                 },
 
@@ -6416,9 +6490,28 @@
                     }
                 },
 
+                getUserInitials() {
+                    const fn = (this.profileForm?.firstName || '').trim();
+                    const ln = (this.profileForm?.lastName || '').trim();
+                    if (fn || ln) {
+                        const a = fn ? fn[0].toUpperCase() : '';
+                        const b = ln ? ln[0].toUpperCase() : '';
+                        return (a + b) || 'U';
+                    }
+                    const full = (this.userFullName || '').trim();
+                    if (full) {
+                        const parts = full.split(/\s+/).filter(Boolean);
+                        if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+                        return parts[0][0].toUpperCase();
+                    }
+                    const mail = (this.userEmail || '').trim();
+                    return mail ? mail[0].toUpperCase() : 'U';
+                },
+
                 async openAccountSettings(tab = 'profile') {
                     this.accountTab = tab;
                     this.profileError = '';
+                    this.avatarError = '';
                     this.emailError = '';
                     this.passwordError = '';
                     this.confirmLogoutAll = false;
@@ -6440,6 +6533,13 @@
                             this.userEmail = data.email || this.userEmail;
                             this.pendingEmail = data.pendingEmail || '';
                             this.userFullName = data.fullName || this.userFullName;
+                            const avatar = data.avatarUrl || data.profilePictureUrl || '';
+                            this.userAvatarUrl = avatar;
+                            if (avatar) {
+                                localStorage.setItem('pragma-user-avatar', avatar);
+                            } else {
+                                localStorage.removeItem('pragma-user-avatar');
+                            }
                             this.isPro = !!data.isPro;
                             this.proExpiresAt = data.proExpiresAtUtc || null;
                             localStorage.setItem('pragma-user-email', this.userEmail);
@@ -6467,6 +6567,85 @@
                         console.error('Profile load error:', e);
                     } finally {
                         this.accountLoading = false;
+                    }
+                },
+
+                async uploadAvatar(event) {
+                    this.avatarError = '';
+                    const input = event?.target;
+                    const file = input?.files?.[0];
+                    if (input) input.value = '';
+                    if (!file || !this.token) return;
+
+                    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+                    const ext = (file.name.split('.').pop() || '').toLowerCase();
+                    const allowedExts = ['jpg', 'jpeg', 'png', 'webp'];
+                    if ((!allowedTypes.includes(file.type) && file.type !== '') || !allowedExts.includes(ext)) {
+                        this.avatarError = this.t('acc_err_avatar_type');
+                        this.showToast(this.avatarError, 'error');
+                        return;
+                    }
+                    if (file.size <= 0 || file.size > 2 * 1024 * 1024) {
+                        this.avatarError = this.t('acc_err_avatar_size');
+                        this.showToast(this.avatarError, 'error');
+                        return;
+                    }
+
+                    this.avatarUploading = true;
+                    try {
+                        const formData = new FormData();
+                        formData.append('file', file);
+                        const res = await fetch('/api/v1/account/avatar', {
+                            method: 'POST',
+                            headers: { 'Authorization': `Bearer ${this.token}` },
+                            body: formData
+                        });
+                        if (res.ok) {
+                            const data = await res.json();
+                            const avatar = data.avatarUrl || '';
+                            this.userAvatarUrl = avatar;
+                            if (avatar) {
+                                localStorage.setItem('pragma-user-avatar', avatar);
+                            }
+                            this.showToast(this.t('acc_toast_avatar_uploaded'), 'success');
+                        } else {
+                            const err = await res.json().catch(() => ({}));
+                            const msg = this.extractProblemMessage(err, this.t('acc_err_avatar_failed'));
+                            this.avatarError = msg;
+                            this.showToast(msg, 'error');
+                        }
+                    } catch (e) {
+                        this.avatarError = e.message || this.t('acc_err_avatar_failed');
+                        this.showToast(this.avatarError, 'error');
+                    } finally {
+                        this.avatarUploading = false;
+                    }
+                },
+
+                async deleteAvatar() {
+                    if (!this.token || this.avatarUploading) return;
+                    this.avatarError = '';
+                    this.avatarUploading = true;
+                    try {
+                        const res = await fetch('/api/v1/account/avatar', {
+                            method: 'DELETE',
+                            headers: { 'Authorization': `Bearer ${this.token}` }
+                        });
+                        if (res.ok) {
+                            this.userAvatarUrl = '';
+                            localStorage.removeItem('pragma-user-avatar');
+                            this.showToast(this.t('acc_toast_avatar_deleted'), 'success');
+                        } else {
+                            const err = await res.json().catch(() => ({}));
+                            const msg = this.extractProblemMessage(err, this.t('acc_err_avatar_failed'));
+                            this.avatarError = msg;
+                            this.showToast(msg, 'error');
+                        }
+                    } catch (e) {
+                        this.avatarError = e.message || this.t('acc_err_avatar_failed');
+                        this.showToast(this.avatarError, 'error');
+                    } finally {
+                        this.avatarUploading = false;
                     }
                 },
 
@@ -6845,6 +7024,7 @@
                         this.userId = data.user?.id || '';
                         this.userEmail = data.user?.email || this.loginEmail;
                         this.userFullName = data.user?.fullName || '';
+                        this.userAvatarUrl = data.user?.avatarUrl || data.user?.profilePictureUrl || '';
                         this.userRoles = data.user?.roles || [];
                         this.isPro = data.user?.isPro || false;
                         localStorage.setItem('pragma-token', this.token);
@@ -6854,6 +7034,11 @@
                         localStorage.setItem('pragma-user-id', this.userId);
                         localStorage.setItem('pragma-user-email', this.userEmail);
                         localStorage.setItem('pragma-user-fullname', this.userFullName);
+                        if (this.userAvatarUrl) {
+                            localStorage.setItem('pragma-user-avatar', this.userAvatarUrl);
+                        } else {
+                            localStorage.removeItem('pragma-user-avatar');
+                        }
                         localStorage.setItem('pragma-user-roles', JSON.stringify(this.userRoles));
                         localStorage.setItem('pragma-is-pro', this.isPro ? 'true' : 'false');
                         sessionStorage.setItem('pragma_token', this.token);
@@ -6889,6 +7074,8 @@
                     this.userEmail = '';
                     this.pendingEmail = '';
                     this.userFullName = '';
+                    this.userAvatarUrl = '';
+                    this.avatarError = '';
                     this.userRoles = [];
                     this.isPro = false;
                     this.proExpiresAt = null;
@@ -6898,6 +7085,7 @@
                     localStorage.removeItem('pragma-user-id');
                     localStorage.removeItem('pragma-user-email');
                     localStorage.removeItem('pragma-user-fullname');
+                    localStorage.removeItem('pragma-user-avatar');
                     localStorage.removeItem('pragma-user-roles');
                     localStorage.removeItem('pragma-is-pro');
                     sessionStorage.removeItem('pragma_token');

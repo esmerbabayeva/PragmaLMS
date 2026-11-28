@@ -4,10 +4,12 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
 using Pragma.API.Filters;
 using Pragma.API.Middlewares;
 using Pragma.Application;
 using Pragma.Application.Common;
+using Pragma.Application.Contracts;
 using Pragma.Domain.Entities;
 using Pragma.Domain.Enums;
 using Pragma.Infrastructure;
@@ -365,6 +367,19 @@ app.MapGet("/api/config", (IConfiguration configuration, IWebHostEnvironment env
 
 app.UseDefaultFiles();
 app.UseStaticFiles();
+
+var avatarStorage = app.Services.GetRequiredService<IAvatarStorageService>();
+Directory.CreateDirectory(avatarStorage.RootPath);
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(avatarStorage.RootPath),
+    RequestPath = "/media/avatars",
+    OnPrepareResponse = ctx =>
+    {
+        ctx.Context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+        ctx.Context.Response.Headers["Cache-Control"] = "public,max-age=86400";
+    }
+});
 
 app.MapGet("/", () => Results.Redirect("/portal/index.html"));
 app.MapGet("/portal", () => Results.Redirect("/portal/index.html"));

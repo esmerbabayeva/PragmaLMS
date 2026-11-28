@@ -80,4 +80,7 @@ public interface IPragmaApiClient
     Task<AdminAccountProfileDto?> GetMyProfileAsync(CancellationToken ct = default);
     Task<AdminAccountProfileDto?> UpdateMyProfileAsync(AdminUpdateProfileRequest request, CancellationToken ct = default);
     Task<AdminChangePasswordResponse> ChangeMyPasswordAsync(AdminChangePasswordRequest request, CancellationToken ct = default);
+    Task<(string? AvatarUrl, string? ErrorMessage)> UploadMyAvatarAsync(Stream content, string fileName, string contentType, CancellationToken ct = default);
+    Task<(bool Success, string? ErrorMessage)> DeleteMyAvatarAsync(CancellationToken ct = default);
+    Task<(byte[] Bytes, string ContentType)?> GetAvatarBytesAsync(string avatarUrl, CancellationToken ct = default);
 }
