@@ -513,4 +513,52 @@ public class PragmaApiClient : IPragmaApiClient
         var json = await response.Content.ReadAsStringAsync(ct);
         return JsonSerializer.Deserialize<IReadOnlyList<LeaderboardEntryDto>>(json, JsonOptions);
     }
+
+    // ==========================================
+    // ACCOUNT (Profilim) - P1
+    // ==========================================
+
+    public async Task<AdminAccountProfileDto?> GetMyProfileAsync(CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var response = await _httpClient.GetAsync("account/me", ct);
+        if (!response.IsSuccessStatusCode)
+            return null;
+
+        var json = await response.Content.ReadAsStringAsync(ct);
+        return JsonSerializer.Deserialize<AdminAccountProfileDto>(json, JsonOptions);
+    }
+
+    public async Task<AdminAccountProfileDto?> UpdateMyProfileAsync(AdminUpdateProfileRequest request, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var payload = JsonSerializer.Serialize(new
+        {
+            firstName = request.FirstName,
+            lastName = request.LastName,
+            phoneNumber = request.PhoneNumber,
+            bio = request.Bio
+        });
+        var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PutAsync("account/profile", content, ct);
+        if (!response.IsSuccessStatusCode)
+            return null;
+
+        var json = await response.Content.ReadAsStringAsync(ct);
+        return JsonSerializer.Deserialize<AdminAccountProfileDto>(json, JsonOptions);
+    }
+
+    public async Task<bool> ChangeMyPasswordAsync(AdminChangePasswordRequest request, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var payload = JsonSerializer.Serialize(new
+        {
+            currentPassword = request.CurrentPassword,
+            newPassword = request.NewPassword,
+            confirmNewPassword = request.ConfirmNewPassword
+        });
+        var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PutAsync("account/password", content, ct);
+        return response.IsSuccessStatusCode;
+    }
 }

@@ -106,6 +106,7 @@ public static class DependencyInjection
         services.AddScoped<IAuditLogService, AuditLogService>();
         services.AddScoped<IAdminService, AdminService>();
         services.AddScoped<ISubscriptionService, SubscriptionService>();
+        services.AddScoped<IAccountService, AccountService>();
 
         services.AddScoped<JitsiLiveRoomProvider>();
         services.AddHttpClient<DailyLiveRoomProvider>(client =>

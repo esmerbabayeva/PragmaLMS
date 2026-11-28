@@ -135,6 +135,9 @@
                     <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Audit" ? "active" : "")" asp-controller="Audit" asp-action="Index">
                         <i class="fa-solid fa-clipboard-list"></i> Audit Jurnalı
                     </a>
+                    <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Profile" ? "active" : "")" asp-controller="Profile" asp-action="Index">
+                        <i class="fa-solid fa-user-circle"></i> Profilim
+                    </a>
                 </nav>
 
                 <div class="px-3 pt-4 pb-2 text-uppercase text-secondary fw-bold" style="font-size: 11px; letter-spacing: 0.5px;">Xarici Keçidlər</div>

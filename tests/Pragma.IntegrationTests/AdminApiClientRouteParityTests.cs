@@ -92,8 +92,11 @@ public class AdminApiClientRouteParityTests : IClassFixture<CustomWebApplication
         await client.GetGradebookAsync(id);
         await client.DownloadGradebookExcelAsync(id);
         await client.GetLeaderboardAsync(10);
+        await client.GetMyProfileAsync();
+        await client.UpdateMyProfileAsync(new AdminUpdateProfileRequest("Test", "Admin", null, null));
+        await client.ChangeMyPasswordAsync(new AdminChangePasswordRequest("OldPass1!", "NewPass2!", "NewPass2!"));
 
-        recordedRequests.Count.Should().Be(42);
+        recordedRequests.Count.Should().Be(45);
 
         using var scope = _factory.Services.CreateScope();
         var endpointSource = scope.ServiceProvider.GetRequiredService<EndpointDataSource>();

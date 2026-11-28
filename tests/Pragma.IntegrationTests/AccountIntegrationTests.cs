@@ -1,0 +1,355 @@
+extern alias AdminApp;
+
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.RegularExpressions;
+using FluentAssertions;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Moq;
+using AdminApp::Pragma.Admin.Services;
+using Pragma.Application.Contracts;
+using Pragma.Application.DTOs.Account;
+using Pragma.Application.DTOs.Auth;
+using Pragma.Domain.Enums;
+using Xunit;
+
+namespace Pragma.IntegrationTests;
+
+public class AccountIntegrationTestsFactory : CustomWebApplicationFactory
+{
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        base.ConfigureWebHost(builder);
+        builder.ConfigureServices(services =>
+        {
+            services.AddSingleton<IEmailSender, TestEmailSender>();
+        });
+    }
+}
+
+public class AccountIntegrationTests : IClassFixture<AccountIntegrationTestsFactory>
+{
+    private readonly AccountIntegrationTestsFactory _factory;
+    private readonly HttpClient _client;
+
+    public AccountIntegrationTests(AccountIntegrationTestsFactory factory)
+    {
+        _factory = factory;
+        _client = factory.CreateClient();
+    }
+
+    private static string NewRuntimePassword(string suffix = "1a!") => $"TestPw!{Guid.NewGuid():N}{suffix}";
+
+    private async Task<(AuthResponseDto Auth, string Password)> RegisterFreshStudentAsync()
+    {
+        var email = $"acc_{Guid.NewGuid():N}@pragma.az";
+        var pw = NewRuntimePassword();
+        var regRes = await _client.PostAsJsonAsync("/api/v1/auth/register", new RegisterRequestDto(
+            FirstName: "Elmir",
+            LastName: "Məmmədov",
+            Email: email,
+            Password: pw,
+            ConfirmPassword: pw,
+            Role: UserRoles.Student));
+
+        regRes.StatusCode.Should().Be(HttpStatusCode.OK);
+        var auth = await regRes.Content.ReadFromJsonAsync<AuthResponseDto>();
+        auth.Should().NotBeNull();
+        return (auth!, pw);
+    }
+
+    private HttpClient CreateAuthedClient(string accessToken)
+    {
+        var c = _factory.CreateClient();
+        c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        return c;
+    }
+
+    [Fact]
+    public async Task AnonymousRequests_ToAccountEndpoints_Return401()
+    {
+        var anonClient = _factory.CreateClient();
+
+        (await anonClient.GetAsync("/api/v1/account/me")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await anonClient.PutAsJsonAsync("/api/v1/account/profile", new UpdateProfileRequest("A", "B", null, null))).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await anonClient.PutAsJsonAsync("/api/v1/account/email", new ChangeEmailRequest("x", "a@b.c"))).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await anonClient.PutAsJsonAsync("/api/v1/account/password", new ChangePasswordRequest("x", "y", "y"))).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await anonClient.PutAsJsonAsync("/api/v1/account/preferences", new UpdatePreferencesRequest("az", "dark"))).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await anonClient.PostAsync("/api/v1/account/logout-all", null)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task UpdateProfile_UpdatesFields_AndIgnoresIdorAndMassAssignment()
+    {
+        var (userA, _) = await RegisterFreshStudentAsync();
+        var (userB, _) = await RegisterFreshStudentAsync();
+
+        using var clientA = CreateAuthedClient(userA.AccessToken);
+
+        // Body-də başqasının userId-si, rol və e-poçt göndərilsə belə ignore olunmalıdır
+        var maliciousPayload = new
+        {
+            userId = userB.User.Id,
+            firstName = "Yenilənmiş",
+            lastName = "Ad",
+            phoneNumber = "+994501112233",
+            bio = "Mən backend öyrənirəm.",
+            email = "hacked@pragma.edu.az",
+            roles = new[] { UserRoles.Admin },
+            isPro = true
+        };
+
+        var updateRes = await clientA.PutAsJsonAsync("/api/v1/account/profile", maliciousPayload);
+        updateRes.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var rawJson = await updateRes.Content.ReadAsStringAsync();
+        rawJson.Should().NotContainEquivalentOf("passwordHash");
+        rawJson.Should().NotContainEquivalentOf("securityStamp");
+
+        var updatedA = await updateRes.Content.ReadFromJsonAsync<AccountProfileDto>();
+        updatedA.Should().NotBeNull();
+        updatedA!.Id.Should().Be(userA.User.Id);
+        updatedA.FirstName.Should().Be("Yenilənmiş");
+        updatedA.LastName.Should().Be("Ad");
+        updatedA.PhoneNumber.Should().Be("+994501112233");
+        updatedA.Bio.Should().Be("Mən backend öyrənirəm.");
+        updatedA.Email.Should().Be(userA.User.Email); // e-poçt dəyişməyib
+        updatedA.Roles.Should().BeEquivalentTo([UserRoles.Student]); // rol dəyişməyib
+        updatedA.IsPro.Should().BeFalse();
+
+        // User B-nin profili toxunulmaz qalmalıdır
+        using var clientB = CreateAuthedClient(userB.AccessToken);
+        var profileB = await clientB.GetFromJsonAsync<AccountProfileDto>("/api/v1/account/me");
+        profileB!.FirstName.Should().Be("Elmir");
+    }
+
+    [Fact]
+    public async Task ChangePassword_ValidationAndRefreshTokenRevocation_WorksEndToEnd()
+    {
+        var (auth, currentPw) = await RegisterFreshStudentAsync();
+        using var client = CreateAuthedClient(auth.AccessToken);
+
+        // 1. Səhv cari parol -> 400
+        var newPw = NewRuntimePassword("2b@");
+        var wrongCurRes = await client.PutAsJsonAsync("/api/v1/account/password",
+            new ChangePasswordRequest(NewRuntimePassword("Wrong!"), newPw, newPw));
+        wrongCurRes.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        // 2. Zəif parol -> 400
+        var weakRes = await client.PutAsJsonAsync("/api/v1/account/password",
+            new ChangePasswordRequest(currentPw, "weak123", "weak123"));
+        weakRes.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        // 3. Köhnə ilə eyni -> 400
+        var sameRes = await client.PutAsJsonAsync("/api/v1/account/password",
+            new ChangePasswordRequest(currentPw, currentPw, currentPw));
+        sameRes.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        // 4. Uğurlu parol dəyişmə -> 200
+        var okRes = await client.PutAsJsonAsync("/api/v1/account/password",
+            new ChangePasswordRequest(currentPw, newPw, newPw));
+        okRes.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        // 5. Köhnə refresh token ləğv edilmiş olmalıdır -> 401
+        var refreshRes = await _client.PostAsJsonAsync("/api/v1/auth/refresh",
+            new RefreshTokenRequestDto(auth.RefreshToken));
+        refreshRes.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        // 6. Köhnə parol ilə giriş uğursuz, yeni parol ilə uğurlu olmalıdır
+        var oldLogin = await _client.PostAsJsonAsync("/api/v1/auth/login",
+            new LoginRequestDto(auth.User.Email, currentPw));
+        oldLogin.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        var newLogin = await _client.PostAsJsonAsync("/api/v1/auth/login",
+            new LoginRequestDto(auth.User.Email, newPw));
+        newLogin.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task LogoutAllDevices_RevokesRefreshToken()
+    {
+        var (auth, _) = await RegisterFreshStudentAsync();
+        using var client = CreateAuthedClient(auth.AccessToken);
+
+        var res = await client.PostAsync("/api/v1/account/logout-all", null);
+        res.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var refreshRes = await _client.PostAsJsonAsync("/api/v1/auth/refresh",
+            new RefreshTokenRequestDto(auth.RefreshToken));
+        refreshRes.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task ChangeEmail_WithConfirmationLink_UpdatesEmailAndUsernameAndRevokesTokens()
+    {
+        var (userA, pwA) = await RegisterFreshStudentAsync();
+        var (userB, _) = await RegisterFreshStudentAsync();
+        using var clientA = CreateAuthedClient(userA.AccessToken);
+
+        // 1. Mövcud e-poçtla dəyişmə cəhdi -> 409 Conflict
+        var dupRes = await clientA.PutAsJsonAsync("/api/v1/account/email",
+            new ChangeEmailRequest(pwA, userB.User.Email));
+        dupRes.StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        // 2. Yeni unikal e-poçt -> təsdiq linki göndərilir
+        var newEmail = $"confirmed_{Guid.NewGuid():N}@pragma.az";
+        var reqRes = await clientA.PutAsJsonAsync("/api/v1/account/email",
+            new ChangeEmailRequest(pwA, newEmail));
+        reqRes.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var initiated = await reqRes.Content.ReadFromJsonAsync<EmailChangeInitiatedDto>();
+        initiated.Should().NotBeNull();
+        initiated!.ConfirmationSent.Should().BeTrue();
+
+        // Təsdiq linkindən əvvəl e-poçt hələ dəyişməyib
+        var beforeMe = await clientA.GetFromJsonAsync<AccountProfileDto>("/api/v1/account/me");
+        beforeMe!.Email.Should().Be(userA.User.Email);
+
+        string? confirmUrl = null;
+        lock (TestEmailSender.SentEmails)
+        {
+            var sent = TestEmailSender.SentEmails.LastOrDefault(e => e.To == newEmail);
+            sent.Should().NotBeNull();
+            var match = Regex.Match(sent.Body, @"href=""([^""]+confirm-email[^""]+)""");
+            match.Success.Should().BeTrue();
+            confirmUrl = WebUtility.HtmlDecode(match.Groups[1].Value);
+        }
+
+        // Link üzrə path + query çıxarırıq və JSON accept ilə təsdiqləyirik
+        var uri = new Uri(confirmUrl!);
+        var confirmReq = new HttpRequestMessage(HttpMethod.Get, uri.PathAndQuery);
+        confirmReq.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        var confirmRes = await _client.SendAsync(confirmReq);
+        confirmRes.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        // Köhnə refresh token ləğv edilib
+        var refreshRes = await _client.PostAsJsonAsync("/api/v1/auth/refresh",
+            new RefreshTokenRequestDto(userA.RefreshToken));
+        refreshRes.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        // Yeni e-poçtla giriş uğurludur və /me yeni e-poçtu qaytarır
+        var loginRes = await _client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto(newEmail, pwA));
+        loginRes.StatusCode.Should().Be(HttpStatusCode.OK);
+        var newAuth = await loginRes.Content.ReadFromJsonAsync<AuthResponseDto>();
+        newAuth!.User.Email.Should().Be(newEmail);
+    }
+
+    [Fact]
+    public async Task Preferences_PersistsInDatabase_AndValidatesAllowedValues()
+    {
+        var (auth, _) = await RegisterFreshStudentAsync();
+        using var client = CreateAuthedClient(auth.AccessToken);
+
+        var invalidRes = await client.PutAsJsonAsync("/api/v1/account/preferences",
+            new UpdatePreferencesRequest("fr", "dark"));
+        invalidRes.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        var okRes = await client.PutAsJsonAsync("/api/v1/account/preferences",
+            new UpdatePreferencesRequest("en", "system"));
+        okRes.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var me = await client.GetFromJsonAsync<AccountProfileDto>("/api/v1/account/me");
+        me!.PreferredLanguage.Should().Be("en");
+        me.ThemePreference.Should().Be("system");
+    }
+}
+
+public class AdminProfileMvcIntegrationTests : IClassFixture<AdminMvcWebApplicationFactory>
+{
+    private readonly AdminMvcWebApplicationFactory _factory;
+
+    public AdminProfileMvcIntegrationTests(AdminMvcWebApplicationFactory factory)
+    {
+        _factory = factory;
+    }
+
+    private static string ExtractAntiForgeryToken(string html)
+    {
+        var match = Regex.Match(html, @"name=""__RequestVerificationToken""\s+type=""hidden""\s+value=""([^""]+)""");
+        if (!match.Success)
+            match = Regex.Match(html, @"value=""([^""]+)""\s+name=""__RequestVerificationToken""");
+        return match.Groups[1].Value;
+    }
+
+    private async Task<HttpClient> CreateAuthenticatedAdminClientAsync()
+    {
+        var client = _factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+            HandleCookies = true
+        });
+
+        var getLogin = await client.GetAsync("/Account/Login");
+        var token = ExtractAntiForgeryToken(await getLogin.Content.ReadAsStringAsync());
+
+        var adminPw = CustomWebApplicationFactory.TestAdminPassword;
+        _factory.ApiClientMock.Setup(x => x.LoginAsync("admin@pragma.edu.az", adminPw, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AuthResponseDto(
+                "fake-admin-jwt",
+                120,
+                new UserDto(Guid.NewGuid(), "admin@pragma.edu.az", "Admin", "Super", "Admin Super", null, [UserRoles.Admin])));
+
+        var loginPost = await client.PostAsync("/Account/Login", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["Email"] = "admin@pragma.edu.az",
+            ["Password"] = adminPw,
+            ["__RequestVerificationToken"] = token
+        }));
+        loginPost.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        return client;
+    }
+
+    [Fact]
+    public async Task Profile_Unauthenticated_RedirectsToLogin()
+    {
+        var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var res = await client.GetAsync("/Profile");
+        res.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        res.Headers.Location?.ToString().Should().Contain("/Account/Login");
+    }
+
+    [Fact]
+    public async Task Profile_AuthenticatedAdmin_CanViewAndUpdateProfileAndChangePassword()
+    {
+        var adminId = Guid.NewGuid();
+        var profile = new AdminAccountProfileDto(adminId, "admin@pragma.edu.az", "Admin", "Super", "Admin Super", "+994501112233", "SysAdmin");
+        _factory.ApiClientMock.Setup(x => x.GetMyProfileAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(profile);
+        _factory.ApiClientMock.Setup(x => x.UpdateMyProfileAsync(It.IsAny<AdminUpdateProfileRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(profile with { FirstName = "Updated", FullName = "Updated Super" });
+        _factory.ApiClientMock.Setup(x => x.ChangeMyPasswordAsync(It.IsAny<AdminChangePasswordRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
+        var client = await CreateAuthenticatedAdminClientAsync();
+
+        var getProfile = await client.GetAsync("/Profile");
+        getProfile.StatusCode.Should().Be(HttpStatusCode.OK);
+        var html = await getProfile.Content.ReadAsStringAsync();
+        html.Should().Contain("admin@pragma.edu.az");
+        var csrf = ExtractAntiForgeryToken(html);
+
+        var updateRes = await client.PostAsync("/Profile/Update", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["UpdateProfile.FirstName"] = "Updated",
+            ["UpdateProfile.LastName"] = "Super",
+            ["UpdateProfile.PhoneNumber"] = "+994501112233",
+            ["UpdateProfile.Bio"] = "Updated Bio",
+            ["__RequestVerificationToken"] = csrf
+        }));
+        updateRes.StatusCode.Should().Be(HttpStatusCode.Redirect);
+
+        var pw1 = $"TestOld!{Guid.NewGuid():N}1a";
+        var pw2 = $"TestNew!{Guid.NewGuid():N}2b";
+        var pwRes = await client.PostAsync("/Profile/ChangePassword", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["ChangePassword.CurrentPassword"] = pw1,
+            ["ChangePassword.NewPassword"] = pw2,
+            ["ChangePassword.ConfirmNewPassword"] = pw2,
+            ["__RequestVerificationToken"] = csrf
+        }));
+        pwRes.StatusCode.Should().Be(HttpStatusCode.Redirect);
+    }
+}

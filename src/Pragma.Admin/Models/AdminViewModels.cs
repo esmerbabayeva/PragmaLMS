@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Pragma.Admin.Services;
 using Pragma.Application.Common;
 using Pragma.Application.Contracts;
 using Pragma.Application.DTOs.Admin;
@@ -302,4 +303,52 @@ public class EditCategoryViewModel
     public string? DescriptionEn { get; set; }
     public string? NameRu { get; set; }
     public string? DescriptionRu { get; set; }
+}
+
+// ==========================================
+// PROFİLİM (ACCOUNT) VİEW MODELLƏRİ
+// ==========================================
+
+public class AdminProfileViewModel
+{
+    public AdminAccountProfileDto? Profile { get; set; }
+    public AdminUpdateProfileViewModel UpdateProfile { get; set; } = new();
+    public AdminChangePasswordViewModel ChangePassword { get; set; } = new();
+    public string ActiveTab { get; set; } = "profile";
+}
+
+public class AdminUpdateProfileViewModel
+{
+    [Required(ErrorMessage = "Ad mütləq daxil edilməlidir")]
+    [MaxLength(50, ErrorMessage = "Ad 50 simvoldan çox ola bilməz")]
+    public string? FirstName { get; set; }
+
+    [Required(ErrorMessage = "Soyad mütləq daxil edilməlidir")]
+    [MaxLength(50, ErrorMessage = "Soyad 50 simvoldan çox ola bilməz")]
+    public string? LastName { get; set; }
+
+    [MaxLength(30, ErrorMessage = "Telefon nömrəsi 30 simvoldan çox ola bilməz")]
+    public string? PhoneNumber { get; set; }
+
+    [MaxLength(500, ErrorMessage = "Bio 500 simvoldan çox ola bilməz")]
+    public string? Bio { get; set; }
+}
+
+public class AdminChangePasswordViewModel
+{
+    [Required(ErrorMessage = "Cari şifrə mütləq daxil edilməlidir")]
+    [DataType(DataType.Password)]
+    public string? CurrentPassword { get; set; }
+
+    [Required(ErrorMessage = PasswordPolicy.MessageRequired)]
+    [MinLength(PasswordPolicy.RequiredLength, ErrorMessage = PasswordPolicy.MessageMinLength)]
+    [RegularExpression(@"^(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])(?=.*[^a-zA-Z0-9]).{8,}$",
+        ErrorMessage = "Şifrə ən azı 8 simvol, 1 böyük hərf, 1 kiçik hərf, 1 rəqəm və 1 xüsusi simvoldan ibarət olmalıdır.")]
+    [DataType(DataType.Password)]
+    public string? NewPassword { get; set; }
+
+    [Required(ErrorMessage = "Şifrənin təkrarı mütləq daxil edilməlidir")]
+    [Compare(nameof(NewPassword), ErrorMessage = "Təkrar şifrə əsas şifrə ilə eyni olmalıdır")]
+    [DataType(DataType.Password)]
+    public string? ConfirmNewPassword { get; set; }
 }

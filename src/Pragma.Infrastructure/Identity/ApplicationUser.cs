@@ -26,5 +26,10 @@ public class ApplicationUser : IdentityUser<Guid>
     public DateTime? UpdatedAtUtc { get; set; }
     public bool IsDeleted { get; set; } = false;
 
+    // P1: Profil genislenme - Ayarlar
+    public string? Bio { get; set; }                 // max 500 chars
+    public string? PreferredLanguage { get; set; }   // "az" | "en" | "ru"
+    public string? ThemePreference { get; set; }     // "light" | "dark" | "system"
+
     public string FullName => $"{FirstName} {LastName}".Trim();
 }

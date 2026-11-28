@@ -15,7 +15,8 @@
     <script>
         (function() {
             const savedTheme = localStorage.getItem('pragma-theme');
-            if (savedTheme === 'light') {
+            const isSystemLight = savedTheme === 'system' && window.matchMedia && !window.matchMedia('(prefers-color-scheme: dark)').matches;
+            if (savedTheme === 'light' || isSystemLight) {
                 document.documentElement.classList.remove('dark');
             } else {
                 document.documentElement.classList.add('dark');
@@ -281,7 +282,7 @@
                         </div>
                     </div>
                     <div class="flex items-center gap-1 shrink-0">
-                        <button @click="showProModal = true; sidebarOpen = false;" class="text-neutral-400 hover:text-blue-600 dark:text-neutral-500 dark:hover:text-blue-400 p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer" :title="t('account_settings_title')">
+                        <button @click="openAccountSettings('profile'); sidebarOpen = false;" class="text-neutral-400 hover:text-blue-600 dark:text-neutral-500 dark:hover:text-blue-400 p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer" :title="t('account_settings_title')">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                         </button>
                         <button @click="logout()" class="text-neutral-400 hover:text-rose-500 dark:text-neutral-500 dark:hover:text-rose-400 p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer" :title="t('btn_logout')" title="Çıxış et">
@@ -371,13 +372,13 @@
                 <template x-if="token && isStudent">
                     <div class="flex items-center">
                         <template x-if="isPro">
-                            <button @click="showProModal = true" class="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 flex items-center gap-1 hover:scale-105 transition cursor-pointer" :title="t('pro_membership_label')">
+                            <button @click="openAccountSettings('membership')" class="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 flex items-center gap-1 hover:scale-105 transition cursor-pointer" :title="t('pro_membership_label')">
                                 <span>👑</span>
                                 <span>PRO</span>
                             </button>
                         </template>
                         <template x-if="!isPro">
-                            <button @click="showProModal = true" class="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-gradient-to-r from-amber-500/10 to-amber-600/20 text-amber-700 dark:text-amber-300 border border-amber-400/50 hover:bg-amber-100 dark:hover:bg-amber-950/50 transition cursor-pointer flex items-center gap-1 shadow-2xs">
+                            <button @click="openAccountSettings('membership')" class="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-gradient-to-r from-amber-500/10 to-amber-600/20 text-amber-700 dark:text-amber-300 border border-amber-400/50 hover:bg-amber-100 dark:hover:bg-amber-950/50 transition cursor-pointer flex items-center gap-1 shadow-2xs">
                                 <span>👑</span>
                                 <span class="hidden sm:inline" x-text="t('btn_go_pro')">Pro-ya Keç</span>
                             </button>
@@ -2620,64 +2621,280 @@
     </div>
 
     <!-- ========================================================= -->
-    <!-- HESAB AYARLARI & KİÇİK PRO ABUNƏLİK MODALI -->
+    <!-- HESAB AYARLARI MODALI (Profil | Təhlükəsizlik | Üstünlüklər | Üzvlük) -->
     <!-- ========================================================= -->
     <div x-show="showProModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-        <div @click.away="showProModal = false" class="bg-white dark:bg-[#161618] border border-neutral-200 dark:border-neutral-800 rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-xl text-neutral-900 dark:text-white">
-            <div class="flex items-center justify-between border-b border-neutral-100 dark:border-neutral-800 pb-3">
-                <div class="flex items-center gap-2">
+        <div @click.away="showProModal = false" class="bg-white dark:bg-[#161618] border border-neutral-200 dark:border-neutral-800 rounded-2xl max-w-xl w-full max-h-[90vh] flex flex-col shadow-xl text-neutral-900 dark:text-white overflow-hidden">
+            <!-- Modal Header -->
+            <div class="flex items-center justify-between border-b border-neutral-100 dark:border-neutral-800 px-5 py-4 shrink-0">
+                <div class="flex items-center gap-2.5">
                     <span class="text-sm font-bold" x-text="t('account_settings_title')">Hesab Ayarları</span>
                     <span x-show="isPro" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 font-bold">👑 PRO</span>
                 </div>
-                <button @click="showProModal = false" class="p-1 text-neutral-400 hover:text-neutral-600 dark:hover:text-white rounded-lg cursor-pointer">✕</button>
+                <button type="button" @click="showProModal = false" class="p-1 text-neutral-400 hover:text-neutral-600 dark:hover:text-white rounded-lg cursor-pointer">✕</button>
             </div>
 
-            <div class="text-xs space-y-1 text-neutral-600 dark:text-neutral-400">
-                <div><span class="font-semibold text-neutral-800 dark:text-neutral-200" x-text="userFullName || ''"></span></div>
-                <div class="font-mono text-[11px]" x-text="userEmail"></div>
+            <!-- Tab Bar -->
+            <div class="flex items-center gap-1 px-5 pt-3 border-b border-neutral-100 dark:border-neutral-800 overflow-x-auto shrink-0">
+                <button type="button" @click="accountTab = 'profile'"
+                        :class="accountTab === 'profile' ? 'border-blue-600 text-blue-600 dark:border-blue-400 dark:text-blue-400 font-bold' : 'border-transparent text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200'"
+                        class="px-3 py-2 text-xs border-b-2 transition whitespace-nowrap cursor-pointer" x-text="t('acc_tab_profile')">Profil</button>
+                <button type="button" @click="accountTab = 'security'"
+                        :class="accountTab === 'security' ? 'border-blue-600 text-blue-600 dark:border-blue-400 dark:text-blue-400 font-bold' : 'border-transparent text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200'"
+                        class="px-3 py-2 text-xs border-b-2 transition whitespace-nowrap cursor-pointer" x-text="t('acc_tab_security')">Təhlükəsizlik</button>
+                <button type="button" @click="accountTab = 'preferences'"
+                        :class="accountTab === 'preferences' ? 'border-blue-600 text-blue-600 dark:border-blue-400 dark:text-blue-400 font-bold' : 'border-transparent text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200'"
+                        class="px-3 py-2 text-xs border-b-2 transition whitespace-nowrap cursor-pointer" x-text="t('acc_tab_preferences')">Üstünlüklər</button>
+                <button type="button" @click="accountTab = 'membership'"
+                        :class="accountTab === 'membership' ? 'border-amber-500 text-amber-600 dark:border-amber-400 dark:text-amber-400 font-bold' : 'border-transparent text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200'"
+                        class="px-3 py-2 text-xs border-b-2 transition whitespace-nowrap cursor-pointer flex items-center gap-1">
+                    <span>👑</span>
+                    <span x-text="t('acc_tab_membership')">Üzvlük</span>
+                </button>
             </div>
 
-            <div class="p-3.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900/50 space-y-2.5">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-bold flex items-center gap-1.5">
-                        <span>👑</span>
-                        <span x-text="t('pro_membership_label')">Pro Üzvlük</span>
-                    </span>
-                    <span class="text-[10px] font-mono px-2 py-0.5 rounded-full font-bold"
-                          :class="isPro ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-neutral-200 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400'"
-                          x-text="isPro ? t('lbl_active_status') : t('pro_plan_free')"></span>
+            <!-- Modal Body -->
+            <div class="p-5 overflow-y-auto space-y-5 flex-1">
+                <!-- TAB 1: PROFIL -->
+                <div x-show="accountTab === 'profile'" class="space-y-4">
+                    <form @submit.prevent="saveAccountProfile()" class="space-y-3.5">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-semibold text-neutral-600 dark:text-neutral-400 mb-1" x-text="t('acc_first_name')">Ad</label>
+                                <input type="text" x-model="profileForm.firstName" maxlength="50" required
+                                       class="w-full px-3 py-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-neutral-600 dark:text-neutral-400 mb-1" x-text="t('acc_last_name')">Soyad</label>
+                                <input type="text" x-model="profileForm.lastName" maxlength="50" required
+                                       class="w-full px-3 py-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-semibold text-neutral-600 dark:text-neutral-400 mb-1" x-text="t('acc_phone')">Telefon</label>
+                            <input type="tel" x-model="profileForm.phoneNumber" maxlength="30" placeholder="+994 50 XXX XX XX"
+                                   class="w-full px-3 py-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                        </div>
+
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="text-[11px] font-semibold text-neutral-600 dark:text-neutral-400" x-text="t('acc_bio')">Qısa Bio</label>
+                                <span class="text-[10px] font-mono text-neutral-400" x-text="(profileForm.bio ? profileForm.bio.length : 0) + '/500'"></span>
+                            </div>
+                            <textarea x-model="profileForm.bio" rows="3" maxlength="500" :placeholder="t('acc_bio_ph')"
+                                      class="w-full px-3 py-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"></textarea>
+                        </div>
+
+                        <p x-show="profileError" class="text-[11px] text-rose-500 font-medium" x-text="profileError"></p>
+
+                        <button type="submit" :disabled="accountSaving || accountLoading"
+                                class="w-full py-2 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold text-xs transition cursor-pointer">
+                            <span x-show="!accountSaving" x-text="t('acc_btn_save_profile')">Profili Yadda Saxla</span>
+                            <span x-show="accountSaving" x-text="t('acc_btn_saving')">Saxlanılır...</span>
+                        </button>
+                    </form>
+
+                    <!-- E-poçt göstərilməsi və dəyişmə -->
+                    <div class="pt-3 border-t border-neutral-100 dark:border-neutral-800 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <span class="block text-[11px] font-semibold text-neutral-500 dark:text-neutral-400" x-text="t('acc_email_label')">E-poçt</span>
+                                <span class="font-mono text-xs text-neutral-800 dark:text-neutral-200" x-text="userEmail"></span>
+                            </div>
+                            <button type="button" @click="showEmailChangeForm = !showEmailChangeForm; emailError = ''"
+                                    class="px-2.5 py-1 rounded-lg border border-neutral-200 dark:border-neutral-700 text-[11px] font-semibold hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
+                                    x-text="showEmailChangeForm ? t('acc_btn_cancel') : t('acc_btn_change_email_toggle')">Dəyiş</button>
+                        </div>
+
+                        <form x-show="showEmailChangeForm" @submit.prevent="changeAccountEmail()" class="p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900/50 space-y-2.5">
+                            <p class="text-[11px] text-neutral-500 dark:text-neutral-400" x-text="t('acc_email_confirm_hint')"></p>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-neutral-600 dark:text-neutral-400 mb-1" x-text="t('acc_new_email')">Yeni E-poçt</label>
+                                <input type="email" x-model="emailForm.newEmail" required
+                                       class="w-full px-3 py-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-neutral-600 dark:text-neutral-400 mb-1" x-text="t('acc_current_password')">Cari Şifrə</label>
+                                <div class="relative">
+                                    <input :type="showEmailPw ? 'text' : 'password'" x-model="emailForm.currentPassword" required autocomplete="current-password"
+                                           class="w-full px-3 py-2 pr-9 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                                    <button type="button" @click="showEmailPw = !showEmailPw" :title="t('toggle_password_visibility')"
+                                            class="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 text-xs cursor-pointer">
+                                        <span x-text="showEmailPw ? '🙈' : '👁️'"></span>
+                                    </button>
+                                </div>
+                            </div>
+                            <p x-show="emailError" class="text-[11px] text-rose-500 font-medium" x-text="emailError"></p>
+                            <button type="submit" :disabled="accountSaving"
+                                    class="w-full py-2 px-3 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-semibold text-xs hover:opacity-90 disabled:opacity-50 transition cursor-pointer"
+                                    x-text="t('acc_btn_send_email_confirm')">Təsdiq Linki Göndər</button>
+                        </form>
+                    </div>
                 </div>
 
-                <template x-if="isPro">
-                    <div class="text-[11px] font-mono text-neutral-500 dark:text-neutral-400">
-                        <span x-text="t('lbl_days_remaining')"></span> <strong class="text-amber-600 dark:text-amber-400" x-text="proDaysRemaining + ' ' + t('lbl_days_unit')"></strong>
-                        <template x-if="proExpiresAt">
-                            <span x-text="' (' + new Date(proExpiresAt).toLocaleDateString() + ')'"></span>
+                <!-- TAB 2: TƏHLÜKƏSİZLİK -->
+                <div x-show="accountTab === 'security'" class="space-y-4">
+                    <form @submit.prevent="changeAccountPassword()" class="space-y-3">
+                        <h4 class="text-xs font-bold text-neutral-800 dark:text-neutral-200" x-text="t('acc_pw_change_title')">Şifrəni Dəyiş</h4>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-neutral-600 dark:text-neutral-400 mb-1" x-text="t('acc_current_password')">Cari Şifrə</label>
+                            <div class="relative">
+                                <input :type="showCurrentPw ? 'text' : 'password'" x-model="passwordForm.currentPassword" required autocomplete="current-password"
+                                       class="w-full px-3 py-2 pr-9 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                                <button type="button" @click="showCurrentPw = !showCurrentPw" :title="t('toggle_password_visibility')"
+                                        class="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 text-xs cursor-pointer">
+                                    <span x-text="showCurrentPw ? '🙈' : '👁️'"></span>
+                                </button>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-neutral-600 dark:text-neutral-400 mb-1" x-text="t('acc_new_password')">Yeni Şifrə</label>
+                            <div class="relative">
+                                <input :type="showNewPw ? 'text' : 'password'" x-model="passwordForm.newPassword" required autocomplete="new-password"
+                                       class="w-full px-3 py-2 pr-9 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                                <button type="button" @click="showNewPw = !showNewPw" :title="t('toggle_password_visibility')"
+                                        class="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 text-xs cursor-pointer">
+                                    <span x-text="showNewPw ? '🙈' : '👁️'"></span>
+                                </button>
+                            </div>
+                            <p class="text-[10px] text-neutral-400 mt-1" x-text="t('acc_pw_policy_hint')"></p>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-neutral-600 dark:text-neutral-400 mb-1" x-text="t('acc_confirm_password')">Yeni Şifrə (Təkrar)</label>
+                            <div class="relative">
+                                <input :type="showConfirmPw ? 'text' : 'password'" x-model="passwordForm.confirmNewPassword" required autocomplete="new-password"
+                                       class="w-full px-3 py-2 pr-9 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                                <button type="button" @click="showConfirmPw = !showConfirmPw" :title="t('toggle_password_visibility')"
+                                        class="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 text-xs cursor-pointer">
+                                    <span x-text="showConfirmPw ? '🙈' : '👁️'"></span>
+                                </button>
+                            </div>
+                        </div>
+                        <p x-show="passwordError" class="text-[11px] text-rose-500 font-medium" x-text="passwordError"></p>
+                        <button type="submit" :disabled="accountSaving"
+                                class="w-full py-2 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold text-xs transition cursor-pointer">
+                            <span x-show="!accountSaving" x-text="t('acc_btn_change_pw')">Şifrəni Yenilə</span>
+                            <span x-show="accountSaving" x-text="t('acc_btn_saving')">Saxlanılır...</span>
+                        </button>
+                    </form>
+
+                    <!-- Bütün cihazlardan çıxış -->
+                    <div class="p-3.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/20 space-y-2.5">
+                        <div>
+                            <h5 class="text-xs font-bold text-rose-700 dark:text-rose-400" x-text="t('acc_logout_all_title')">Bütün Cihazlardan Çıxış</h5>
+                            <p class="text-[11px] text-neutral-600 dark:text-neutral-400 mt-0.5" x-text="t('acc_logout_all_desc')"></p>
+                        </div>
+                        <template x-if="!confirmLogoutAll">
+                            <button type="button" @click="confirmLogoutAll = true" :disabled="accountSaving"
+                                    class="w-full py-2 px-3 rounded-lg border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-950/40 text-xs font-semibold transition cursor-pointer"
+                                    x-text="t('acc_btn_logout_all')">Bütün Cihazlardan Çıx</button>
+                        </template>
+                        <template x-if="confirmLogoutAll">
+                            <div class="flex gap-2">
+                                <button type="button" @click="logoutAllDevices()" :disabled="accountSaving"
+                                        class="flex-1 py-2 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold transition cursor-pointer"
+                                        x-text="t('acc_btn_confirm_logout_all')">Təsdiqlə: Hamısından Çıx</button>
+                                <button type="button" @click="confirmLogoutAll = false" :disabled="accountSaving"
+                                        class="px-3 py-2 rounded-lg border border-neutral-200 dark:border-neutral-700 text-xs font-semibold hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
+                                        x-text="t('acc_btn_cancel')">Ləğv et</button>
+                            </div>
                         </template>
                     </div>
-                </template>
-                <template x-if="!isPro">
-                    <p class="text-[11px] text-neutral-500 dark:text-neutral-400" x-text="t('pro_short_desc')"></p>
-                </template>
+                </div>
 
-                <div class="pt-1">
-                    <template x-if="!isPro">
-                        <button @click="upgradeToPro()" :disabled="proLoading" class="w-full py-2 px-3 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs transition cursor-pointer">
-                            <span x-show="!proLoading" x-text="t('btn_activate_pro')">Pro-nu Aktivləşdir</span>
-                            <span x-show="proLoading" x-text="t('lbl_activating')">Aktivləşdirilir...</span>
-                        </button>
-                    </template>
-                    <template x-if="isPro">
-                        <button @click="cancelProSubscription()" :disabled="proLoading" class="w-full py-2 px-3 rounded-lg border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-semibold transition cursor-pointer" x-text="t('btn_cancel_pro')">
-                            Pro Abunəliyini Dayandır
-                        </button>
-                    </template>
+                <!-- TAB 3: ÜSTÜNLÜKLƏR -->
+                <div x-show="accountTab === 'preferences'" class="space-y-4">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-neutral-600 dark:text-neutral-400 mb-2" x-text="t('acc_pref_lang')">İnterfeys Dili</label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button type="button" @click="setLang('az')"
+                                    :class="currentLang === 'az' ? 'border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-500 font-bold' : 'border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-400'"
+                                    class="py-2 px-3 rounded-lg border text-xs transition cursor-pointer">AZ — Azərbaycanca</button>
+                            <button type="button" @click="setLang('en')"
+                                    :class="currentLang === 'en' ? 'border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-500 font-bold' : 'border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-400'"
+                                    class="py-2 px-3 rounded-lg border text-xs transition cursor-pointer">EN — English</button>
+                            <button type="button" @click="setLang('ru')"
+                                    :class="currentLang === 'ru' ? 'border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-500 font-bold' : 'border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-400'"
+                                    class="py-2 px-3 rounded-lg border text-xs transition cursor-pointer">RU — Русский</button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-semibold text-neutral-600 dark:text-neutral-400 mb-2" x-text="t('acc_pref_theme')">Tema Rejimi</label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button type="button" @click="applyTheme('light')"
+                                    :class="themePreference === 'light' ? 'border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-500 font-bold' : 'border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-400'"
+                                    class="py-2 px-3 rounded-lg border text-xs transition cursor-pointer" x-text="t('acc_theme_light')">İşıqlı</button>
+                            <button type="button" @click="applyTheme('dark')"
+                                    :class="themePreference === 'dark' ? 'border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-500 font-bold' : 'border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-400'"
+                                    class="py-2 px-3 rounded-lg border text-xs transition cursor-pointer" x-text="t('acc_theme_dark')">Qaranlıq</button>
+                            <button type="button" @click="applyTheme('system')"
+                                    :class="themePreference === 'system' ? 'border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-500 font-bold' : 'border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-400'"
+                                    class="py-2 px-3 rounded-lg border text-xs transition cursor-pointer" x-text="t('acc_theme_system')">Sistem</button>
+                        </div>
+                    </div>
+
+                    <button type="button" @click="saveAccountPreferences()" :disabled="prefSaving"
+                            class="w-full py-2 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold text-xs transition cursor-pointer">
+                        <span x-show="!prefSaving" x-text="t('acc_btn_save_prefs')">Üstünlükləri Saxla</span>
+                        <span x-show="prefSaving" x-text="t('acc_btn_saving')">Saxlanılır...</span>
+                    </button>
+                </div>
+
+                <!-- TAB 4: ÜZVLÜK (MÖVCUD PRO PANEL) -->
+                <div x-show="accountTab === 'membership'" class="space-y-4">
+                    <div class="text-xs space-y-1 text-neutral-600 dark:text-neutral-400">
+                        <div><span class="font-semibold text-neutral-800 dark:text-neutral-200" x-text="userFullName || ''"></span></div>
+                        <div class="font-mono text-[11px]" x-text="userEmail"></div>
+                    </div>
+
+                    <div class="p-3.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900/50 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold flex items-center gap-1.5">
+                                <span>👑</span>
+                                <span x-text="t('pro_membership_label')">Pro Üzvlük</span>
+                            </span>
+                            <span class="text-[10px] font-mono px-2 py-0.5 rounded-full font-bold"
+                                  :class="isPro ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-neutral-200 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400'"
+                                  x-text="isPro ? t('lbl_active_status') : t('pro_plan_free')"></span>
+                        </div>
+
+                        <template x-if="isPro">
+                            <div class="text-[11px] font-mono text-neutral-500 dark:text-neutral-400">
+                                <span x-text="t('lbl_days_remaining')"></span> <strong class="text-amber-600 dark:text-amber-400" x-text="proDaysRemaining + ' ' + t('lbl_days_unit')"></strong>
+                                <template x-if="proExpiresAt">
+                                    <span x-text="' (' + new Date(proExpiresAt).toLocaleDateString() + ')'"></span>
+                                </template>
+                            </div>
+                        </template>
+                        <template x-if="!isPro">
+                            <p class="text-[11px] text-neutral-500 dark:text-neutral-400" x-text="t('pro_short_desc')"></p>
+                        </template>
+
+                        <div class="pt-1">
+                            <template x-if="!isPro">
+                                <button type="button" @click="upgradeToPro()" :disabled="proLoading" class="w-full py-2 px-3 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs transition cursor-pointer">
+                                    <span x-show="!proLoading" x-text="t('btn_activate_pro')">Pro-nu Aktivləşdir</span>
+                                    <span x-show="proLoading" x-text="t('lbl_activating')">Aktivləşdirilir...</span>
+                                </button>
+                            </template>
+                            <template x-if="isPro">
+                                <button type="button" @click="cancelProSubscription()" :disabled="proLoading" class="w-full py-2 px-3 rounded-lg border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-semibold transition cursor-pointer" x-text="t('btn_cancel_pro')">
+                                    Pro Abunəliyini Dayandır
+                                </button>
+                            </template>
+                        </div>
+                    </div>
                 </div>
             </div>
 
-            <button @click="showProModal = false" class="w-full py-2 px-3 rounded-lg border border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-xs font-semibold transition cursor-pointer" x-text="t('btn_close')">
-                Bağla
-            </button>
+            <!-- Modal Footer -->
+            <div class="px-5 py-3 border-t border-neutral-100 dark:border-neutral-800 shrink-0">
+                <button type="button" @click="showProModal = false" class="w-full py-2 px-3 rounded-lg border border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-xs font-semibold transition cursor-pointer" x-text="t('btn_close')">
+                    Bağla
+                </button>
+            </div>
         </div>
     </div>
 
@@ -3595,6 +3812,37 @@
                 showProModal: false,
                 proLoading: false,
 
+                // Account Settings State (P1)
+                accountTab: 'profile',
+                accountLoading: false,
+                accountSaving: false,
+                profileForm: {
+                    firstName: '',
+                    lastName: '',
+                    phoneNumber: '',
+                    bio: ''
+                },
+                profileError: '',
+                showEmailChangeForm: false,
+                emailForm: {
+                    newEmail: '',
+                    currentPassword: ''
+                },
+                emailError: '',
+                showEmailPw: false,
+                passwordForm: {
+                    currentPassword: '',
+                    newPassword: '',
+                    confirmNewPassword: ''
+                },
+                passwordError: '',
+                showCurrentPw: false,
+                showNewPw: false,
+                showConfirmPw: false,
+                confirmLogoutAll: false,
+                themePreference: localStorage.getItem('pragma-theme') || 'dark',
+                prefSaving: false,
+
                 // Toast Notification State
                 toast: {
                     show: false,
@@ -4369,7 +4617,55 @@
                         "tpl_time_label": "Standart Vaxt (dəq):",
                         "tpl_title_label": "Şablon Başlığı *",
                         "tpl_title_ph": "Məs: C# 14 və Onion Architecture Əsasları",
-                        "video_none": "Bu dərs üçün video linki təyin edilməyib."
+                        "video_none": "Bu dərs üçün video linki təyin edilməyib.",
+                        "acc_tab_profile": "Profil",
+                        "acc_tab_security": "Təhlükəsizlik",
+                        "acc_tab_preferences": "Üstünlüklər",
+                        "acc_tab_membership": "Üzvlük",
+                        "acc_first_name": "Ad",
+                        "acc_last_name": "Soyad",
+                        "acc_phone": "Telefon",
+                        "acc_bio": "Qısa Bio",
+                        "acc_bio_ph": "Özünüz haqqında qısa məlumat (maks. 500 simvol)...",
+                        "acc_email_label": "E-poçt",
+                        "acc_btn_save_profile": "Profili Yadda Saxla",
+                        "acc_btn_saving": "Saxlanılır...",
+                        "acc_email_change_title": "E-poçt Ünvanını Dəyiş",
+                        "acc_btn_change_email_toggle": "Dəyiş",
+                        "acc_new_email": "Yeni E-poçt",
+                        "acc_current_password": "Cari Şifrə",
+                        "acc_btn_send_email_confirm": "Təsdiq Linki Göndər",
+                        "acc_email_confirm_hint": "Yeni e-poçt ünvanınıza təsdiq linki göndəriləcək.",
+                        "acc_pw_change_title": "Şifrəni Dəyiş",
+                        "acc_new_password": "Yeni Şifrə",
+                        "acc_confirm_password": "Yeni Şifrə (Təkrar)",
+                        "acc_pw_policy_hint": "Ən azı 8 simvol, 1 böyük hərf, 1 kiçik hərf, 1 rəqəm və 1 xüsusi simvol.",
+                        "acc_btn_change_pw": "Şifrəni Yenilə",
+                        "acc_logout_all_title": "Bütün Cihazlardan Çıxış",
+                        "acc_logout_all_desc": "Bütün aktiv sessiyalarınız və refresh token-ləriniz ləğv ediləcək.",
+                        "acc_btn_logout_all": "Bütün Cihazlardan Çıx",
+                        "acc_btn_confirm_logout_all": "Təsdiqlə: Hamısından Çıx",
+                        "acc_btn_cancel": "Ləğv et",
+                        "acc_pref_lang": "İnterfeys Dili",
+                        "acc_pref_theme": "Tema Rejimi",
+                        "acc_theme_light": "İşıqlı",
+                        "acc_theme_dark": "Qaranlıq",
+                        "acc_theme_system": "Sistem",
+                        "acc_btn_save_prefs": "Üstünlükləri Saxla",
+                        "acc_toast_profile_saved": "Profil məlumatları yeniləndi.",
+                        "acc_toast_email_sent": "Təsdiq linki yeni e-poçt ünvanınıza göndərildi.",
+                        "acc_toast_email_confirmed": "E-poçt ünvanınız uğurla təsdiqləndi və yeniləndi!",
+                        "acc_toast_email_confirm_err": "E-poçt təsdiqi uğursuz oldu və ya linkin vaxtı bitib.",
+                        "acc_toast_pw_changed": "Şifrə dəyişdirildi. Yenidən daxil olun.",
+                        "acc_toast_prefs_saved": "Üstünlüklər saxlanıldı.",
+                        "acc_toast_logout_all": "Bütün cihazlardan çıxış edildi.",
+                        "acc_err_name_required": "Ad və soyad mütləq daxil edilməlidir.",
+                        "acc_err_bio_length": "Bio 500 simvoldan çox ola bilməz.",
+                        "acc_err_email_invalid": "Düzgün e-poçt ünvanı daxil edin.",
+                        "acc_err_pw_required": "Cari və yeni şifrə daxil edilməlidir.",
+                        "acc_err_pw_policy": "Şifrə minimum 8 simvol, böyük/kiçik hərf, rəqəm və xüsusi simvol ehtiva etməlidir.",
+                        "acc_err_pw_mismatch": "Yeni şifrə və təkrarı uyğun gəlmir.",
+                        "acc_err_pw_same": "Yeni şifrə cari şifrədən fərqli olmalıdır."
                     },
                     en: {
                         "account_settings_title": "Account Settings",
@@ -4966,7 +5262,55 @@
                         "tpl_time_label": "Standard Time (min):",
                         "tpl_title_label": "Template Title *",
                         "tpl_title_ph": "E.g. C# 14 & Onion Architecture Fundamentals",
-                        "video_none": "No video URL assigned to this lesson."
+                        "video_none": "No video URL assigned to this lesson.",
+                        "acc_tab_profile": "Profile",
+                        "acc_tab_security": "Security",
+                        "acc_tab_preferences": "Preferences",
+                        "acc_tab_membership": "Membership",
+                        "acc_first_name": "First Name",
+                        "acc_last_name": "Last Name",
+                        "acc_phone": "Phone",
+                        "acc_bio": "Short Bio",
+                        "acc_bio_ph": "Short bio about yourself (max 500 chars)...",
+                        "acc_email_label": "Email",
+                        "acc_btn_save_profile": "Save Profile",
+                        "acc_btn_saving": "Saving...",
+                        "acc_email_change_title": "Change Email Address",
+                        "acc_btn_change_email_toggle": "Change",
+                        "acc_new_email": "New Email",
+                        "acc_current_password": "Current Password",
+                        "acc_btn_send_email_confirm": "Send Confirmation Link",
+                        "acc_email_confirm_hint": "A confirmation link will be sent to your new email address.",
+                        "acc_pw_change_title": "Change Password",
+                        "acc_new_password": "New Password",
+                        "acc_confirm_password": "Confirm New Password",
+                        "acc_pw_policy_hint": "At least 8 characters, 1 uppercase, 1 lowercase, 1 digit, and 1 special character.",
+                        "acc_btn_change_pw": "Update Password",
+                        "acc_logout_all_title": "Sign Out All Devices",
+                        "acc_logout_all_desc": "All your active sessions and refresh tokens will be revoked.",
+                        "acc_btn_logout_all": "Sign Out Everywhere",
+                        "acc_btn_confirm_logout_all": "Confirm: Sign Out All",
+                        "acc_btn_cancel": "Cancel",
+                        "acc_pref_lang": "Interface Language",
+                        "acc_pref_theme": "Theme Mode",
+                        "acc_theme_light": "Light",
+                        "acc_theme_dark": "Dark",
+                        "acc_theme_system": "System",
+                        "acc_btn_save_prefs": "Save Preferences",
+                        "acc_toast_profile_saved": "Profile details updated.",
+                        "acc_toast_email_sent": "Confirmation link sent to your new email.",
+                        "acc_toast_email_confirmed": "Your email address has been confirmed and updated!",
+                        "acc_toast_email_confirm_err": "Email confirmation failed or the link has expired.",
+                        "acc_toast_pw_changed": "Password changed. Please sign in again.",
+                        "acc_toast_prefs_saved": "Preferences saved.",
+                        "acc_toast_logout_all": "Signed out from all devices.",
+                        "acc_err_name_required": "First and last name are required.",
+                        "acc_err_bio_length": "Bio cannot exceed 500 characters.",
+                        "acc_err_email_invalid": "Please enter a valid email address.",
+                        "acc_err_pw_required": "Current and new password are required.",
+                        "acc_err_pw_policy": "Password must be at least 8 chars with uppercase, lowercase, digit, and special char.",
+                        "acc_err_pw_mismatch": "New password and confirmation do not match.",
+                        "acc_err_pw_same": "New password must be different from current password."
                     },
                     ru: {
                         "account_settings_title": "Настройки аккаунта",
@@ -5563,7 +5907,55 @@
                         "tpl_time_label": "Стандартное время (мин):",
                         "tpl_title_label": "Название шаблона *",
                         "tpl_title_ph": "Напр: Основы C# 14 и Onion Architecture",
-                        "video_none": "Для этого урока видео не назначено."
+                        "video_none": "Для этого урока видео не назначено.",
+                        "acc_tab_profile": "Профиль",
+                        "acc_tab_security": "Безопасность",
+                        "acc_tab_preferences": "Предпочтения",
+                        "acc_tab_membership": "Подписка",
+                        "acc_first_name": "Имя",
+                        "acc_last_name": "Фамилия",
+                        "acc_phone": "Телефон",
+                        "acc_bio": "О себе",
+                        "acc_bio_ph": "Краткая информация о себе (макс. 500 символов)...",
+                        "acc_email_label": "Эл. почта",
+                        "acc_btn_save_profile": "Сохранить профиль",
+                        "acc_btn_saving": "Сохранение...",
+                        "acc_email_change_title": "Изменить эл. почту",
+                        "acc_btn_change_email_toggle": "Изменить",
+                        "acc_new_email": "Новый эл. почта",
+                        "acc_current_password": "Текущий пароль",
+                        "acc_btn_send_email_confirm": "Отправить ссылку подтверждения",
+                        "acc_email_confirm_hint": "На ваш новый адрес будет отправлена ссылка подтверждения.",
+                        "acc_pw_change_title": "Изменить пароль",
+                        "acc_new_password": "Новый пароль",
+                        "acc_confirm_password": "Подтвердите новый пароль",
+                        "acc_pw_policy_hint": "Минимум 8 символов, 1 заглавная, 1 строчная, 1 цифра и 1 спецсимвол.",
+                        "acc_btn_change_pw": "Обновить пароль",
+                        "acc_logout_all_title": "Выйти со всех устройств",
+                        "acc_logout_all_desc": "Все активные сеансы и refresh-токены будут отозваны.",
+                        "acc_btn_logout_all": "Выйти везде",
+                        "acc_btn_confirm_logout_all": "Подтвердить выход везде",
+                        "acc_btn_cancel": "Отмена",
+                        "acc_pref_lang": "Язык интерфейса",
+                        "acc_pref_theme": "Тема оформления",
+                        "acc_theme_light": "Светлая",
+                        "acc_theme_dark": "Тёмная",
+                        "acc_theme_system": "Системная",
+                        "acc_btn_save_prefs": "Сохранить настройки",
+                        "acc_toast_profile_saved": "Профиль обновлен.",
+                        "acc_toast_email_sent": "Ссылка подтверждения отправлена на новую почту.",
+                        "acc_toast_email_confirmed": "Ваш адрес эл. почты успешно подтвержден и обновлен!",
+                        "acc_toast_email_confirm_err": "Не удалось подтвердить эл. почту или ссылка устарела.",
+                        "acc_toast_pw_changed": "Пароль изменен. Пожалуйста, войдите снова.",
+                        "acc_toast_prefs_saved": "Настройки сохранены.",
+                        "acc_toast_logout_all": "Выход со всех устройств выполнен.",
+                        "acc_err_name_required": "Имя и фамилия обязательны.",
+                        "acc_err_bio_length": "Биография не может превышать 500 символов.",
+                        "acc_err_email_invalid": "Введите корректный адрес эл. почты.",
+                        "acc_err_pw_required": "Текущий и новый пароль обязательны.",
+                        "acc_err_pw_policy": "Пароль должен содержать мин. 8 символов, заглавную и строчную буквы, цифру и спецсимвол.",
+                        "acc_err_pw_mismatch": "Новый пароль и подтверждение не совпадают.",
+                        "acc_err_pw_same": "Новый пароль должен отличаться от текущего."
                     }
                 },
 
@@ -5921,11 +6313,22 @@
 
                 },
 
-                async setLang(lang) {
+                async setLang(lang, syncToServer = true) {
                     this.currentLang = lang;
                     document.documentElement.lang = lang;
                     localStorage.setItem('pragma-lang', lang);
                     document.cookie = `pragma-lang=${lang}; path=/; max-age=31536000`;
+
+                    if (this.token && syncToServer) {
+                        fetch('/api/v1/account/preferences', {
+                            method: 'PUT',
+                            headers: {
+                                'Authorization': `Bearer ${this.token}`,
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({ preferredLanguage: lang })
+                        }).catch(() => {});
+                    }
                     
                     // Bütün kursları yenidən yüklə
                     await this.loadCourses();
@@ -5960,24 +6363,307 @@
                     else await this.setLang('az');
                 },
 
-                toggleTheme() {
-                    this.isDark = !this.isDark;
+                applyTheme(pref) {
+                    const normalized = ['light', 'dark', 'system'].includes(pref) ? pref : 'dark';
+                    this.themePreference = normalized;
+                    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+                    this.isDark = normalized === 'dark' || (normalized === 'system' && prefersDark);
                     if (this.isDark) {
                         document.documentElement.classList.add('dark');
-                        localStorage.setItem('pragma-theme', 'dark');
                     } else {
                         document.documentElement.classList.remove('dark');
-                        localStorage.setItem('pragma-theme', 'light');
+                    }
+                    localStorage.setItem('pragma-theme', normalized);
+                },
+
+                toggleTheme() {
+                    const nextPref = this.isDark ? 'light' : 'dark';
+                    this.applyTheme(nextPref);
+                    if (this.token) {
+                        fetch('/api/v1/account/preferences', {
+                            method: 'PUT',
+                            headers: {
+                                'Authorization': `Bearer ${this.token}`,
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({ themePreference: nextPref })
+                        }).catch(() => {});
                     }
                 },
 
+                async openAccountSettings(tab = 'profile') {
+                    this.accountTab = tab;
+                    this.profileError = '';
+                    this.emailError = '';
+                    this.passwordError = '';
+                    this.confirmLogoutAll = false;
+                    this.showProModal = true;
+                    if (this.token) {
+                        await this.loadAccountProfile();
+                    }
+                },
+
+                async loadAccountProfile() {
+                    if (!this.token) return;
+                    this.accountLoading = true;
+                    try {
+                        const res = await fetch('/api/v1/account/me', {
+                            headers: { 'Authorization': `Bearer ${this.token}` }
+                        });
+                        if (res.ok) {
+                            const data = await res.json();
+                            this.userEmail = data.email || this.userEmail;
+                            this.userFullName = data.fullName || this.userFullName;
+                            this.isPro = !!data.isPro;
+                            this.proExpiresAt = data.proExpiresAtUtc || null;
+                            localStorage.setItem('pragma-user-email', this.userEmail);
+                            localStorage.setItem('pragma-user-fullname', this.userFullName);
+                            localStorage.setItem('pragma-is-pro', this.isPro ? 'true' : 'false');
+
+                            this.profileForm = {
+                                firstName: data.firstName || '',
+                                lastName: data.lastName || '',
+                                phoneNumber: data.phoneNumber || '',
+                                bio: data.bio || ''
+                            };
+
+                            if (data.themePreference && ['light', 'dark', 'system'].includes(data.themePreference)) {
+                                this.applyTheme(data.themePreference);
+                            }
+                            if (data.preferredLanguage && ['az', 'en', 'ru'].includes(data.preferredLanguage) && data.preferredLanguage !== this.currentLang) {
+                                this.currentLang = data.preferredLanguage;
+                                document.documentElement.lang = data.preferredLanguage;
+                                localStorage.setItem('pragma-lang', data.preferredLanguage);
+                                document.cookie = `pragma-lang=${data.preferredLanguage}; path=/; max-age=31536000`;
+                            }
+                        }
+                    } catch (e) {
+                        console.error('Profile load error:', e);
+                    } finally {
+                        this.accountLoading = false;
+                    }
+                },
+
+                async saveAccountProfile() {
+                    this.profileError = '';
+                    const firstName = (this.profileForm.firstName || '').trim();
+                    const lastName = (this.profileForm.lastName || '').trim();
+                    const bio = this.profileForm.bio ? this.profileForm.bio.trim() : '';
+
+                    if (!firstName || !lastName) {
+                        this.profileError = this.t('acc_err_name_required');
+                        return;
+                    }
+                    if (bio.length > 500) {
+                        this.profileError = this.t('acc_err_bio_length');
+                        return;
+                    }
+
+                    this.accountSaving = true;
+                    try {
+                        const res = await fetch('/api/v1/account/profile', {
+                            method: 'PUT',
+                            headers: {
+                                'Authorization': `Bearer ${this.token}`,
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({
+                                firstName,
+                                lastName,
+                                phoneNumber: this.profileForm.phoneNumber ? this.profileForm.phoneNumber.trim() : null,
+                                bio: bio || null
+                            })
+                        });
+                        if (res.ok) {
+                            const data = await res.json();
+                            this.userFullName = data.fullName || `${firstName} ${lastName}`.trim();
+                            localStorage.setItem('pragma-user-fullname', this.userFullName);
+                            this.profileForm = {
+                                firstName: data.firstName || firstName,
+                                lastName: data.lastName || lastName,
+                                phoneNumber: data.phoneNumber || '',
+                                bio: data.bio || ''
+                            };
+                            this.showToast(this.t('acc_toast_profile_saved'), 'success');
+                        } else {
+                            const err = await res.json().catch(() => ({}));
+                            const msg = this.extractProblemMessage(err, res.statusText);
+                            this.profileError = msg;
+                            this.showToast(msg, 'error');
+                        }
+                    } catch (e) {
+                        this.profileError = e.message;
+                        this.showToast(e.message, 'error');
+                    } finally {
+                        this.accountSaving = false;
+                    }
+                },
+
+                async changeAccountEmail() {
+                    this.emailError = '';
+                    const newEmail = (this.emailForm.newEmail || '').trim();
+                    const currentPassword = this.emailForm.currentPassword || '';
+                    if (!newEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {
+                        this.emailError = this.t('acc_err_email_invalid');
+                        return;
+                    }
+                    if (!currentPassword) {
+                        this.emailError = this.t('acc_err_pw_required');
+                        return;
+                    }
+
+                    this.accountSaving = true;
+                    try {
+                        const res = await fetch('/api/v1/account/email', {
+                            method: 'PUT',
+                            headers: {
+                                'Authorization': `Bearer ${this.token}`,
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({ currentPassword, newEmail })
+                        });
+                        if (res.ok) {
+                            this.showEmailChangeForm = false;
+                            this.emailForm = { newEmail: '', currentPassword: '' };
+                            this.showToast(this.t('acc_toast_email_sent'), 'success');
+                        } else {
+                            const err = await res.json().catch(() => ({}));
+                            const msg = this.extractProblemMessage(err, res.statusText);
+                            this.emailError = msg;
+                            this.showToast(msg, 'error');
+                        }
+                    } catch (e) {
+                        this.emailError = e.message;
+                        this.showToast(e.message, 'error');
+                    } finally {
+                        this.accountSaving = false;
+                    }
+                },
+
+                async changeAccountPassword() {
+                    this.passwordError = '';
+                    const { currentPassword, newPassword, confirmNewPassword } = this.passwordForm;
+                    if (!currentPassword || !newPassword) {
+                        this.passwordError = this.t('acc_err_pw_required');
+                        return;
+                    }
+                    if (newPassword.length < 8 || !/[A-Z]/.test(newPassword) || !/[a-z]/.test(newPassword) || !/[0-9]/.test(newPassword) || !/[^a-zA-Z0-9]/.test(newPassword)) {
+                        this.passwordError = this.t('acc_err_pw_policy');
+                        return;
+                    }
+                    if (newPassword !== confirmNewPassword) {
+                        this.passwordError = this.t('acc_err_pw_mismatch');
+                        return;
+                    }
+                    if (newPassword === currentPassword) {
+                        this.passwordError = this.t('acc_err_pw_same');
+                        return;
+                    }
+
+                    this.accountSaving = true;
+                    try {
+                        const res = await fetch('/api/v1/account/password', {
+                            method: 'PUT',
+                            headers: {
+                                'Authorization': `Bearer ${this.token}`,
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({ currentPassword, newPassword, confirmNewPassword })
+                        });
+                        if (res.ok) {
+                            this.passwordForm = { currentPassword: '', newPassword: '', confirmNewPassword: '' };
+                            this.showProModal = false;
+                            this.logout();
+                            this.showLoginModal = true;
+                            this.showToast(this.t('acc_toast_pw_changed'), 'success');
+                        } else {
+                            const err = await res.json().catch(() => ({}));
+                            const msg = this.extractProblemMessage(err, res.statusText);
+                            this.passwordError = msg;
+                            this.showToast(msg, 'error');
+                        }
+                    } catch (e) {
+                        this.passwordError = e.message;
+                        this.showToast(e.message, 'error');
+                    } finally {
+                        this.accountSaving = false;
+                    }
+                },
+
+                async saveAccountPreferences() {
+                    if (!this.token) {
+                        this.showToast(this.t('acc_toast_prefs_saved'), 'success');
+                        return;
+                    }
+                    this.prefSaving = true;
+                    try {
+                        const res = await fetch('/api/v1/account/preferences', {
+                            method: 'PUT',
+                            headers: {
+                                'Authorization': `Bearer ${this.token}`,
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({
+                                preferredLanguage: this.currentLang,
+                                themePreference: this.themePreference
+                            })
+                        });
+                        if (res.ok) {
+                            this.showToast(this.t('acc_toast_prefs_saved'), 'success');
+                        } else {
+                            const err = await res.json().catch(() => ({}));
+                            this.showToast(this.extractProblemMessage(err, res.statusText), 'error');
+                        }
+                    } catch (e) {
+                        this.showToast(e.message, 'error');
+                    } finally {
+                        this.prefSaving = false;
+                    }
+                },
+
+                async logoutAllDevices() {
+                    this.accountSaving = true;
+                    try {
+                        const res = await fetch('/api/v1/account/logout-all', {
+                            method: 'POST',
+                            headers: { 'Authorization': `Bearer ${this.token}` }
+                        });
+                        if (res.ok) {
+                            this.confirmLogoutAll = false;
+                            this.showProModal = false;
+                            this.logout();
+                            this.showLoginModal = true;
+                            this.showToast(this.t('acc_toast_logout_all'), 'success');
+                        } else {
+                            const err = await res.json().catch(() => ({}));
+                            this.showToast(this.extractProblemMessage(err, res.statusText), 'error');
+                        }
+                    } catch (e) {
+                        this.showToast(e.message, 'error');
+                    } finally {
+                        this.accountSaving = false;
+                    }
+                },
+
+                extractProblemMessage(err, fallback) {
+                    if (err && err.errors) {
+                        const firstKey = Object.keys(err.errors)[0];
+                        if (firstKey && Array.isArray(err.errors[firstKey]) && err.errors[firstKey].length > 0) {
+                            return err.errors[firstKey][0];
+                        }
+                    }
+                    return (err && (err.detail || err.message || err.title)) || fallback || 'Xəta baş verdi';
+                },
+
                 async init() {
-                    const savedTheme = localStorage.getItem('pragma-theme');
-                    this.isDark = savedTheme !== 'light';
-                    if (this.isDark) {
-                        document.documentElement.classList.add('dark');
-                    } else {
-                        document.documentElement.classList.remove('dark');
+                    const savedTheme = localStorage.getItem('pragma-theme') || 'dark';
+                    this.applyTheme(savedTheme);
+                    if (window.matchMedia) {
+                        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+                            if (this.themePreference === 'system') {
+                                this.applyTheme('system');
+                            }
+                        });
                     }
 
                     const savedLang = localStorage.getItem('pragma-lang');
@@ -5995,12 +6681,21 @@
                         this.handleHashChange();
                     });
 
-                    // Query param yoxlanışı (?view=)
+                    // Query param yoxlanışı (?view= və ?emailConfirmed=)
                     const urlParams = new URLSearchParams(window.location.search);
                     const viewParam = urlParams.get('view');
+                    const emailConfirmedParam = urlParams.get('emailConfirmed');
+                    if (emailConfirmedParam === '1') {
+                        this.showToast(this.t('acc_toast_email_confirmed'), 'success');
+                        history.replaceState(null, '', window.location.pathname + window.location.hash);
+                    } else if (emailConfirmedParam === '0') {
+                        this.showToast(this.t('acc_toast_email_confirm_err'), 'error');
+                        history.replaceState(null, '', window.location.pathname + window.location.hash);
+                    }
 
                     await this.loadCatalogCategories();
                     if (this.token) {
+                        await this.loadAccountProfile();
                         await this.checkSubscriptionStatus();
                         const hashHandled = this.handleHashChange();
                         if (!hashHandled) {
@@ -6080,6 +6775,7 @@
                         sessionStorage.setItem('pragma_user', JSON.stringify(data.user));
                         this.showLoginModal = false;
 
+                        await this.loadAccountProfile();
                         await this.checkSubscriptionStatus();
 
                         if (this.isAdmin) {

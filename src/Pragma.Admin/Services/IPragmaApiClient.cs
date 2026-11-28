@@ -71,4 +71,9 @@ public interface IPragmaApiClient
     Task<CourseGradebookDto?> GetGradebookAsync(Guid courseId, CancellationToken ct = default);
     Task<(byte[] Bytes, string ContentType, string FileName)?> DownloadGradebookExcelAsync(Guid courseId, CancellationToken ct = default);
     Task<IReadOnlyList<LeaderboardEntryDto>?> GetLeaderboardAsync(int top = 10, CancellationToken ct = default);
+
+    // Account (Profilim) - P1
+    Task<AdminAccountProfileDto?> GetMyProfileAsync(CancellationToken ct = default);
+    Task<AdminAccountProfileDto?> UpdateMyProfileAsync(AdminUpdateProfileRequest request, CancellationToken ct = default);
+    Task<bool> ChangeMyPasswordAsync(AdminChangePasswordRequest request, CancellationToken ct = default);
 }
