@@ -75,7 +75,17 @@
                 <label asp-for="Password" class="form-label small fw-semibold text-secondary">Şifrə</label>
                 <div class="input-group">
                     <span class="input-group-text bg-light border-end-0 text-muted"><i class="fa-solid fa-lock"></i></span>
-                    <input asp-for="Password" class="form-control border-start-0 ps-0" placeholder="••••••••" required />
+                    <div class="position-relative flex-grow-1">
+                        <input asp-for="Password" class="form-control border-start-0 ps-0" style="padding-right: 2.5rem; border-top-left-radius: 0; border-bottom-left-radius: 0;" autocomplete="current-password" placeholder="••••••••" required />
+                        <button type="button" id="toggleAdminLoginPassword"
+                                class="btn btn-link position-absolute top-50 end-0 translate-middle-y text-secondary text-decoration-none px-2 me-1"
+                                style="z-index: 5;"
+                                aria-label="Şifrəni göstər"
+                                aria-pressed="false"
+                                title="Şifrəni göstər">
+                            <i class="fa-regular fa-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
                 </div>
                 <span asp-validation-for="Password" class="text-danger small"></span>
             </div>
@@ -89,5 +99,26 @@
             <small class="text-muted d-block">Pragma Learning Management System</small>
         </div>
     </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var btn = document.getElementById('toggleAdminLoginPassword');
+            var input = document.getElementById('Password');
+            if (!btn || !input) return;
+            btn.addEventListener('click', function () {
+                var show = input.type === 'password';
+                input.type = show ? 'text' : 'password';
+                btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+                var label = show ? 'Şifrəni gizlət' : 'Şifrəni göstər';
+                btn.setAttribute('aria-label', label);
+                btn.setAttribute('title', label);
+                var icon = btn.querySelector('i');
+                if (icon) {
+                    icon.classList.toggle('fa-eye', !show);
+                    icon.classList.toggle('fa-eye-slash', show);
+                }
+            });
+        });
+    </script>
 </body>
 </html>

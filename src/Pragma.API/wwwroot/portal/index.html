@@ -217,6 +217,21 @@
                     </div>
                 </template>
 
+                <!-- 5. PROFİLİM (BÜTÜN DAXİL OLMUŞ İSTİFADƏÇİLƏR ÜÇÜN) -->
+                <template x-if="token">
+                    <div>
+                        <div class="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400 dark:text-neutral-500 px-3 mb-2" x-text="t('acc_tab_profile')">Profil</div>
+                        <nav class="space-y-1">
+                            <button type="button" @click="openMyProfile(); sidebarOpen = false;" :aria-current="activeView === 'profile' ? 'page' : 'false'" :class="activeView === 'profile' ? 'bg-emerald-50 text-emerald-900 border-l-2 border-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-400 font-semibold shadow-xs' : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:text-white dark:hover:bg-neutral-900/60'" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs transition text-left cursor-pointer">
+                                <svg class="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+                                </svg>
+                                <span x-text="t('nav_my_profile')">Profilim</span>
+                            </button>
+                        </nav>
+                    </div>
+                </template>
+
                 <!-- 4. ADMİN PANELİ (YALNIZ ADMİN ÜÇÜN) -->
                 <template x-if="isAdmin">
                     <div>
@@ -266,7 +281,7 @@
             <!-- İstifadəçi Profili -->
             <template x-if="token">
                 <div class="flex items-center justify-between p-2 rounded-xl bg-white border border-neutral-200 dark:bg-neutral-900/60 dark:border-neutral-800/80 shadow-xs">
-                    <div class="flex items-center gap-2.5 truncate">
+                    <button type="button" @click="openMyProfile(); sidebarOpen = false;" :aria-label="t('nav_my_profile')" class="flex-1 min-w-0 flex items-center gap-2.5 text-left rounded-lg hover:bg-neutral-100/80 dark:hover:bg-neutral-800/60 p-1 -m-1 transition cursor-pointer">
                         <div class="w-8 h-8 rounded-full bg-blue-600 text-white font-bold flex items-center justify-center text-xs shadow-sm font-mono shrink-0 overflow-hidden" :title="userEmail">
                             <img x-show="userAvatarUrl" :src="userAvatarUrl" :alt="userFullName || userEmail" class="w-full h-full object-cover" />
                             <span x-show="!userAvatarUrl" x-text="getUserInitials()">U</span>
@@ -281,8 +296,8 @@
                                 <span x-show="isPro" class="text-[9px] font-mono font-bold px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60">👑 PRO</span>
                             </div>
                         </div>
-                    </div>
-                    <div class="flex items-center gap-1 shrink-0">
+                    </button>
+                    <div class="flex items-center gap-1 shrink-0 ml-1">
                         <button @click="openAccountSettings('profile'); sidebarOpen = false;" class="text-neutral-400 hover:text-blue-600 dark:text-neutral-500 dark:hover:text-blue-400 p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer" :title="t('account_settings_title')">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                         </button>
@@ -351,6 +366,7 @@
                                 <span class="text-emerald-600 dark:text-emerald-400" x-text="teacherTab === 'students' ? t('nav_teacher_journal') : (teacherTab === 'quizzes' ? t('nav_teacher_quizzes') : t('nav_teacher_groups'))"></span>
                             </span>
                         </template>
+                        <template x-if="activeView === 'profile'"><span x-text="t('nav_my_profile')">Profilim</span></template>
                         <template x-if="activeView === 'courseHome'"><span x-text="getCourseTitle(activeCourse) || t('course_home_title')">Kursun İcmalı</span></template>
                         <template x-if="activeView === 'player'"><span x-text="getCourseTitle(activeCourse) || 'Video Pleyer'">Dərs Pleyeri</span></template>
                     </h2>
@@ -2131,6 +2147,254 @@
                 </div>
             </div>
 
+            <!-- 2.3.5 ÖZ PROFİL SƏHİFƏM (SPOTIFY TİPLİ ŞƏXSİ PROFİL) -->
+            <section x-show="activeView === 'profile' && token" x-cloak class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
+                <div class="relative overflow-hidden rounded-3xl border border-neutral-200 dark:border-neutral-800 bg-gradient-to-br from-emerald-50 via-white to-indigo-50 dark:from-[#0f291e] dark:via-[#141418] dark:to-[#111827] p-6 sm:p-8 shadow-sm">
+                    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-6">
+                        <div class="flex flex-col sm:flex-row sm:items-center gap-5 sm:gap-6 min-w-0">
+                            <div class="w-24 h-24 sm:w-32 sm:h-32 md:w-36 md:h-36 rounded-full bg-gradient-to-br from-emerald-600 to-teal-700 text-white font-black text-3xl sm:text-4xl flex items-center justify-center shadow-2xl ring-4 ring-white dark:ring-neutral-900 shrink-0 overflow-hidden font-mono select-none">
+                                <img x-show="userAvatarUrl" :src="userAvatarUrl" :alt="userFullName || userEmail" class="w-full h-full object-cover" />
+                                <span x-show="!userAvatarUrl" x-text="getUserInitials()">U</span>
+                            </div>
+                            <div class="space-y-2.5 min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="text-[10px] font-mono font-bold uppercase tracking-widest text-emerald-700 dark:text-emerald-300" x-text="t('profile_badge_personal')">Şəxsi Profil</span>
+                                    <span x-show="isAdmin" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 dark:bg-purple-950/70 dark:text-purple-300 border border-purple-200 dark:border-purple-800" x-text="t('role_admin')">Admin</span>
+                                    <span x-show="isInstructor" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-950/70 dark:text-blue-300 border border-blue-200 dark:border-blue-800" x-text="t('role_instructor')">Instructor</span>
+                                    <span x-show="isTeacher" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800" x-text="t('role_teacher')">Teacher</span>
+                                    <span x-show="isStudent" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-cyan-100 text-cyan-800 dark:bg-cyan-950/70 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800" x-text="t('role_student')">Student</span>
+                                    <span x-show="isPro" class="text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 dark:border-amber-700">👑 PRO</span>
+                                </div>
+                                <h1 class="text-2xl sm:text-3xl md:text-4xl font-black tracking-tight text-neutral-900 dark:text-white break-words" x-text="userFullName || userEmail">İstifadəçi</h1>
+                                <p class="text-xs sm:text-sm text-neutral-600 dark:text-neutral-300 max-w-2xl leading-relaxed"
+                                   :class="!profileForm.bio ? 'italic text-neutral-400 dark:text-neutral-500' : ''"
+                                   x-text="profileForm.bio || t('profile_no_bio')">Hələ bio əlavə edilməyib.</p>
+                                <div class="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1 text-xs text-neutral-600 dark:text-neutral-300">
+                                    <span class="inline-flex items-center gap-1.5 font-mono">
+                                        <span aria-hidden="true">📅</span>
+                                        <span class="text-neutral-500 dark:text-neutral-400" x-text="t('profile_member_since')">Üzv olma tarixi:</span>
+                                        <strong class="text-neutral-900 dark:text-white" x-text="formatProfileMemberDate(userCreatedAtUtc)">-</strong>
+                                    </span>
+                                    <span x-show="userEmail" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/80 dark:bg-neutral-900/70 border border-neutral-200 dark:border-neutral-700 font-mono text-[11px]">
+                                        <span aria-hidden="true">✉️</span>
+                                        <span x-text="userEmail"></span>
+                                    </span>
+                                    <span x-show="profileForm.phoneNumber" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/80 dark:bg-neutral-900/70 border border-neutral-200 dark:border-neutral-700 font-mono text-[11px]">
+                                        <span aria-hidden="true">📞</span>
+                                        <span x-text="profileForm.phoneNumber"></span>
+                                    </span>
+                                    <span class="inline-flex items-center gap-1 text-[11px] text-neutral-500 dark:text-neutral-400" :title="t('profile_private_hint')">
+                                        <span aria-hidden="true">🔒</span>
+                                        <span x-text="t('profile_private_hint')">E-poçt və telefon yalnız sizə görünür</span>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button type="button" @click="openAccountSettings('profile')" class="w-full sm:w-auto px-5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md shadow-emerald-600/20 transition inline-flex items-center justify-center gap-2 cursor-pointer">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                                <span x-text="t('profile_edit_btn')">Profili redaktə et</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <!-- TƏLƏBƏ PROFİL BÖLMƏSİ -->
+                <template x-if="isStudent">
+                    <div class="space-y-8">
+                        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                            <div class="bg-white dark:bg-[#161618] border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 sm:p-5 flex items-center justify-between shadow-xs">
+                                <div>
+                                    <div class="text-[10px] font-mono uppercase tracking-wider text-neutral-500" x-text="t('streak_active')">Aktiv Streak</div>
+                                    <div class="text-xl sm:text-2xl font-black font-mono text-amber-500 mt-1"><span x-text="gamification.currentStreak || 0">0</span> <span class="text-xs font-normal text-neutral-500" x-text="t('streak_days')">gün</span></div>
+                                </div>
+                                <span class="text-2xl" aria-hidden="true">🔥</span>
+                            </div>
+                            <div class="bg-white dark:bg-[#161618] border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 sm:p-5 flex items-center justify-between shadow-xs">
+                                <div>
+                                    <div class="text-[10px] font-mono uppercase tracking-wider text-neutral-500" x-text="t('lbl_xp_score')">XP Balı</div>
+                                    <div class="text-xl sm:text-2xl font-black font-mono text-blue-600 dark:text-blue-400 mt-1"><span x-text="gamification.totalXp || 0">0</span> <span class="text-xs font-normal text-neutral-500">XP</span></div>
+                                </div>
+                                <span class="text-2xl" aria-hidden="true">⚡</span>
+                            </div>
+                            <div class="bg-white dark:bg-[#161618] border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 sm:p-5 flex items-center justify-between shadow-xs">
+                                <div>
+                                    <div class="text-[10px] font-mono uppercase tracking-wider text-neutral-500" x-text="t('profile_badges_title')">Qazanılan Nişanlar</div>
+                                    <div class="text-xl sm:text-2xl font-black font-mono text-emerald-600 dark:text-emerald-400 mt-1" x-text="(gamification.badges || []).length">0</div>
+                                </div>
+                                <span class="text-2xl" aria-hidden="true">🏆</span>
+                            </div>
+                            <div class="bg-white dark:bg-[#161618] border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 sm:p-5 flex items-center justify-between shadow-xs">
+                                <div>
+                                    <div class="text-[10px] font-mono uppercase tracking-wider text-neutral-500" x-text="t('profile_stat_completed')">Tamamlanan Kurs</div>
+                                    <div class="text-xl sm:text-2xl font-black font-mono text-indigo-600 dark:text-indigo-400 mt-1" x-text="profileCompletedCourses.length">0</div>
+                                </div>
+                                <span class="text-2xl" aria-hidden="true">🎓</span>
+                            </div>
+                        </div>
+                        <div class="bg-white dark:bg-[#161618] border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
+                            <div class="flex items-center justify-between">
+                                <h2 class="text-base font-bold text-neutral-900 dark:text-white flex items-center gap-2">
+                                    <span aria-hidden="true">🏅</span>
+                                    <span x-text="t('profile_badges_title')">Qazanılan Nişanlar</span>
+                                </h2>
+                                <span class="text-xs font-mono text-neutral-400" x-text="(gamification.badges || []).length">0</span>
+                            </div>
+                            <div x-show="!gamification.badges || gamification.badges.length === 0" class="p-6 text-center text-xs text-neutral-400 rounded-xl border border-dashed border-neutral-200 dark:border-neutral-800" x-text="t('profile_no_badges')"></div>
+                            <div x-show="gamification.badges && gamification.badges.length > 0" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                                <template x-for="badge in gamification.badges" :key="badge.badgeCode || badge.badgeName">
+                                    <div class="p-3.5 rounded-xl bg-neutral-50 dark:bg-[#111113] border border-neutral-200 dark:border-neutral-800 flex items-center gap-3">
+                                        <div class="w-11 h-11 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-2xl shrink-0" x-text="getBadgeIcon(badge)">🏅</div>
+                                        <div class="min-w-0">
+                                            <div class="text-xs font-bold text-neutral-900 dark:text-white truncate" x-text="getBadgeName(badge)"></div>
+                                            <div class="text-[11px] text-neutral-500 dark:text-neutral-400 line-clamp-2" x-text="getBadgeDesc(badge)"></div>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                        <div class="bg-white dark:bg-[#161618] border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
+                            <div class="flex items-center justify-between">
+                                <h2 class="text-base font-bold text-neutral-900 dark:text-white flex items-center gap-2">
+                                    <span aria-hidden="true">📜</span>
+                                    <span x-text="t('profile_certificates_title')"></span>
+                                </h2>
+                                <span class="text-xs font-mono text-neutral-400" x-text="profileCohortCertificates.length + profileCompletedCourses.length">0</span>
+                            </div>
+                            <div x-show="profileCohortCertificates.length === 0 && profileCompletedCourses.length === 0" class="p-6 text-center text-xs text-neutral-400 rounded-xl border border-dashed border-neutral-200 dark:border-neutral-800" x-text="t('profile_no_certificates')"></div>
+                            <div x-show="profileCohortCertificates.length > 0 || profileCompletedCourses.length > 0" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                <template x-for="cert in profileCohortCertificates" :key="cert.certificateId">
+                                    <div class="p-4 rounded-xl bg-neutral-50 dark:bg-[#111113] border border-neutral-200 dark:border-neutral-800 flex items-center justify-between gap-3">
+                                        <div class="min-w-0 space-y-1">
+                                            <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300" x-text="t('profile_cert_cohort')"></span>
+                                            <div class="text-sm font-bold text-neutral-900 dark:text-white truncate" x-text="cert.courseTitle"></div>
+                                            <div class="text-[11px] font-mono text-neutral-500 truncate" x-text="cert.cohortName + (cert.certificateCode ? ' · ' + cert.certificateCode : '')"></div>
+                                        </div>
+                                        <div class="flex items-center gap-1.5 shrink-0">
+                                            <button type="button" @click="downloadCohortCertificate(cert.certificateId)" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition cursor-pointer">PDF</button>
+                                            <a x-show="cert.certificateCode" :href="safeUrl('/portal/verify.html?code=' + cert.certificateCode)" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-200 dark:hover:bg-neutral-800 text-xs font-mono transition" :title="t('btn_verify_cert')">↗</a>
+                                        </div>
+                                    </div>
+                                </template>
+                                <template x-for="course in profileCompletedCourses" :key="'cert-' + (course.courseId || course.id)">
+                                    <div class="p-4 rounded-xl bg-neutral-50 dark:bg-[#111113] border border-neutral-200 dark:border-neutral-800 flex items-center justify-between gap-3">
+                                        <div class="min-w-0 space-y-1">
+                                            <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300" x-text="t('profile_cert_self_paced')"></span>
+                                            <div class="text-sm font-bold text-neutral-900 dark:text-white truncate" x-text="getCourseTitle(course)"></div>
+                                            <div class="text-[11px] font-mono text-neutral-500" x-text="getCategoryName(course.categoryName)"></div>
+                                        </div>
+                                        <button type="button" @click="openCertificateModal(course)" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition cursor-pointer shrink-0" x-text="t('btn_cert_short')"></button>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                            <div class="bg-white dark:bg-[#161618] border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
+                                <div class="flex items-center justify-between">
+                                    <h2 class="text-base font-bold text-neutral-900 dark:text-white" x-text="t('profile_in_progress_title')"></h2>
+                                    <span class="text-xs font-mono text-blue-600 dark:text-blue-400 font-bold" x-text="profileInProgressCourses.length">0</span>
+                                </div>
+                                <div x-show="profileInProgressCourses.length === 0" class="p-6 text-center text-xs text-neutral-400 rounded-xl border border-dashed border-neutral-200 dark:border-neutral-800" x-text="t('profile_no_in_progress')"></div>
+                                <div x-show="profileInProgressCourses.length > 0" class="space-y-3">
+                                    <template x-for="course in profileInProgressCourses" :key="'prog-' + (course.courseId || course.id)">
+                                        <div class="p-3.5 rounded-xl bg-neutral-50 dark:bg-[#111113] border border-neutral-200 dark:border-neutral-800 space-y-2.5 hover:border-blue-500/40 transition">
+                                            <div class="flex items-center justify-between gap-3">
+                                                <div class="min-w-0">
+                                                    <div class="text-[10px] font-mono text-neutral-500 uppercase" x-text="getCategoryName(course.categoryName)"></div>
+                                                    <div class="text-sm font-bold text-neutral-900 dark:text-white truncate" x-text="getCourseTitle(course)"></div>
+                                                </div>
+                                                <button type="button" @click="openCourseHome(course.courseId || course.id)" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shrink-0 cursor-pointer transition" x-text="t('btn_resume')"></button>
+                                            </div>
+                                            <div class="flex items-center gap-2">
+                                                <div class="flex-1 bg-neutral-200 dark:bg-neutral-800 h-1.5 rounded-full overflow-hidden">
+                                                    <div class="bg-blue-600 h-1.5 rounded-full" :style="{ width: Math.round(course.progressPercentage || 0) + '%' }"></div>
+                                                </div>
+                                                <span class="text-[11px] font-mono font-bold text-blue-600 dark:text-blue-400" x-text="Math.round(course.progressPercentage || 0) + '%'">0%</span>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                            <div class="bg-white dark:bg-[#161618] border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
+                                <div class="flex items-center justify-between">
+                                    <h2 class="text-base font-bold text-neutral-900 dark:text-white" x-text="t('profile_completed_courses_title')"></h2>
+                                    <span class="text-xs font-mono text-emerald-600 dark:text-emerald-400 font-bold" x-text="profileCompletedCourses.length">0</span>
+                                </div>
+                                <div x-show="profileCompletedCourses.length === 0" class="p-6 text-center text-xs text-neutral-400 rounded-xl border border-dashed border-neutral-200 dark:border-neutral-800" x-text="t('profile_no_completed')"></div>
+                                <div x-show="profileCompletedCourses.length > 0" class="space-y-3">
+                                    <template x-for="course in profileCompletedCourses" :key="'comp-' + (course.courseId || course.id)">
+                                        <div class="p-3.5 rounded-xl bg-neutral-50 dark:bg-[#111113] border border-neutral-200 dark:border-neutral-800 flex items-center justify-between gap-3">
+                                            <div class="min-w-0">
+                                                <div class="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 uppercase font-bold" x-text="'✓ 100% · ' + getCategoryName(course.categoryName)"></div>
+                                                <div class="text-sm font-bold text-neutral-900 dark:text-white truncate" x-text="getCourseTitle(course)"></div>
+                                            </div>
+                                            <button type="button" @click="openCourseHome(course.courseId || course.id)" class="px-3 py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-200 dark:hover:bg-neutral-800 text-xs font-semibold shrink-0 cursor-pointer transition" x-text="t('btn_cert_short')"></button>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+                <!-- MÜƏLLİM / INSTRUCTOR PROFİL BÖLMƏSİ -->
+                <template x-if="isTeacher || isInstructor">
+                    <div class="space-y-6">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <h2 class="text-lg font-bold text-neutral-900 dark:text-white" x-text="t('profile_teaching_title')"></h2>
+                            <div class="flex items-center gap-2">
+                                <button x-show="isTeacher" type="button" @click="activeView = 'teacher'; loadTeacherData();" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition cursor-pointer" x-text="t('nav_teacher')"></button>
+                                <button x-show="isInstructor" type="button" @click="activeView = 'instructor'; loadInstructorData();" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition cursor-pointer" x-text="t('nav_instructor')"></button>
+                            </div>
+                        </div>
+                        <div x-show="isInstructor" class="bg-white dark:bg-[#161618] border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
+                            <div class="flex items-center justify-between">
+                                <h3 class="text-sm font-bold text-neutral-900 dark:text-white" x-text="t('profile_courses_authored')"></h3>
+                                <span class="text-xs font-mono text-neutral-400" x-text="instructorCourses.length">0</span>
+                            </div>
+                            <div x-show="instructorCourses.length === 0" class="p-6 text-center text-xs text-neutral-400 rounded-xl border border-dashed border-neutral-200 dark:border-neutral-800" x-text="t('profile_no_teaching')"></div>
+                            <div x-show="instructorCourses.length > 0" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                <template x-for="c in instructorCourses" :key="'inst-' + c.id">
+                                    <div class="p-4 rounded-xl bg-neutral-50 dark:bg-[#111113] border border-neutral-200 dark:border-neutral-800 flex flex-col justify-between gap-3">
+                                        <div class="space-y-1.5">
+                                            <div class="flex items-center justify-between gap-2">
+                                                <span class="text-[10px] font-mono text-blue-600 dark:text-blue-400 uppercase" x-text="getCategoryName(c.categoryName)"></span>
+                                                <span class="text-[10px] font-mono px-2 py-0.5 rounded-full font-bold"
+                                                      :class="c.isPublished ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-neutral-200 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300'"
+                                                      x-text="c.isPublished ? t('profile_published') : t('profile_draft')"></span>
+                                            </div>
+                                            <div class="text-sm font-bold text-neutral-900 dark:text-white" x-text="getCourseTitle(c)"></div>
+                                            <div class="text-[11px] font-mono text-neutral-500" x-text="getLevelName(c.level)"></div>
+                                        </div>
+                                        <button type="button" @click="selectedInstructorCourseId = c.id; activeView = 'instructor'; loadInstructorData();" class="w-full py-2 rounded-lg border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-200 dark:hover:bg-neutral-800 text-xs font-semibold transition cursor-pointer" x-text="t('profile_open_panel')"></button>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                        <div x-show="isTeacher" class="bg-white dark:bg-[#161618] border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
+                            <div class="flex items-center justify-between">
+                                <h3 class="text-sm font-bold text-neutral-900 dark:text-white" x-text="t('profile_cohorts_taught')"></h3>
+                                <span class="text-xs font-mono text-neutral-400" x-text="teacherGroups.length">0</span>
+                            </div>
+                            <div x-show="teacherGroups.length === 0" class="p-6 text-center text-xs text-neutral-400 rounded-xl border border-dashed border-neutral-200 dark:border-neutral-800" x-text="t('profile_no_teaching')"></div>
+                            <div x-show="teacherGroups.length > 0" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                <template x-for="g in teacherGroups" :key="'tgrp-' + g.id">
+                                    <div class="p-4 rounded-xl bg-neutral-50 dark:bg-[#111113] border border-neutral-200 dark:border-neutral-800 flex flex-col justify-between gap-3">
+                                        <div class="space-y-1.5">
+                                            <div class="flex items-center justify-between gap-2">
+                                                <span class="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 uppercase" x-text="getCategoryName(g.categoryName)"></span>
+                                                <span class="text-[11px] font-mono text-neutral-500" x-text="formatStudentsCount(g.totalStudents)"></span>
+                                            </div>
+                                            <div class="text-sm font-bold text-neutral-900 dark:text-white" x-text="getGroupTitle(g)"></div>
+                                            <div class="text-[11px] font-mono text-neutral-500" x-text="(g.completedHours || 0).toFixed(1) + ' / ' + (g.totalHours || 0) + ' ' + (t('lbl_hours_unit') || 'saat')"></div>
+                                        </div>
+                                        <button type="button" @click="selectGroupForStudents(g); activeView = 'teacher';" class="w-full py-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 text-xs font-semibold transition cursor-pointer" x-text="t('btn_view_students_grades')"></button>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+            </section>
+
             <!-- 2.4 SİNEMA VİDEO PLEYERİ & AĞILLI ZAMAN QEYDLƏRİ (CINEMA PLAYER) -->
             <div x-show="activeView === 'player' && (!isStaff)" x-cloak class="h-full flex flex-col">
                 <!-- Pleyer Üst Başlıq Sətiri -->
@@ -2803,7 +3067,7 @@
                                 <div class="relative">
                                     <input :type="showEmailPw ? 'text' : 'password'" x-model="emailForm.currentPassword" required autocomplete="current-password"
                                            class="w-full px-3 py-2 pr-9 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
-                                    <button type="button" @click="showEmailPw = !showEmailPw" :title="t('toggle_password_visibility')"
+                                    <button type="button" @click="showEmailPw = !showEmailPw" :aria-label="showEmailPw ? t('btn_hide_password') : t('btn_show_password')" :aria-pressed="showEmailPw ? 'true' : 'false'" :title="showEmailPw ? t('btn_hide_password') : t('btn_show_password')"
                                             class="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 text-xs cursor-pointer">
                                         <span x-text="showEmailPw ? '🙈' : '👁️'"></span>
                                     </button>
@@ -2826,7 +3090,7 @@
                             <div class="relative">
                                 <input :type="showCurrentPw ? 'text' : 'password'" x-model="passwordForm.currentPassword" required autocomplete="current-password"
                                        class="w-full px-3 py-2 pr-9 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
-                                <button type="button" @click="showCurrentPw = !showCurrentPw" :title="t('toggle_password_visibility')"
+                                <button type="button" @click="showCurrentPw = !showCurrentPw" :aria-label="showCurrentPw ? t('btn_hide_password') : t('btn_show_password')" :aria-pressed="showCurrentPw ? 'true' : 'false'" :title="showCurrentPw ? t('btn_hide_password') : t('btn_show_password')"
                                         class="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 text-xs cursor-pointer">
                                     <span x-text="showCurrentPw ? '🙈' : '👁️'"></span>
                                 </button>
@@ -2837,7 +3101,7 @@
                             <div class="relative">
                                 <input :type="showNewPw ? 'text' : 'password'" x-model="passwordForm.newPassword" required autocomplete="new-password"
                                        class="w-full px-3 py-2 pr-9 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
-                                <button type="button" @click="showNewPw = !showNewPw" :title="t('toggle_password_visibility')"
+                                <button type="button" @click="showNewPw = !showNewPw" :aria-label="showNewPw ? t('btn_hide_password') : t('btn_show_password')" :aria-pressed="showNewPw ? 'true' : 'false'" :title="showNewPw ? t('btn_hide_password') : t('btn_show_password')"
                                         class="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 text-xs cursor-pointer">
                                     <span x-text="showNewPw ? '🙈' : '👁️'"></span>
                                 </button>
@@ -2849,7 +3113,7 @@
                             <div class="relative">
                                 <input :type="showConfirmPw ? 'text' : 'password'" x-model="passwordForm.confirmNewPassword" required autocomplete="new-password"
                                        class="w-full px-3 py-2 pr-9 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
-                                <button type="button" @click="showConfirmPw = !showConfirmPw" :title="t('toggle_password_visibility')"
+                                <button type="button" @click="showConfirmPw = !showConfirmPw" :aria-label="showConfirmPw ? t('btn_hide_password') : t('btn_show_password')" :aria-pressed="showConfirmPw ? 'true' : 'false'" :title="showConfirmPw ? t('btn_hide_password') : t('btn_show_password')"
                                         class="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 text-xs cursor-pointer">
                                     <span x-text="showConfirmPw ? '🙈' : '👁️'"></span>
                                 </button>
@@ -3050,13 +3314,33 @@
                 </div>
                 <div>
                     <label for="portalLoginPassword" class="block text-xs font-mono font-semibold text-neutral-700 dark:text-neutral-300 mb-1" x-text="t('label_password')">Şifrə</label>
-                    <input id="portalLoginPassword" type="password" x-model="loginPassword" @input="loginError = ''" autocomplete="current-password" required class="w-full px-3 py-2 text-xs rounded-xl border border-neutral-300 bg-neutral-50 text-neutral-900 dark:border-neutral-800 dark:bg-[#0d0d0e] dark:text-white focus:outline-none focus:border-blue-500 transition">
+                    <div class="relative">
+                        <input id="portalLoginPassword" name="password" :type="showLoginPw ? 'text' : 'password'" x-model="loginPassword" @input="loginError = ''" autocomplete="current-password" required class="w-full px-3 py-2 pr-10 text-xs rounded-xl border border-neutral-300 bg-neutral-50 text-neutral-900 dark:border-neutral-800 dark:bg-[#0d0d0e] dark:text-white focus:outline-none focus:border-blue-500 transition">
+                        <button type="button" @click="showLoginPw = !showLoginPw"
+                                :aria-label="showLoginPw ? t('btn_hide_password') : t('btn_show_password')"
+                                :aria-pressed="showLoginPw ? 'true' : 'false'"
+                                :title="showLoginPw ? t('btn_hide_password') : t('btn_show_password')"
+                                class="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 cursor-pointer">
+                            <svg x-show="!showLoginPw" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                            </svg>
+                            <svg x-show="showLoginPw" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="display: none;" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />
+                            </svg>
+                        </button>
+                    </div>
                 </div>
             </div>
 
             <button type="submit" :disabled="loginLoading" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-bold text-xs shadow-md transition cursor-pointer" x-text="loginLoading ? t('lbl_loading') : t('btn_login')">
                 Daxil Ol
             </button>
+
+            <div class="pt-3 border-t border-neutral-100 dark:border-neutral-800 text-center text-xs text-neutral-500 dark:text-neutral-400">
+                <span x-text="t('login_no_account')">Hesabınız yoxdur?</span>
+                <a href="/portal/register.html" class="font-semibold text-blue-600 dark:text-blue-400 hover:underline ml-1" x-text="t('login_register_link')">Qeydiyyat</a>
+            </div>
         </form>
     </div>
 
@@ -3886,6 +4170,15 @@
 
                 // Pro & Subscription State
                 isPro: localStorage.getItem('pragma-is-pro') === 'true',
+                userCreatedAtUtc: null,
+                profileLoading: false,
+                profileCohortCertificates: [],
+                get profileInProgressCourses() {
+                    return (this.enrolledCourses || []).filter(c => !c.isCompleted && (c.progressPercentage || 0) < 100);
+                },
+                get profileCompletedCourses() {
+                    return (this.enrolledCourses || []).filter(c => !!c.isCompleted || (c.progressPercentage || 0) >= 100);
+                },
                 proExpiresAt: null,
                 proDaysRemaining: 0,
                 showProModal: false,
@@ -3916,6 +4209,7 @@
                     confirmNewPassword: ''
                 },
                 passwordError: '',
+                showLoginPw: false,
                 showCurrentPw: false,
                 showNewPw: false,
                 showConfirmPw: false,
@@ -4796,7 +5090,35 @@
                         "err_enroll_failed": "Kursa qeydiyyat zamanı xəta baş verdi.",
                         "err_enroll_student_only": "Kursa qeydiyyat yalnız tələbə hesabları üçündür.",
                         "err_network": "Şəbəkə xətası baş verdi.",
-                        "lbl_generic_error": "Xəta baş verdi"
+                        "lbl_generic_error": "Xəta baş verdi",
+                        "login_no_account": "Hesabınız yoxdur?",
+                        "login_register_link": "Qeydiyyat",
+                        "nav_my_profile": "Profilim",
+                        "profile_badge_personal": "Şəxsi Profil",
+                        "profile_edit_btn": "Profili redaktə et",
+                        "profile_member_since": "Üzv olma tarixi:",
+                        "profile_no_bio": "Hələ bio əlavə edilməyib.",
+                        "profile_private_hint": "E-poçt və telefon yalnız sizə görünür",
+                        "profile_stat_completed": "Tamamlanan Kurs",
+                        "profile_badges_title": "Qazanılan Nişanlar",
+                        "profile_no_badges": "Hələ nişan qazanılmayıb. Dərsləri tamamlayaraq ilk nişanınızı qazanın!",
+                        "profile_certificates_title": "Sertifikatlarım",
+                        "profile_no_certificates": "Hələ qazanılmış sertifikat yoxdur.",
+                        "profile_in_progress_title": "Davam Edən Kurslar",
+                        "profile_no_in_progress": "Hazırda davam edən kurs yoxdur.",
+                        "profile_completed_courses_title": "Tamamlanan Kurslar",
+                        "profile_no_completed": "Hələ tamamlanmış kurs yoxdur.",
+                        "profile_teaching_title": "Tədris Etdiyim Kurslar və Kohortlar",
+                        "profile_courses_authored": "Müəllif Kurslarım",
+                        "profile_cohorts_taught": "Tədris Etdiyim Kohortlar",
+                        "profile_no_teaching": "Hələ tədris etdiyiniz kurs və ya kohort yoxdur.",
+                        "profile_open_panel": "İdarəetməyə keç",
+                        "profile_published": "Yayımlanıb",
+                        "profile_draft": "Qaralama",
+                        "profile_cert_self_paced": "Self-Paced Sertifikat",
+                        "profile_cert_cohort": "Kohort Sertifikatı",
+                        "btn_show_password": "Şifrəni göstər",
+                        "btn_hide_password": "Şifrəni gizlət"
                     },
                     en: {
                         "account_settings_title": "Account Settings",
@@ -5487,7 +5809,35 @@
                         "err_enroll_failed": "Failed to enroll in the course.",
                         "err_enroll_student_only": "Course enrollment is only available for student accounts.",
                         "err_network": "Network error occurred.",
-                        "lbl_generic_error": "An error occurred"
+                        "lbl_generic_error": "An error occurred",
+                        "login_no_account": "Don't have an account?",
+                        "login_register_link": "Sign up",
+                        "nav_my_profile": "My Profile",
+                        "profile_badge_personal": "Personal Profile",
+                        "profile_edit_btn": "Edit Profile",
+                        "profile_member_since": "Member since:",
+                        "profile_no_bio": "No bio added yet.",
+                        "profile_private_hint": "Email and phone are visible only to you",
+                        "profile_stat_completed": "Completed Courses",
+                        "profile_badges_title": "Earned Badges",
+                        "profile_no_badges": "No badges earned yet. Complete lessons to unlock your first badge!",
+                        "profile_certificates_title": "My Certificates",
+                        "profile_no_certificates": "No certificates earned yet.",
+                        "profile_in_progress_title": "Courses in Progress",
+                        "profile_no_in_progress": "No courses currently in progress.",
+                        "profile_completed_courses_title": "Completed Courses",
+                        "profile_no_completed": "No completed courses yet.",
+                        "profile_teaching_title": "Courses & Cohorts I Teach",
+                        "profile_courses_authored": "Authored Courses",
+                        "profile_cohorts_taught": "Assigned Cohorts",
+                        "profile_no_teaching": "No courses or cohorts assigned yet.",
+                        "profile_open_panel": "Open workspace",
+                        "profile_published": "Published",
+                        "profile_draft": "Draft",
+                        "profile_cert_self_paced": "Self-Paced Certificate",
+                        "profile_cert_cohort": "Cohort Certificate",
+                        "btn_show_password": "Show password",
+                        "btn_hide_password": "Hide password"
                     },
                     ru: {
                         "account_settings_title": "Настройки аккаунта",
@@ -6178,7 +6528,35 @@
                         "err_enroll_failed": "Не удалось записаться на курс.",
                         "err_enroll_student_only": "Запись на курсы доступна только для аккаунтов студентов.",
                         "err_network": "Произошла ошибка сети.",
-                        "lbl_generic_error": "Произошла ошибка"
+                        "lbl_generic_error": "Произошла ошибка",
+                        "login_no_account": "Нет аккаунта?",
+                        "login_register_link": "Регистрация",
+                        "nav_my_profile": "Мой профиль",
+                        "profile_badge_personal": "Личный профиль",
+                        "profile_edit_btn": "Редактировать профиль",
+                        "profile_member_since": "Участник с:",
+                        "profile_no_bio": "Биография пока не добавлена.",
+                        "profile_private_hint": "Email и телефон видны только вам",
+                        "profile_stat_completed": "Завершённые курсы",
+                        "profile_badges_title": "Полученные значки",
+                        "profile_no_badges": "Значков пока нет. Завершите уроки, чтобы получить первый значок!",
+                        "profile_certificates_title": "Мои сертификаты",
+                        "profile_no_certificates": "Полученных сертификатов пока нет.",
+                        "profile_in_progress_title": "Текущие курсы",
+                        "profile_no_in_progress": "Сейчас нет активных курсов.",
+                        "profile_completed_courses_title": "Завершённые курсы",
+                        "profile_no_completed": "Завершённых курсов пока нет.",
+                        "profile_teaching_title": "Преподаваемые курсы и группы",
+                        "profile_courses_authored": "Авторские курсы",
+                        "profile_cohorts_taught": "Назначенные группы",
+                        "profile_no_teaching": "Пока нет назначенных курсов или групп.",
+                        "profile_open_panel": "Открыть кабинет",
+                        "profile_published": "Опубликован",
+                        "profile_draft": "Черновик",
+                        "profile_cert_self_paced": "Сертификат (Self-Paced)",
+                        "profile_cert_cohort": "Сертификат когорты",
+                        "btn_show_password": "Показать пароль",
+                        "btn_hide_password": "Скрыть пароль"
                     }
                 },
 
@@ -6630,6 +7008,10 @@
                         // Tələbə kursları
                         await this.loadEnrolledCourses();
 
+                        // Öz profil səhifəm
+                        if (this.activeView === 'profile') {
+                            await this.openMyProfile(true);
+                        }
                         // Tələbə qiymətlər səhifəsi
                         if (this.activeView === 'myGrades') {
                             await this.loadStudentGradesData();
@@ -6765,6 +7147,69 @@
                     return res;
                 },
 
+                formatProfileMemberDate(d) {
+                    if (!d) return '-';
+                    try {
+                        const locale = this.currentLang === 'az' ? 'az-AZ' : (this.currentLang === 'ru' ? 'ru-RU' : 'en-US');
+                        return new Date(d).toLocaleDateString(locale, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Baku' });
+                    } catch {
+                        return '-';
+                    }
+                },
+
+                async openMyProfile(skipHash = false) {
+                    if (!this.token) {
+                        this.showLoginModal = true;
+                        return;
+                    }
+                    this.activeView = 'profile';
+                    if (!skipHash && window.location.hash !== '#profile') {
+                        history.replaceState(null, '', '#profile');
+                    }
+                    this.profileLoading = true;
+                    try {
+                        await this.loadAccountProfile();
+                        const tasks = [];
+                        if (this.isStudent) {
+                            tasks.push(this.loadCourses(), this.loadEnrolledCourses(), this.loadGamificationStats());
+                            tasks.push((async () => {
+                                this.profileCohortCertificates = [];
+                                const langParam = `lang=${encodeURIComponent(this.currentLang || 'az')}`;
+                                const cRes = await this.apiFetch(`/api/student/my-grades/cohorts?${langParam}`).catch(() => null);
+                                if (!cRes || !cRes.ok) return;
+                                const cohorts = await cRes.json().catch(() => []);
+                                const list = Array.isArray(cohorts) ? cohorts.slice(0, 10) : [];
+                                const detailsList = await Promise.all(list.map(async (ch) => {
+                                    const dRes = await this.apiFetch(`/api/student/my-grades/cohorts/${ch.cohortId}?${langParam}`).catch(() => null);
+                                    if (!dRes || !dRes.ok) return null;
+                                    const d = await dRes.json().catch(() => null);
+                                    const cert = d?.certificateStatus || d?.certificate;
+                                    if (cert && cert.certificateId) {
+                                        return {
+                                            cohortId: ch.cohortId,
+                                            cohortName: d.cohortName || ch.cohortName,
+                                            courseTitle: d.courseTitle || ch.courseTitle,
+                                            certificateId: cert.certificateId,
+                                            certificateCode: cert.certificateCode || ''
+                                        };
+                                    }
+                                    return null;
+                                }));
+                                this.profileCohortCertificates = detailsList.filter(Boolean);
+                            })());
+                        }
+                        if (this.isTeacher) {
+                            tasks.push(this.loadTeacherData());
+                        }
+                        if (this.isInstructor) {
+                            tasks.push(this.loadInstructorData());
+                        }
+                        await Promise.all(tasks);
+                    } finally {
+                        this.profileLoading = false;
+                    }
+                },
+
                 async openAccountSettings(tab = 'profile') {
                     this.accountTab = tab;
                     this.profileError = '';
@@ -6798,6 +7243,11 @@
                             }
                             this.isPro = !!data.isPro;
                             this.proExpiresAt = data.proExpiresAtUtc || null;
+                            this.userCreatedAtUtc = data.createdAtUtc || null;
+                            if (Array.isArray(data.roles) && data.roles.length > 0) {
+                                this.userRoles = data.roles;
+                                localStorage.setItem('pragma-user-roles', JSON.stringify(data.roles));
+                            }
                             localStorage.setItem('pragma-user-email', this.userEmail);
                             localStorage.setItem('pragma-user-fullname', this.userFullName);
                             localStorage.setItem('pragma-is-pro', this.isPro ? 'true' : 'false');
@@ -7244,7 +7694,11 @@
                         await this.loadAccountProfile();
                         await this.checkSubscriptionStatus();
                         const hashHandled = this.handleHashChange();
-                        if (!hashHandled) {
+                        if (hashHandled && this.activeView === 'profile') {
+                            await this.openMyProfile(true);
+                        } else if (!hashHandled && viewParam === 'profile') {
+                            await this.openMyProfile();
+                        } else if (!hashHandled) {
                             if (this.isAdmin) {
                                 this.activeView = (viewParam === 'admin' || !viewParam) ? 'admin' : viewParam;
                                 await this.loadAdminData();
@@ -8879,6 +9333,7 @@
                         '#catalog': 'catalog',
                         '#leaderboard': 'leaderboard',
                         '#my-grades': 'myGrades',
+                        '#profile': 'profile',
                         '#instructor': 'instructor',
                         '#admin': 'admin'
                     };

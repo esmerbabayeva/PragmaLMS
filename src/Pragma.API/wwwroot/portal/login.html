@@ -115,17 +115,17 @@
             </button>
 
             <div x-show="showPassword" x-cloak x-transition class="space-y-3 pt-3" x-data="{ revealPassword: false }">
-                <input type="email" x-model="passwordEmail" placeholder="Email"
+                <input id="loginPasswordEmail" name="email" type="email" autocomplete="email" x-model="passwordEmail" placeholder="Email"
                        class="w-full px-3 py-2 text-xs rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-[#1a1a1e] text-neutral-900 dark:text-white focus:outline-none focus:border-indigo-500 transition">
                 <div class="relative">
-                    <input :type="revealPassword ? 'text' : 'password'" x-model="passwordValue" placeholder="Şifrə"
+                    <input id="loginPasswordValue" name="password" :type="revealPassword ? 'text' : 'password'" autocomplete="current-password" x-model="passwordValue" placeholder="Şifrə"
                            class="w-full px-3 py-2 pr-10 text-xs rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-[#1a1a1e] text-neutral-900 dark:text-white focus:outline-none focus:border-indigo-500 transition">
-                    <button type="button" @click="revealPassword = !revealPassword" class="absolute inset-y-0 right-0 pr-3 flex items-center text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200 cursor-pointer focus:outline-none" :title="revealPassword ? 'Şifrəni gizlət' : 'Şifrəni göstər'">
-                        <svg x-show="!revealPassword" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <button type="button" @click="revealPassword = !revealPassword" class="absolute inset-y-0 right-0 pr-3 flex items-center text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded-md" :aria-label="revealPassword ? pwToggleLabel(true) : pwToggleLabel(false)" :aria-pressed="revealPassword ? 'true' : 'false'" :title="revealPassword ? pwToggleLabel(true) : pwToggleLabel(false)">
+                        <svg x-show="!revealPassword" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
                         </svg>
-                        <svg x-show="revealPassword" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="display: none;">
+                        <svg x-show="revealPassword" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="display: none;" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />
                         </svg>
                     </button>
@@ -135,6 +135,12 @@
                     Şifrə ilə Daxil Ol
                 </button>
             </div>
+        </div>
+
+        <!-- 4. LINK TO REGISTER -->
+        <div class="pt-3 border-t border-neutral-200 dark:border-neutral-800 text-center text-xs text-neutral-500 dark:text-neutral-400">
+            <span>Hesabınız yoxdur?</span>
+            <a href="/portal/register.html" class="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline ml-1">Qeydiyyat</a>
         </div>
 
     </div>
@@ -153,6 +159,13 @@
                 isError: false,
                 resendTimer: 0,
                 timerInterval: null,
+
+                pwToggleLabel(revealed) {
+                    const lang = (localStorage.getItem('pragma-lang') || 'az').toLowerCase();
+                    if (lang === 'en') return revealed ? 'Hide password' : 'Show password';
+                    if (lang === 'ru') return revealed ? 'Скрыть пароль' : 'Показать пароль';
+                    return revealed ? 'Şifrəni gizlət' : 'Şifrəni göstər';
+                },
 
                 init() {
                     const params = new URLSearchParams(window.location.search);

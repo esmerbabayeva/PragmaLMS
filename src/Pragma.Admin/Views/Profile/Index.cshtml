@@ -177,7 +177,7 @@
                                     <label asp-for="ChangePassword.CurrentPassword" class="form-label fw-medium">Cari Şifrə <span class="text-danger">*</span></label>
                                     <div class="input-group">
                                         <input asp-for="ChangePassword.CurrentPassword" class="form-control" type="password" autocomplete="current-password" />
-                                        <button class="btn btn-outline-secondary toggle-pw-btn" type="button" title="Göstər/Gizlət"><i class="fa-regular fa-eye"></i></button>
+                                        <button class="btn btn-outline-secondary toggle-pw-btn" type="button" aria-label="Şifrəni göstər" aria-pressed="false" title="Şifrəni göstər"><i class="fa-regular fa-eye" aria-hidden="true"></i></button>
                                     </div>
                                     <span asp-validation-for="ChangePassword.CurrentPassword" class="text-danger small"></span>
                                 </div>
@@ -185,7 +185,7 @@
                                     <label asp-for="ChangePassword.NewPassword" class="form-label fw-medium">Yeni Şifrə <span class="text-danger">*</span></label>
                                     <div class="input-group">
                                         <input asp-for="ChangePassword.NewPassword" class="form-control" type="password" autocomplete="new-password" />
-                                        <button class="btn btn-outline-secondary toggle-pw-btn" type="button" title="Göstər/Gizlət"><i class="fa-regular fa-eye"></i></button>
+                                        <button class="btn btn-outline-secondary toggle-pw-btn" type="button" aria-label="Şifrəni göstər" aria-pressed="false" title="Şifrəni göstər"><i class="fa-regular fa-eye" aria-hidden="true"></i></button>
                                     </div>
                                     <span asp-validation-for="ChangePassword.NewPassword" class="text-danger small"></span>
                                     <div class="form-text">Ən azı 8 simvol, böyük/kiçik hərf, rəqəm və xüsusi simvol.</div>
@@ -194,7 +194,7 @@
                                     <label asp-for="ChangePassword.ConfirmNewPassword" class="form-label fw-medium">Şifrəni Təkrarla <span class="text-danger">*</span></label>
                                     <div class="input-group">
                                         <input asp-for="ChangePassword.ConfirmNewPassword" class="form-control" type="password" autocomplete="new-password" />
-                                        <button class="btn btn-outline-secondary toggle-pw-btn" type="button" title="Göstər/Gizlət"><i class="fa-regular fa-eye"></i></button>
+                                        <button class="btn btn-outline-secondary toggle-pw-btn" type="button" aria-label="Şifrəni göstər" aria-pressed="false" title="Şifrəni göstər"><i class="fa-regular fa-eye" aria-hidden="true"></i></button>
                                     </div>
                                     <span asp-validation-for="ChangePassword.ConfirmNewPassword" class="text-danger small"></span>
                                 </div>
@@ -222,6 +222,10 @@
                     if (!input) return;
                     var isPw = input.type === 'password';
                     input.type = isPw ? 'text' : 'password';
+                    btn.setAttribute('aria-pressed', isPw ? 'true' : 'false');
+                    var label = isPw ? 'Şifrəni gizlət' : 'Şifrəni göstər';
+                    btn.setAttribute('aria-label', label);
+                    btn.setAttribute('title', label);
                     var icon = btn.querySelector('i');
                     if (icon) {
                         icon.classList.toggle('fa-eye', !isPw);
