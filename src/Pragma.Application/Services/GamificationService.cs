@@ -222,28 +222,56 @@ public class GamificationService : IGamificationService
         var passedQuizzes = await _context.QuizAttempts
             .CountAsync(a => a.StudentId == currentUserId.Value && a.IsPassed && !a.IsDeleted, cancellationToken);
 
+        var todayStart = DateTime.UtcNow.Date;
+        var todayProgressRows = await _context.LessonProgresses
+            .AsNoTracking()
+            .Where(p => p.StudentId == currentUserId.Value && !p.IsDeleted &&
+                ((p.UpdatedAtUtc.HasValue && p.UpdatedAtUtc.Value >= todayStart) ||
+                 (p.CompletedAtUtc.HasValue && p.CompletedAtUtc.Value >= todayStart) ||
+                 p.CreatedAtUtc >= todayStart))
+            .Join(_context.Lessons.AsNoTracking(),
+                p => p.LessonId,
+                l => l.Id,
+                (p, l) => new { p.IsCompleted, p.MaxPositionSeconds, l.DurationSeconds })
+            .ToListAsync(cancellationToken);
+
+        var todaySeconds = todayProgressRows.Sum(x =>
+            x.IsCompleted && x.DurationSeconds > 0
+                ? x.DurationSeconds
+                : (x.DurationSeconds > 0 ? Math.Min(x.MaxPositionSeconds, x.DurationSeconds) : x.MaxPositionSeconds));
+
+        var todayMinutes = todaySeconds > 0 ? (int)Math.Ceiling(todaySeconds / 60.0) : 0;
+
         return Result<UserGamificationStatsDto>.Success(new UserGamificationStatsDto(
             CurrentStreak: streak?.CurrentStreak ?? 0,
             LongestStreak: streak?.LongestStreak ?? 0,
             TotalXp: streak?.TotalXp ?? 0,
             TotalCompletedLessons: completedLessons,
             TotalPassedQuizzes: passedQuizzes,
-            Badges: badges
+            Badges: badges,
+            TodayLearnedMinutes: todayMinutes
         ));
     }
 
     public async Task<Result<IReadOnlyList<LeaderboardEntryDto>>> GetLeaderboardAsync(int top = 10, CancellationToken cancellationToken = default)
     {
-        // Yalnız Student rolundakı istifadəçilər liderlik cədvəlində görünür (Admin, Instructor və Teacher xaric edilir)
+        // Yalnız Student rolundakı və profili ictimai (IsProfilePublic) istifadəçilər liderlik cədvəlində görünür
         var studentIds = await _userLookup.GetUserIdsInRoleAsync(Pragma.Domain.Enums.UserRoles.Student, cancellationToken);
         if (studentIds.Count == 0)
         {
             return Result<IReadOnlyList<LeaderboardEntryDto>>.Success(new List<LeaderboardEntryDto>());
         }
 
+        var publicStudentIds = (await _userLookup.GetPublicProfileUserIdsAsync(studentIds, cancellationToken)) ?? studentIds;
+        if (publicStudentIds.Count == 0)
+        {
+            return Result<IReadOnlyList<LeaderboardEntryDto>>.Success(new List<LeaderboardEntryDto>());
+        }
+
+        var publicIdList = publicStudentIds.ToList();
         var streaks = await _context.UserStreaks
             .AsNoTracking()
-            .Where(s => !s.IsDeleted && studentIds.Contains(s.UserId))
+            .Where(s => !s.IsDeleted && publicIdList.Contains(s.UserId))
             .OrderByDescending(s => s.TotalXp)
             .ThenByDescending(s => s.CurrentStreak)
             .Take(top)

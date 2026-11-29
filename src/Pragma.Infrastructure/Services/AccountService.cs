@@ -2,12 +2,14 @@ using System.Net;
 using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Pragma.Application.Common;
 using Pragma.Application.Contracts;
 using Pragma.Application.DTOs.Account;
+using Pragma.Application.DTOs.Gamification;
 using Pragma.Infrastructure.Identity;
 
 namespace Pragma.Infrastructure.Services;
@@ -23,6 +25,7 @@ public class AccountService : IAccountService
     private readonly ILogger<AccountService> _logger;
     private readonly IHostEnvironment? _env;
     private readonly IAvatarStorageService? _avatarStorage;
+    private readonly IAppDbContext? _context;
 
     public AccountService(
         UserManager<ApplicationUser> userManager,
@@ -33,7 +36,8 @@ public class AccountService : IAccountService
         IConfiguration configuration,
         ILogger<AccountService> logger,
         IHostEnvironment? env = null,
-        IAvatarStorageService? avatarStorage = null)
+        IAvatarStorageService? avatarStorage = null,
+        IAppDbContext? context = null)
     {
         _userManager = userManager;
         _tokenService = tokenService;
@@ -44,6 +48,7 @@ public class AccountService : IAccountService
         _logger = logger;
         _env = env;
         _avatarStorage = avatarStorage;
+        _context = context;
     }
 
     public async Task<Result<AccountProfileDto>> GetProfileAsync(
@@ -390,6 +395,26 @@ public class AccountService : IAccountService
             ExpiresUtc: expiresUtc));
     }
 
+    public async Task<Result<AccountPreferencesDto>> GetPreferencesAsync(
+        Guid userId, CancellationToken ct = default)
+    {
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+        if (user == null || user.IsDeleted || !user.IsActive)
+            return Result<AccountPreferencesDto>.Failure(
+                Error.NotFound("Account.UserNotFound", "İstifadəçi tapılmadı."));
+
+        return Result<AccountPreferencesDto>.Success(new AccountPreferencesDto(
+            PreferredLanguage: string.IsNullOrWhiteSpace(user.PreferredLanguage) ? "az" : user.PreferredLanguage,
+            ThemePreference: string.IsNullOrWhiteSpace(user.ThemePreference) ? "dark" : user.ThemePreference,
+            NotifyAnnouncements: user.NotifyAnnouncements,
+            NotifyGradesAndReviews: user.NotifyGradesAndReviews,
+            DailyGoalMinutes: user.DailyGoalMinutes > 0 ? user.DailyGoalMinutes : 30,
+            AutoPlayNextLesson: user.AutoPlayNextLesson,
+            DefaultPlaybackSpeed: user.DefaultPlaybackSpeed > 0 ? user.DefaultPlaybackSpeed : 1.0m,
+            IsProfilePublic: user.IsProfilePublic,
+            ShowProgressOnProfile: user.ShowProgressOnProfile));
+    }
+
     public async Task<Result<bool>> UpdatePreferencesAsync(
         Guid userId, UpdatePreferencesRequest request, CancellationToken ct = default)
     {
@@ -403,6 +428,27 @@ public class AccountService : IAccountService
 
         if (request.ThemePreference != null)
             user.ThemePreference = request.ThemePreference;
+
+        if (request.NotifyAnnouncements.HasValue)
+            user.NotifyAnnouncements = request.NotifyAnnouncements.Value;
+
+        if (request.NotifyGradesAndReviews.HasValue)
+            user.NotifyGradesAndReviews = request.NotifyGradesAndReviews.Value;
+
+        if (request.DailyGoalMinutes.HasValue)
+            user.DailyGoalMinutes = request.DailyGoalMinutes.Value;
+
+        if (request.AutoPlayNextLesson.HasValue)
+            user.AutoPlayNextLesson = request.AutoPlayNextLesson.Value;
+
+        if (request.DefaultPlaybackSpeed.HasValue)
+            user.DefaultPlaybackSpeed = request.DefaultPlaybackSpeed.Value;
+
+        if (request.IsProfilePublic.HasValue)
+            user.IsProfilePublic = request.IsProfilePublic.Value;
+
+        if (request.ShowProgressOnProfile.HasValue)
+            user.ShowProgressOnProfile = request.ShowProgressOnProfile.Value;
 
         user.UpdatedAtUtc = DateTime.UtcNow;
 
@@ -430,6 +476,123 @@ public class AccountService : IAccountService
 
         await _auditLogService.LogAsync(userId, user.Email, "LogoutAllDevices", "ApplicationUser", userId.ToString(), $"Bütün cihazlardan çıxış: {user.Email}", cancellationToken: ct);
         return Result<bool>.Success(true);
+    }
+
+    public async Task<Result<ChangePasswordResultDto>> LogoutOtherDevicesAsync(
+        Guid userId,
+        string? currentRefreshToken = null,
+        string? ipAddress = null,
+        string? userAgent = null,
+        CancellationToken ct = default)
+    {
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+        if (user == null || user.IsDeleted || !user.IsActive)
+            return Result<ChangePasswordResultDto>.Failure(
+                Error.NotFound("Account.UserNotFound", "İstifadəçi tapılmadı."));
+
+        await _userManager.UpdateSecurityStampAsync(user);
+
+        string? newAccessToken = null;
+        string? newRefreshToken = null;
+        int? expiresInMinutes = null;
+        DateTime? expiresUtc = null;
+
+        if (!string.IsNullOrWhiteSpace(currentRefreshToken))
+        {
+            await _tokenService.RevokeOtherUserTokensAsync(userId, currentRefreshToken, ct);
+            var rotateResult = await _tokenService.RotateRefreshTokenAsync(currentRefreshToken, ipAddress, userAgent, ct);
+            if (rotateResult.IsSuccess)
+            {
+                newAccessToken = rotateResult.Value.AccessToken;
+                newRefreshToken = rotateResult.Value.RefreshToken;
+                expiresInMinutes = rotateResult.Value.ExpiresInMinutes;
+                expiresUtc = rotateResult.Value.ExpiresUtc;
+            }
+            else
+            {
+                await _tokenService.RevokeAllUserTokensAsync(userId, ct);
+                var roles = await _userManager.GetRolesAsync(user);
+                var generated = await _tokenService.GenerateTokensAsync(user.Id, user.Email ?? string.Empty, user.FullName, roles, ipAddress, userAgent, cancellationToken: ct);
+                newAccessToken = generated.AccessToken;
+                newRefreshToken = generated.RefreshToken;
+                expiresInMinutes = generated.ExpiresInMinutes;
+                expiresUtc = generated.ExpiresUtc;
+            }
+        }
+        else
+        {
+            await _tokenService.RevokeAllUserTokensAsync(userId, ct);
+            var roles = await _userManager.GetRolesAsync(user);
+            var generated = await _tokenService.GenerateTokensAsync(user.Id, user.Email ?? string.Empty, user.FullName, roles, ipAddress, userAgent, cancellationToken: ct);
+            newAccessToken = generated.AccessToken;
+            newRefreshToken = generated.RefreshToken;
+            expiresInMinutes = generated.ExpiresInMinutes;
+            expiresUtc = generated.ExpiresUtc;
+        }
+
+        await _auditLogService.LogAsync(userId, user.Email, "LogoutOtherDevices", "ApplicationUser", userId.ToString(), $"Bütün digər cihazlardan çıxış: {user.Email}", cancellationToken: ct);
+        return Result<ChangePasswordResultDto>.Success(new ChangePasswordResultDto(
+            Success: true,
+            AccessToken: newAccessToken,
+            RefreshToken: newRefreshToken,
+            ExpiresInMinutes: expiresInMinutes,
+            ExpiresUtc: expiresUtc));
+    }
+
+    public async Task<Result<PublicProfileDto>> GetPublicProfileAsync(
+        Guid targetUserId, Guid? viewerUserId, CancellationToken ct = default)
+    {
+        var user = await _userManager.FindByIdAsync(targetUserId.ToString());
+        if (user == null || user.IsDeleted || !user.IsActive)
+            return Result<PublicProfileDto>.Failure(
+                Error.NotFound("Account.UserNotFound", "İstifadəçi tapılmadı."));
+
+        var isSelf = viewerUserId.HasValue && viewerUserId.Value == targetUserId;
+        if (!isSelf && !user.IsProfilePublic)
+            return Result<PublicProfileDto>.Failure(
+                Error.Forbidden("Account.ProfilePrivate", "Bu istifadəçinin profili məxfidir."));
+
+        var roles = await _userManager.GetRolesAsync(user);
+        var avatarUrl = !string.IsNullOrWhiteSpace(user.AvatarPath)
+            ? $"/media/avatars/{user.AvatarPath}"
+            : user.ProfilePictureUrl;
+
+        var showProgress = user.ShowProgressOnProfile;
+        int? currentStreak = null;
+        int? totalXp = null;
+        int? completedLessonsCount = null;
+        IReadOnlyList<UserBadgeDto>? badges = null;
+
+        if (showProgress && _context != null)
+        {
+            var streak = await _context.UserStreaks
+                .AsNoTracking()
+                .FirstOrDefaultAsync(s => s.UserId == targetUserId && !s.IsDeleted, ct);
+            currentStreak = streak?.CurrentStreak ?? 0;
+            totalXp = streak?.TotalXp ?? 0;
+            completedLessonsCount = await _context.LessonProgresses
+                .CountAsync(p => p.StudentId == targetUserId && p.IsCompleted && !p.IsDeleted, ct);
+            badges = await _context.UserBadges
+                .AsNoTracking()
+                .Where(b => b.UserId == targetUserId && !b.IsDeleted)
+                .OrderByDescending(b => b.AwardedAtUtc)
+                .Select(b => new UserBadgeDto(b.BadgeCode, b.BadgeName, b.Description, b.IconName, b.AwardedAtUtc))
+                .ToListAsync(ct);
+        }
+
+        return Result<PublicProfileDto>.Success(new PublicProfileDto(
+            Id: user.Id,
+            FullName: user.FullName,
+            Bio: user.Bio,
+            AvatarUrl: avatarUrl,
+            Roles: roles,
+            IsPro: user.IsProActive,
+            CreatedAtUtc: user.CreatedAtUtc,
+            ShowProgress: showProgress,
+            CurrentStreak: currentStreak,
+            TotalXp: totalXp,
+            CompletedLessonsCount: completedLessonsCount,
+            Badges: badges));
     }
 
     public async Task<Result<AvatarUpdatedDto>> UploadAvatarAsync(
@@ -531,6 +694,13 @@ public class AccountService : IAccountService
             ProExpiresAtUtc: user.ProExpiresAtUtc,
             CreatedAtUtc: user.CreatedAtUtc,
             PendingEmail: user.PendingEmail,
-            AvatarUrl: avatarUrl);
+            AvatarUrl: avatarUrl,
+            NotifyAnnouncements: user.NotifyAnnouncements,
+            NotifyGradesAndReviews: user.NotifyGradesAndReviews,
+            DailyGoalMinutes: user.DailyGoalMinutes > 0 ? user.DailyGoalMinutes : 30,
+            AutoPlayNextLesson: user.AutoPlayNextLesson,
+            DefaultPlaybackSpeed: user.DefaultPlaybackSpeed > 0 ? user.DefaultPlaybackSpeed : 1.0m,
+            IsProfilePublic: user.IsProfilePublic,
+            ShowProgressOnProfile: user.ShowProgressOnProfile);
     }
 }

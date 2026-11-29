@@ -388,7 +388,7 @@ public class AdminMvcAndApiTests
         var controller = new AuditController(apiMock.Object);
 
         var result = await controller.Index(
-            action: null,
+            actionFilter: null,
             fromDate: new DateTime(2026, 11, 20),
             toDate: new DateTime(2026, 11, 10),
             user: null);
@@ -441,5 +441,67 @@ public class AdminMvcAndApiTests
 
         Assert.Equal(0, futureFiltered.TotalCount);
         Assert.Empty(futureFiltered.Items);
+    }
+
+    [Fact]
+    public async Task AdminAudit_DefaultIndex_DoesNotPassIndexAsActionFilter()
+    {
+        var apiMock = new Mock<IPragmaApiClient>();
+        apiMock.Setup(a => a.GetAuditLogsAsync(1, 25, null, null, null, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PagedResult<AuditLogDto>([], 0, 1, 25));
+
+        var controller = new AuditController(apiMock.Object);
+        var result = await controller.Index();
+
+        var viewResult = Assert.IsType<ViewResult>(result);
+        var vm = Assert.IsType<AuditLogListViewModel>(viewResult.Model);
+        Assert.Null(vm.Action);
+        apiMock.Verify(a => a.GetAuditLogsAsync(1, 25, null, null, null, null, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public void AdminAccount_LogoutPost_HasActionNameLogoutAndAntiforgery()
+    {
+        var method = typeof(AccountController).GetMethod(nameof(AccountController.LogoutPost));
+        Assert.NotNull(method);
+        var actionNameAttr = method!.GetCustomAttribute<ActionNameAttribute>();
+        Assert.NotNull(actionNameAttr);
+        Assert.Equal("Logout", actionNameAttr!.Name);
+        Assert.NotNull(method.GetCustomAttribute<HttpPostAttribute>());
+        Assert.NotNull(method.GetCustomAttribute<ValidateAntiForgeryTokenAttribute>());
+    }
+
+    [Fact]
+    public async Task AnnouncementService_StudentQueryingUnenrolledCohortId_ReturnsForbidden()
+    {
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseInMemoryDatabase($"AnnIdorDb_{Guid.NewGuid()}")
+            .Options;
+        await using var db = new AppDbContext(options);
+
+        var otherCohortId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        db.Announcements.Add(new Announcement
+        {
+            Title = "Secret Cohort Only",
+            Content = "Secret",
+            AuthorId = Guid.NewGuid(),
+            CohortId = otherCohortId
+        });
+        await db.SaveChangesAsync();
+
+        var service = new Pragma.Application.Services.AnnouncementService(
+            db,
+            Mock.Of<INotificationService>(),
+            Mock.Of<IUserLookupService>(),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<Pragma.Application.Services.AnnouncementService>.Instance);
+
+        var result = await service.GetAnnouncementsAsync(
+            cohortId: otherCohortId,
+            currentUserId: studentId,
+            isAdminOrTeacher: false);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("Announcement.Forbidden", result.Error.Code);
     }
 }

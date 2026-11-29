@@ -15,7 +15,7 @@
     <form method="get" class="row g-3 align-items-end">
         <div class="col-12 col-md-4">
             <label class="form-label small fw-semibold">Əməliyyat (Action)</label>
-            <input type="text" name="action" value="@Model.Action" class="form-control form-control-sm rounded-3" placeholder="məs: CourseUpdated, CertificateRevoked..." />
+            <input type="text" name="actionFilter" value="@Model.Action" class="form-control form-control-sm rounded-3" placeholder="məs: CourseUpdated, CertificateRevoked..." />
         </div>
         <div class="col-12 col-md-3">
             <label class="form-label small fw-semibold">İstifadəçi (E-poçt və ya ID)</label>
@@ -124,7 +124,7 @@
                         <a class="page-link"
                            asp-action="Index"
                            asp-route-pageNumber="@p"
-                           asp-route-action="@Model.Action"
+                           asp-route-actionFilter="@Model.Action"
                            asp-route-fromDate="@(Model.FromDate?.ToString("yyyy-MM-dd"))"
                            asp-route-toDate="@(Model.ToDate?.ToString("yyyy-MM-dd"))"
                            asp-route-user="@Model.User">@p</a>

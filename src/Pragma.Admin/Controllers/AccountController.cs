@@ -124,6 +124,7 @@ public class AccountController : Controller
     }
 
     [HttpPost]
+    [ActionName("Logout")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> LogoutPost()
     {

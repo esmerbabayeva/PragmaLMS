@@ -3,7 +3,7 @@
 @using Pragma.Application.DTOs.Categories
 @{
     ViewData["Title"] = "Kursu Redaktə Et";
-    var categories = ViewBag.Categories as IReadOnlyList<CategoryDto> ?? [];
+    var categories = ViewBag.Categories as IReadOnlyCollection<CategoryDto> ?? [];
 }
 
 <div class="d-flex align-items-center justify-content-between mb-4">

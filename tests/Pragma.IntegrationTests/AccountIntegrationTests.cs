@@ -248,12 +248,91 @@ public class AccountIntegrationTests : IClassFixture<AccountIntegrationTestsFact
         invalidRes.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
         var okRes = await client.PutAsJsonAsync("/api/v1/account/preferences",
-            new UpdatePreferencesRequest("en", "system"));
+            new UpdatePreferencesRequest("en", "system", false, true, 45, true, 1.5m, true, false));
         okRes.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var prefs = await client.GetFromJsonAsync<AccountPreferencesDto>("/api/v1/account/preferences");
+        prefs!.PreferredLanguage.Should().Be("en");
+        prefs.ThemePreference.Should().Be("system");
+        prefs.NotifyAnnouncements.Should().BeFalse();
+        prefs.NotifyGradesAndReviews.Should().BeTrue();
+        prefs.DailyGoalMinutes.Should().Be(45);
+        prefs.AutoPlayNextLesson.Should().BeTrue();
+        prefs.DefaultPlaybackSpeed.Should().Be(1.5m);
+        prefs.IsProfilePublic.Should().BeTrue();
+        prefs.ShowProgressOnProfile.Should().BeFalse();
 
         var me = await client.GetFromJsonAsync<AccountProfileDto>("/api/v1/account/me");
         me!.PreferredLanguage.Should().Be("en");
         me.ThemePreference.Should().Be("system");
+        me.DailyGoalMinutes.Should().Be(45);
+        me.AutoPlayNextLesson.Should().BeTrue();
+        me.DefaultPlaybackSpeed.Should().Be(1.5m);
+    }
+
+    [Fact]
+    public async Task LogoutOtherDevices_RevokesOtherDevice_AndKeepsCurrentSessionAlive()
+    {
+        var (device1, pw) = await RegisterFreshStudentAsync();
+        var login2Res = await _client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto(device1.User.Email, pw));
+        login2Res.StatusCode.Should().Be(HttpStatusCode.OK);
+        var device2 = await login2Res.Content.ReadFromJsonAsync<AuthResponseDto>();
+
+        using var client1 = CreateAuthedClient(device1.AccessToken);
+        var res = await client1.PostAsJsonAsync("/api/v1/account/logout-other-devices",
+            new LogoutOtherDevicesRequest(device1.RefreshToken));
+        res.StatusCode.Should().Be(HttpStatusCode.OK);
+        var result = await res.Content.ReadFromJsonAsync<ChangePasswordResultDto>();
+        result.Should().NotBeNull();
+        result!.RefreshToken.Should().NotBeNullOrWhiteSpace();
+
+        // Device 2 refresh token ləğv edilməlidir
+        var refresh2 = await _client.PostAsJsonAsync("/api/v1/auth/refresh",
+            new RefreshTokenRequestDto(device2!.RefreshToken));
+        refresh2.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        // Device 1 rotated refresh token işləməyə davam etməlidir
+        var refresh1 = await _client.PostAsJsonAsync("/api/v1/auth/refresh",
+            new RefreshTokenRequestDto(result.RefreshToken));
+        refresh1.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task PublicProfile_EnforcesPrivacyAndLeaderboardVisibility()
+    {
+        var (owner, _) = await RegisterFreshStudentAsync();
+        var (viewer, _) = await RegisterFreshStudentAsync();
+
+        using var ownerClient = CreateAuthedClient(owner.AccessToken);
+        using var viewerClient = CreateAuthedClient(viewer.AccessToken);
+
+        // 1. Default public + showProgress=true
+        var publicRes = await viewerClient.GetAsync($"/api/v1/account/users/{owner.User.Id}/public-profile");
+        publicRes.StatusCode.Should().Be(HttpStatusCode.OK);
+        var dto1 = await publicRes.Content.ReadFromJsonAsync<PublicProfileDto>();
+        dto1!.ShowProgress.Should().BeTrue();
+        dto1.TotalXp.Should().NotBeNull();
+
+        // 2. ShowProgress=false -> stats hidden
+        await ownerClient.PutAsJsonAsync("/api/v1/account/preferences",
+            new UpdatePreferencesRequest("az", "dark", true, true, 30, false, 1.0m, true, false));
+        var hiddenProgRes = await viewerClient.GetAsync($"/api/v1/account/users/{owner.User.Id}/public-profile");
+        hiddenProgRes.StatusCode.Should().Be(HttpStatusCode.OK);
+        var dto2 = await hiddenProgRes.Content.ReadFromJsonAsync<PublicProfileDto>();
+        dto2!.ShowProgress.Should().BeFalse();
+        dto2.TotalXp.Should().BeNull();
+
+        // 3. IsProfilePublic=false -> 403 for viewer, 200 for self, hidden from leaderboard
+        await ownerClient.PutAsJsonAsync("/api/v1/account/preferences",
+            new UpdatePreferencesRequest("az", "dark", true, true, 30, false, 1.0m, false, false));
+        var privateRes = await viewerClient.GetAsync($"/api/v1/account/users/{owner.User.Id}/public-profile");
+        privateRes.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        var selfRes = await ownerClient.GetAsync($"/api/v1/account/users/{owner.User.Id}/public-profile");
+        selfRes.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var lb = await viewerClient.GetFromJsonAsync<List<Pragma.Application.DTOs.Gamification.LeaderboardEntryDto>>("/api/gamification/leaderboard");
+        lb!.Should().NotContain(x => x.UserId == owner.User.Id);
     }
 }
 

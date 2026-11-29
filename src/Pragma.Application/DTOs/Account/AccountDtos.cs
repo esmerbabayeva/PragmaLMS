@@ -18,7 +18,14 @@ public record AccountProfileDto(
     DateTime? ProExpiresAtUtc,
     DateTime CreatedAtUtc,
     string? PendingEmail = null,
-    string? AvatarUrl = null
+    string? AvatarUrl = null,
+    bool NotifyAnnouncements = true,
+    bool NotifyGradesAndReviews = true,
+    int DailyGoalMinutes = 30,
+    bool AutoPlayNextLesson = false,
+    decimal DefaultPlaybackSpeed = 1.0m,
+    bool IsProfilePublic = true,
+    bool ShowProgressOnProfile = true
 );
 
 public record AvatarUpdatedDto(string AvatarUrl);
@@ -67,10 +74,51 @@ public record ChangePasswordResultDto(
     DateTime? ExpiresUtc = null
 );
 
+// GET /api/v1/account/preferences
+public record AccountPreferencesDto(
+    string PreferredLanguage,
+    string ThemePreference,
+    bool NotifyAnnouncements,
+    bool NotifyGradesAndReviews,
+    int DailyGoalMinutes,
+    bool AutoPlayNextLesson,
+    decimal DefaultPlaybackSpeed,
+    bool IsProfilePublic,
+    bool ShowProgressOnProfile
+);
+
 // PUT /api/v1/account/preferences
 public record UpdatePreferencesRequest(
     string? PreferredLanguage,
-    string? ThemePreference
+    string? ThemePreference,
+    bool? NotifyAnnouncements = null,
+    bool? NotifyGradesAndReviews = null,
+    int? DailyGoalMinutes = null,
+    bool? AutoPlayNextLesson = null,
+    decimal? DefaultPlaybackSpeed = null,
+    bool? IsProfilePublic = null,
+    bool? ShowProgressOnProfile = null
+);
+
+// POST /api/v1/account/logout-other-devices
+public record LogoutOtherDevicesRequest(
+    string? CurrentRefreshToken = null
+);
+
+// GET /api/v1/account/users/{id}/public-profile
+public record PublicProfileDto(
+    Guid Id,
+    string FullName,
+    string? Bio,
+    string? AvatarUrl,
+    IEnumerable<string> Roles,
+    bool IsPro,
+    DateTime CreatedAtUtc,
+    bool ShowProgress,
+    int? CurrentStreak = null,
+    int? TotalXp = null,
+    int? CompletedLessonsCount = null,
+    IReadOnlyList<Pragma.Application.DTOs.Gamification.UserBadgeDto>? Badges = null
 );
 
 // POST /api/v1/account/logout-all

@@ -119,7 +119,7 @@ public class CohortsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> EnrollStudent(Guid id, EnrollStudentViewModel vm)
+    public async Task<IActionResult> EnrollStudent(Guid id, [Bind(Prefix = "NewEnrollment")] EnrollStudentViewModel vm)
     {
         if (!ModelState.IsValid)
         {
@@ -142,7 +142,7 @@ public class CohortsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> AdjustGrade(AdjustGradeViewModel vm)
+    public async Task<IActionResult> AdjustGrade([Bind(Prefix = "AdjustGrade")] AdjustGradeViewModel vm)
     {
         if (!ModelState.IsValid)
         {

@@ -176,8 +176,8 @@ public static class PragmaDbSeeder
         }
 
         // 2. İstifadəçilərin yaradılması (Admin, Müəllimlər və Tələbələr)
-        var adminUser = await EnsureUserAsync(userManager, "admin@pragma.edu.az", adminPass, "Pragma", "SuperAdmin", UserRoles.Admin);
-        var teacherUser = await EnsureUserAsync(userManager, "teacher@pragma.edu.az", defaultPass, "Rəşad", "Əliyev", UserRoles.Teacher);
+        var adminUser = await EnsureUserAsync(userManager, "admin@pragma.edu.az", adminPass, "Pragma", "SuperAdmin", UserRoles.Admin, logger);
+        var teacherUser = await EnsureUserAsync(userManager, "teacher@pragma.edu.az", defaultPass, "Rəşad", "Əliyev", UserRoles.Teacher, logger);
             if (await userManager.IsInRoleAsync(teacherUser, UserRoles.Instructor))
             {
                 await userManager.RemoveFromRoleAsync(teacherUser, UserRoles.Instructor);
@@ -631,7 +631,8 @@ public static class PragmaDbSeeder
         string password,
         string firstName,
         string lastName,
-        string role)
+        string role,
+        ILogger? logger = null)
     {
         var user = await userManager.FindByEmailAsync(email);
         if (user == null)
@@ -645,7 +646,12 @@ public static class PragmaDbSeeder
                 EmailConfirmed = true
             };
 
-            await userManager.CreateAsync(user, password);
+            var createRes = await userManager.CreateAsync(user, password);
+            if (!createRes.Succeeded)
+            {
+                logger?.LogWarning("PragmaDbSeeder: {Email} yaradıla bilmədi: {Errors}",
+                    email, string.Join("; ", createRes.Errors.Select(e => e.Description)));
+            }
         }
         else
         {
@@ -659,7 +665,12 @@ public static class PragmaDbSeeder
             if (!await userManager.CheckPasswordAsync(user, password))
             {
                 var resetToken = await userManager.GeneratePasswordResetTokenAsync(user);
-                await userManager.ResetPasswordAsync(user, resetToken, password);
+                var resetRes = await userManager.ResetPasswordAsync(user, resetToken, password);
+                if (!resetRes.Succeeded)
+                {
+                    logger?.LogWarning("PragmaDbSeeder: {Email} şifrəsi yenilənə bilmədi: {Errors}",
+                        email, string.Join("; ", resetRes.Errors.Select(e => e.Description)));
+                }
             }
         }
 

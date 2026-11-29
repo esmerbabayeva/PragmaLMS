@@ -243,3 +243,106 @@ public class AdminMvcIntegrationTests : IClassFixture<AdminMvcWebApplicationFact
         _factory.ApiClientMock.Verify(x => x.CreateCategoryAsync(It.IsAny<CreateCategoryDto>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 }
+
+public class AdminMvcRegressionIntegrationTests : IClassFixture<AdminMvcWebApplicationFactory>
+{
+    private readonly AdminMvcWebApplicationFactory _factory;
+
+    public AdminMvcRegressionIntegrationTests(AdminMvcWebApplicationFactory factory)
+    {
+        _factory = factory;
+    }
+
+    private static string ExtractAntiForgeryToken(string html)
+    {
+        var match = Regex.Match(html, @"name=""__RequestVerificationToken""\s+type=""hidden""\s+value=""([^""]+)""");
+        if (!match.Success)
+        {
+            match = Regex.Match(html, @"value=""([^""]+)""\s+name=""__RequestVerificationToken""");
+        }
+        return match.Groups[1].Value;
+    }
+
+    [Fact]
+    public async Task Scenario5_RegressionTests_PrefixBinding_CohortsViewRender_And_PostLogout()
+    {
+        var client = _factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+            HandleCookies = true
+        });
+
+        // Authenticate as Admin
+        var getLogin = await client.GetAsync("/Account/Login");
+        var loginHtml = await getLogin.Content.ReadAsStringAsync();
+        var loginToken = ExtractAntiForgeryToken(loginHtml);
+
+        _factory.ApiClientMock.Setup(x => x.LoginAsync("admin@pragma.edu.az", "AdminPass123!", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AuthResponseDto(
+                "fake-admin-jwt",
+                120,
+                new UserDto(Guid.NewGuid(), "admin@pragma.edu.az", "Admin", "Super", "Admin Super", null, [UserRoles.Admin])
+            ));
+
+        var loginRes = await client.PostAsync("/Account/Login", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["Email"] = "admin@pragma.edu.az",
+            ["Password"] = "AdminPass123!",
+            ["__RequestVerificationToken"] = loginToken
+        }));
+        loginRes.StatusCode.Should().Be(HttpStatusCode.Redirect);
+
+        // 1. Cohorts/Create GET must render 200 OK (no ViewBag RuntimeBinderException 500)
+        _factory.ApiClientMock.Setup(x => x.GetCoursesAsync(null, 1, 100, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Pragma.Application.Common.PagedResult<Pragma.Application.DTOs.Courses.CourseSummaryDto>([], 0, 1, 100));
+        _factory.ApiClientMock.Setup(x => x.GetUsersAsync(null, UserRoles.Teacher, 1, 100, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Pragma.Application.Common.PagedResult<Pragma.Application.DTOs.Admin.AdminUserListItemDto>([], 0, 1, 100));
+
+        var cohortsCreateRes = await client.GetAsync("/Cohorts/Create");
+        cohortsCreateRes.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        // 2. Categories/Create with browser NewCategory.* prefix
+        _factory.ApiClientMock.Setup(x => x.GetCategoriesAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        _factory.ApiClientMock.Setup(x => x.CreateCategoryAsync(It.IsAny<CreateCategoryDto>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((true, (string?)null));
+        var catHtml = await (await client.GetAsync("/Categories")).Content.ReadAsStringAsync();
+        var catToken = ExtractAntiForgeryToken(catHtml);
+
+        var catPrefixRes = await client.PostAsync("/Categories/Create", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["NewCategory.Name"] = "UI Prefix Cat",
+            ["NewCategory.SortOrder"] = "5",
+            ["__RequestVerificationToken"] = catToken
+        }));
+        catPrefixRes.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        _factory.ApiClientMock.Verify(x => x.CreateCategoryAsync(It.Is<CreateCategoryDto>(c => c.Name == "UI Prefix Cat"), It.IsAny<CancellationToken>()), Times.Once);
+
+        // 3. Courses/Create with browser NewCourse.* prefix
+        _factory.ApiClientMock.Setup(x => x.GetCoursesAsync(null, 1, 50, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Pragma.Application.Common.PagedResult<Pragma.Application.DTOs.Courses.CourseSummaryDto>([], 0, 1, 50));
+        _factory.ApiClientMock.Setup(x => x.CreateCourseAsync(It.IsAny<Pragma.Application.DTOs.Courses.CreateCourseDto>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Guid.NewGuid());
+        var courseHtml = await (await client.GetAsync("/Courses")).Content.ReadAsStringAsync();
+        var courseToken = ExtractAntiForgeryToken(courseHtml);
+
+        var coursePrefixRes = await client.PostAsync("/Courses/Create", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["NewCourse.Title"] = "Prefix Course",
+            ["NewCourse.CategoryId"] = Guid.NewGuid().ToString(),
+            ["NewCourse.Level"] = "Beginner",
+            ["NewCourse.Price"] = "0",
+            ["NewCourse.IsFree"] = "true",
+            ["__RequestVerificationToken"] = courseToken
+        }));
+        coursePrefixRes.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        _factory.ApiClientMock.Verify(x => x.CreateCourseAsync(It.Is<Pragma.Application.DTOs.Courses.CreateCourseDto>(c => c.Title == "Prefix Course"), It.IsAny<CancellationToken>()), Times.Once);
+
+        // 4. POST /Account/Logout must succeed (not 405 MethodNotAllowed)
+        var logoutRes = await client.PostAsync("/Account/Logout", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = courseToken
+        }));
+        logoutRes.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        logoutRes.Headers.Location?.ToString().Should().Contain("/Account/Login");
+    }
+}

@@ -88,6 +88,7 @@ public class UpdatePreferencesRequestValidator : AbstractValidator<UpdatePrefere
 {
     private static readonly string[] AllowedLanguages = ["az", "en", "ru"];
     private static readonly string[] AllowedThemes = ["light", "dark", "system"];
+    private static readonly decimal[] AllowedSpeeds = [0.75m, 1.0m, 1.25m, 1.5m, 1.75m, 2.0m];
 
     public UpdatePreferencesRequestValidator()
     {
@@ -100,5 +101,15 @@ public class UpdatePreferencesRequestValidator : AbstractValidator<UpdatePrefere
             .Must(theme => theme == null || AllowedThemes.Contains(theme))
             .WithMessage("Tema yalnız light, dark, system ola bilər.")
             .When(x => x.ThemePreference != null);
+
+        RuleFor(x => x.DailyGoalMinutes)
+            .InclusiveBetween(15, 240)
+            .WithMessage("Gündəlik öyrənmə məqsədi 15 ilə 240 dəqiqə arasında olmalıdır.")
+            .When(x => x.DailyGoalMinutes.HasValue);
+
+        RuleFor(x => x.DefaultPlaybackSpeed)
+            .Must(speed => speed.HasValue && AllowedSpeeds.Contains(speed.Value))
+            .WithMessage("Video sürəti yalnız 0.75, 1.0, 1.25, 1.5, 1.75 və ya 2.0 ola bilər.")
+            .When(x => x.DefaultPlaybackSpeed.HasValue);
     }
 }

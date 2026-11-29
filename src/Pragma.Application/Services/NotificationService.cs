@@ -111,8 +111,25 @@ public class NotificationService : INotificationService
         return Result<bool>.Success(true);
     }
 
+    private static bool IsNotificationEnabledForType(UserNotificationPreferencesDto? prefs, NotificationType type)
+    {
+        if (prefs == null) return true;
+        return type switch
+        {
+            NotificationType.Announcement => prefs.NotifyAnnouncements,
+            NotificationType.GradePosted or NotificationType.CertificateReady or NotificationType.LessonQa => prefs.NotifyGradesAndReviews,
+            _ => true
+        };
+    }
+
     public async Task<Result<Guid>> CreateNotificationAsync(CreateNotificationDto dto, CancellationToken ct = default)
     {
+        var prefs = await _userLookup.GetUserNotificationPreferencesAsync(dto.UserId, ct);
+        if (!IsNotificationEnabledForType(prefs, dto.Type))
+        {
+            return Result<Guid>.Success(Guid.Empty);
+        }
+
         var notification = new Notification
         {
             UserId = dto.UserId,
@@ -158,7 +175,16 @@ public class NotificationService : INotificationService
 
     public async Task<Result<int>> CreateNotificationsAsync(IEnumerable<CreateNotificationDto> dtos, CancellationToken ct = default)
     {
-        var list = dtos.ToList();
+        var rawList = dtos.ToList();
+        if (rawList.Count == 0) return Result<int>.Success(0);
+
+        var prefsMap = await _userLookup.GetUsersNotificationPreferencesAsync(rawList.Select(d => d.UserId), ct);
+        var list = prefsMap == null
+            ? rawList
+            : rawList
+                .Where(d => !prefsMap.TryGetValue(d.UserId, out var p) || IsNotificationEnabledForType(p, d.Type))
+                .ToList();
+
         if (list.Count == 0) return Result<int>.Success(0);
 
         var notifications = list.Select(d => new Notification

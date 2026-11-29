@@ -4,7 +4,7 @@
 @using Pragma.Domain.Enums
 @{
     ViewData["Title"] = "Kohortu Redaktə Et";
-    var teachers = (PagedResult<AdminUserListItemDto>)(ViewBag.Teachers ?? new PagedResult<AdminUserListItemDto>([], 0, 1, 20));
+    var teachers = ViewBag.Teachers as IReadOnlyCollection<AdminUserListItemDto> ?? [];
 }
 
 <div class="d-flex align-items-center justify-content-between mb-4">
@@ -50,7 +50,7 @@
                         <label asp-for="TeacherId" class="form-label small fw-semibold">Təhkim Olunmuş Müəllim *</label>
                         <select asp-for="TeacherId" class="form-select rounded-3" required>
                             <option value="">Müəllim seçin...</option>
-                            @foreach (var t in teachers.Items)
+                            @foreach (var t in teachers)
                             {
                                 <option value="@t.Id">@t.FullName (@t.Email)</option>
                             }

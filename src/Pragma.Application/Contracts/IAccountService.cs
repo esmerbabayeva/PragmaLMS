@@ -41,6 +41,10 @@ public interface IAccountService
         string? userAgent = null,
         CancellationToken ct = default);
 
+    Task<Result<AccountPreferencesDto>> GetPreferencesAsync(
+        Guid userId,
+        CancellationToken ct = default);
+
     Task<Result<bool>> UpdatePreferencesAsync(
         Guid userId,
         UpdatePreferencesRequest request,
@@ -48,6 +52,18 @@ public interface IAccountService
 
     Task<Result<bool>> LogoutAllDevicesAsync(
         Guid userId,
+        CancellationToken ct = default);
+
+    Task<Result<ChangePasswordResultDto>> LogoutOtherDevicesAsync(
+        Guid userId,
+        string? currentRefreshToken = null,
+        string? ipAddress = null,
+        string? userAgent = null,
+        CancellationToken ct = default);
+
+    Task<Result<PublicProfileDto>> GetPublicProfileAsync(
+        Guid targetUserId,
+        Guid? viewerUserId,
         CancellationToken ct = default);
 
     Task<Result<AvatarUpdatedDto>> UploadAvatarAsync(

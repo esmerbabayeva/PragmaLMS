@@ -33,5 +33,14 @@ public class ApplicationUser : IdentityUser<Guid>
     public string? PendingEmail { get; set; }        // max 256 chars, confirmed on email link
     public string? AvatarPath { get; set; }          // server-generated GUID + ext
 
+    // P2: Bildiriş, Öyrənmə və Məxfilik üstünlükləri
+    public bool NotifyAnnouncements { get; set; } = true;
+    public bool NotifyGradesAndReviews { get; set; } = true;
+    public int DailyGoalMinutes { get; set; } = 30;
+    public bool AutoPlayNextLesson { get; set; } = false;
+    public decimal DefaultPlaybackSpeed { get; set; } = 1.0m;
+    public bool IsProfilePublic { get; set; } = true;
+    public bool ShowProgressOnProfile { get; set; } = true;
+
     public string FullName => $"{FirstName} {LastName}".Trim();
 }

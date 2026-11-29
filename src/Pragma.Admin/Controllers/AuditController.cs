@@ -18,18 +18,22 @@ public class AuditController : Controller
 
     [HttpGet]
     public async Task<IActionResult> Index(
-        string? action,
+        string? actionFilter = null,
         DateTime? fromDate = null,
         DateTime? toDate = null,
         string? user = null,
         int pageNumber = 1)
     {
+        var effectiveAction = !string.IsNullOrWhiteSpace(actionFilter)
+            ? actionFilter
+            : (Request?.Query.TryGetValue("action", out var qAction) == true ? qAction.ToString() : null);
+
         if (fromDate.HasValue && toDate.HasValue && fromDate.Value.Date > toDate.Value.Date)
         {
             return View(new AuditLogListViewModel
             {
                 Logs = new([], 0, 1, 25),
-                Action = action,
+                Action = effectiveAction,
                 FromDate = fromDate,
                 ToDate = toDate,
                 User = user,
@@ -40,12 +44,12 @@ public class AuditController : Controller
         var fromUtc = fromDate.HasValue ? DateTime.SpecifyKind(fromDate.Value.Date, DateTimeKind.Utc) : (DateTime?)null;
         var toUtc = toDate.HasValue ? DateTime.SpecifyKind(toDate.Value.Date.AddDays(1).AddTicks(-1), DateTimeKind.Utc) : (DateTime?)null;
 
-        var logs = await _apiClient.GetAuditLogsAsync(pageNumber, 25, action, fromUtc, toUtc, user);
+        var logs = await _apiClient.GetAuditLogsAsync(pageNumber, 25, effectiveAction, fromUtc, toUtc, user);
 
         var vm = new AuditLogListViewModel
         {
             Logs = logs ?? new([], 0, 1, 25),
-            Action = action,
+            Action = effectiveAction,
             FromDate = fromDate,
             ToDate = toDate,
             User = user

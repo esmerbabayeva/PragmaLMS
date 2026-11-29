@@ -37,11 +37,16 @@ public class CoursesController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(CreateCourseViewModel model)
+    public async Task<IActionResult> Create([Bind(Prefix = "NewCourse")] CreateCourseViewModel model)
     {
         if (!ModelState.IsValid)
         {
-            TempData["Error"] = "Məlumatları düzgün doldurun.";
+            var errors = string.Join(" | ", ModelState
+                .Where(kv => kv.Value?.Errors.Count > 0)
+                .SelectMany(kv => kv.Value!.Errors.Select(e => $"{kv.Key}: {e.ErrorMessage}")));
+            TempData["Error"] = string.IsNullOrWhiteSpace(errors)
+                ? "Məlumatları düzgün doldurun."
+                : $"Məlumatları düzgün doldurun ({errors})";
             return RedirectToAction(nameof(Index));
         }
 

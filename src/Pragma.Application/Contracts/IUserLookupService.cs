@@ -7,9 +7,21 @@ public record UserBasicInfoDto(
     bool IsPro = false
 );
 
+public record UserNotificationPreferencesDto(
+    Guid UserId,
+    bool NotifyAnnouncements,
+    bool NotifyGradesAndReviews
+);
+
 public interface IUserLookupService
 {
     Task<UserBasicInfoDto?> GetUserByIdAsync(Guid userId, CancellationToken ct = default);
     Task<IReadOnlyDictionary<Guid, UserBasicInfoDto>> GetUsersByIdsAsync(IEnumerable<Guid> userIds, CancellationToken ct = default);
     Task<IReadOnlySet<Guid>> GetUserIdsInRoleAsync(string roleName, CancellationToken ct = default);
+    Task<UserNotificationPreferencesDto?> GetUserNotificationPreferencesAsync(Guid userId, CancellationToken ct = default)
+        => Task.FromResult<UserNotificationPreferencesDto?>(null);
+    Task<IReadOnlyDictionary<Guid, UserNotificationPreferencesDto>> GetUsersNotificationPreferencesAsync(IEnumerable<Guid> userIds, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyDictionary<Guid, UserNotificationPreferencesDto>>(new Dictionary<Guid, UserNotificationPreferencesDto>());
+    Task<IReadOnlySet<Guid>> GetPublicProfileUserIdsAsync(IEnumerable<Guid> userIds, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlySet<Guid>>(userIds.ToHashSet());
 }

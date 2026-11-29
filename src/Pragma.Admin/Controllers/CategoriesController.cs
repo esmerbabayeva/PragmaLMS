@@ -32,9 +32,16 @@ public class CategoriesController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(CreateCategoryViewModel model)
+    public async Task<IActionResult> Create(
+        [Bind(Prefix = "NewCategory")] CreateCategoryViewModel? newCategory,
+        CreateCategoryViewModel? directModel)
     {
-        if (!ModelState.IsValid)
+        var hasNewCategoryPrefix = Request?.HasFormContentType == true &&
+            Request.Form.Keys.Any(k => k.StartsWith("NewCategory.", StringComparison.OrdinalIgnoreCase));
+        var model = hasNewCategoryPrefix ? (newCategory ?? new CreateCategoryViewModel()) : (directModel ?? newCategory ?? new CreateCategoryViewModel());
+
+        ModelState.Clear();
+        if (!TryValidateModel(model))
         {
             var categories = await _apiClient.GetCategoriesAsync() ?? [];
             return View("Index", new CategoryListViewModel { Categories = categories, NewCategory = model });

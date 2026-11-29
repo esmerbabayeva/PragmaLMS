@@ -44,21 +44,34 @@ public class AnnouncementService : IAnnouncementService
             .Include(a => a.Cohort)
             .AsNoTracking();
 
-        if (cohortId.HasValue)
+        if (!isAdminOrTeacher)
         {
-            query = query.Where(a => a.CohortId == cohortId.Value || a.CohortId == null);
-        }
-        else if (!isAdminOrTeacher)
-        {
-            // Tələbə yalnız qlobal elanları və ya üzv olduğu kohortların elanlarını görə bilər
+            // Tələbə yalnız qlobal elanları və ya aktiv üzv olduğu kohortların elanlarını görə bilər
             var enrolledCohortIds = await _context.CohortEnrollments
                 .AsNoTracking()
-                .Where(e => e.StudentId == currentUserId && !e.IsDeleted)
+                .Where(e => e.StudentId == currentUserId && e.Status != CohortEnrollmentStatus.Dropped && !e.IsDeleted)
                 .Select(e => e.CohortId)
                 .Distinct()
                 .ToListAsync(ct);
 
-            query = query.Where(a => a.CohortId == null || enrolledCohortIds.Contains(a.CohortId.Value));
+            if (cohortId.HasValue)
+            {
+                if (!enrolledCohortIds.Contains(cohortId.Value))
+                {
+                    return Result<PagedResult<AnnouncementDto>>.Failure(
+                        Error.Forbidden("Announcement.Forbidden", "Üzv olmadığınız kohortun elanlarını görə bilməzsiniz."));
+                }
+
+                query = query.Where(a => a.CohortId == cohortId.Value || a.CohortId == null);
+            }
+            else
+            {
+                query = query.Where(a => a.CohortId == null || enrolledCohortIds.Contains(a.CohortId.Value));
+            }
+        }
+        else if (cohortId.HasValue)
+        {
+            query = query.Where(a => a.CohortId == cohortId.Value || a.CohortId == null);
         }
 
         var totalCount = await query.CountAsync(ct);
@@ -189,7 +202,7 @@ public class AnnouncementService : IAnnouncementService
                     Title: $"Yeni Elan: {announcement.Title}",
                     Message: announcement.Content.Length > 150 ? announcement.Content[..147] + "..." : announcement.Content,
                     Type: NotificationType.Announcement,
-                    TargetUrl: "/portal/announcements.html"
+                    TargetUrl: "/portal/index.html?view=dashboard"
                 )).ToList();
 
             await _notificationService.CreateNotificationsAsync(notificationDtos, ct);

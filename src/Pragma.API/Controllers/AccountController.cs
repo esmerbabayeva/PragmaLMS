@@ -251,7 +251,24 @@ public class AccountController : BaseApiController
     }
 
     /// <summary>
-    /// İnterfeys dili (az/en/ru) və tema (light/dark/system) üstünlüklərini DB-də saxlayır.
+    /// Cari istifadəçinin üstünlüklərini (dil, tema, bildirişlər, öyrənmə, məxfilik) qaytarır.
+    /// </summary>
+    [HttpGet("preferences")]
+    [ProducesResponseType(typeof(AccountPreferencesDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<AccountPreferencesDto>> GetPreferences(CancellationToken ct)
+    {
+        var userId = _currentUserService.UserId;
+        if (!userId.HasValue)
+            return HandleResult(Result<AccountPreferencesDto>.Failure(
+                Error.Unauthorized("Account.Unauthorized", "İstifadəçi təsdiqlənməyib.")));
+
+        var result = await _accountService.GetPreferencesAsync(userId.Value, ct);
+        return HandleResult(result);
+    }
+
+    /// <summary>
+    /// İnterfeys dili, tema, bildiriş, öyrənmə və məxfilik üstünlüklərini DB-də saxlayır.
     /// </summary>
     [HttpPut("preferences")]
     [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
@@ -287,6 +304,60 @@ public class AccountController : BaseApiController
                 Error.Unauthorized("Account.Unauthorized", "İstifadəçi təsdiqlənməyib.")));
 
         var result = await _accountService.LogoutAllDevicesAsync(userId.Value, ct);
+        return HandleResult(result);
+    }
+
+    /// <summary>
+    /// Bütün digər cihazlardan çıxış. Cari brauzer sessiyası qalır və yeni token cütü qaytarılır.
+    /// </summary>
+    [HttpPost("logout-other-devices")]
+    [ProducesResponseType(typeof(ChangePasswordResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<ChangePasswordResultDto>> LogoutOtherDevices(
+        [FromBody] LogoutOtherDevicesRequest? request, CancellationToken ct)
+    {
+        var userId = _currentUserService.UserId;
+        if (!userId.HasValue)
+            return HandleResult(Result<ChangePasswordResultDto>.Failure(
+                Error.Unauthorized("Account.Unauthorized", "İstifadəçi təsdiqlənməyib.")));
+
+        var currentRefreshToken = !string.IsNullOrWhiteSpace(request?.CurrentRefreshToken)
+            ? request.CurrentRefreshToken
+            : (Request.Cookies.TryGetValue("pragma_rt", out var cookieRt) ? cookieRt : null);
+
+        var result = await _accountService.LogoutOtherDevicesAsync(
+            userId.Value,
+            currentRefreshToken,
+            HttpContext?.Connection?.RemoteIpAddress?.ToString(),
+            Request.Headers.UserAgent.ToString(),
+            ct);
+
+        if (result.IsSuccess && !string.IsNullOrWhiteSpace(result.Value.RefreshToken) && result.Value.ExpiresUtc.HasValue)
+        {
+            Response.Cookies.Append("pragma_rt", result.Value.RefreshToken, new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = Request.IsHttps || _environment.IsProduction(),
+                SameSite = SameSiteMode.Strict,
+                Expires = result.Value.ExpiresUtc.Value,
+                Path = "/"
+            });
+        }
+
+        return HandleResult(result);
+    }
+
+    /// <summary>
+    /// İstifadəçinin ictimai profilini məxfilik üstünlüklərinə uyğun qaytarır.
+    /// </summary>
+    [AllowAnonymous]
+    [HttpGet("users/{id:guid}/public-profile")]
+    [ProducesResponseType(typeof(PublicProfileDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<PublicProfileDto>> GetPublicProfile(Guid id, CancellationToken ct)
+    {
+        var result = await _accountService.GetPublicProfileAsync(id, _currentUserService.UserId, ct);
         return HandleResult(result);
     }
 

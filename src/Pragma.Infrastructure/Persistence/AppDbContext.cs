@@ -485,6 +485,13 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
         {
             entity.Property(u => u.PendingEmail).HasMaxLength(256);
             entity.Property(u => u.AvatarPath).HasMaxLength(256);
+            entity.Property(u => u.DefaultPlaybackSpeed).HasPrecision(4, 2).HasDefaultValue(1.0m);
+            entity.Property(u => u.DailyGoalMinutes).HasDefaultValue(30);
+            entity.Property(u => u.NotifyAnnouncements).HasDefaultValue(true);
+            entity.Property(u => u.NotifyGradesAndReviews).HasDefaultValue(true);
+            entity.Property(u => u.AutoPlayNextLesson).HasDefaultValue(false);
+            entity.Property(u => u.IsProfilePublic).HasDefaultValue(true);
+            entity.Property(u => u.ShowProgressOnProfile).HasDefaultValue(true);
         });
 
         // 6. BaseEntity RowVersion (Optimistic Concurrency)

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -6,9 +7,14 @@ using Moq;
 using Pragma.Application.Common;
 using Pragma.Application.Contracts;
 using Pragma.Application.DTOs.Account;
+using Pragma.Application.DTOs.Auth;
+using Pragma.Application.DTOs.Notifications;
+using Pragma.Application.Services;
 using Pragma.Application.Validators.Account;
+using Pragma.Domain.Entities;
 using Pragma.Domain.Enums;
 using Pragma.Infrastructure.Identity;
+using Pragma.Infrastructure.Persistence;
 using Pragma.Infrastructure.Services;
 using Xunit;
 
@@ -270,6 +276,129 @@ public class AccountServiceAndValidatorTests
         Assert.True(result.Value.ConfirmationSent);
         Assert.Equal("old@pragma.edu.az", user.Email);
         emailSender.Verify(e => e.SendAsync("new@pragma.edu.az", It.IsAny<string>(), It.Is<string>(b => b.Contains("confirm-email")), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(15, 0.75)]
+    [InlineData(30, 1.0)]
+    [InlineData(45, 1.25)]
+    [InlineData(60, 1.5)]
+    [InlineData(120, 1.75)]
+    [InlineData(240, 2.0)]
+    public void UpdatePreferencesValidator_ValidExtendedSettings_Passes(int goalMinutes, decimal speed)
+    {
+        var validator = new UpdatePreferencesRequestValidator();
+        var req = new UpdatePreferencesRequest(
+            "az", "dark", true, true, goalMinutes, true, speed, true, true);
+        var res = validator.Validate(req);
+        Assert.True(res.IsValid);
+    }
+
+    [Theory]
+    [InlineData(10, 1.0)]
+    [InlineData(300, 1.0)]
+    [InlineData(30, 3.0)]
+    [InlineData(30, 0.5)]
+    public void UpdatePreferencesValidator_InvalidGoalOrSpeed_Fails(int goalMinutes, decimal speed)
+    {
+        var validator = new UpdatePreferencesRequestValidator();
+        var req = new UpdatePreferencesRequest(
+            "az", "dark", true, true, goalMinutes, true, speed, true, true);
+        var res = validator.Validate(req);
+        Assert.False(res.IsValid);
+    }
+
+    [Fact]
+    public async Task LogoutOtherDevicesAsync_RevokesOtherTokens_AndKeepsCurrentSession()
+    {
+        var user = new ApplicationUser
+        {
+            Id = Guid.NewGuid(),
+            Email = "user@pragma.edu.az",
+            FirstName = "Test",
+            LastName = "User",
+            IsActive = true,
+            IsDeleted = false
+        };
+
+        var userManager = CreateMockUserManager();
+        userManager.Setup(m => m.FindByIdAsync(user.Id.ToString())).ReturnsAsync(user);
+        userManager.Setup(m => m.GetRolesAsync(user)).ReturnsAsync([UserRoles.Student]);
+
+        var tokenService = new Mock<ITokenService>();
+        tokenService.Setup(t => t.RevokeOtherUserTokensAsync(user.Id, "rt-current", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<bool>.Success(true));
+        tokenService.Setup(t => t.RotateRefreshTokenAsync("rt-current", null, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<TokenResultDto>.Success(new TokenResultDto(
+                "new-access",
+                "new-rt",
+                30,
+                DateTime.UtcNow.AddMinutes(30),
+                new UserDto(user.Id, user.Email!, user.FirstName!, user.LastName!, "Test User", null, [UserRoles.Student]))));
+
+        var service = CreateAccountService(userManager, tokenService: tokenService);
+        var result = await service.LogoutOtherDevicesAsync(user.Id, "rt-current");
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("new-access", result.Value.AccessToken);
+        Assert.Equal("new-rt", result.Value.RefreshToken);
+        tokenService.Verify(t => t.RevokeOtherUserTokensAsync(user.Id, "rt-current", It.IsAny<CancellationToken>()), Times.Once);
+        tokenService.Verify(t => t.RevokeAllUserTokensAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task GetPublicProfileAsync_RespectsPrivacyFlags()
+    {
+        var privateUser = new ApplicationUser
+        {
+            Id = Guid.NewGuid(),
+            Email = "private@pragma.edu.az",
+            FirstName = "Gizli",
+            LastName = "Tələbə",
+            IsActive = true,
+            IsDeleted = false,
+            IsProfilePublic = false,
+            ShowProgressOnProfile = false
+        };
+
+        var userManager = CreateMockUserManager();
+        userManager.Setup(m => m.FindByIdAsync(privateUser.Id.ToString())).ReturnsAsync(privateUser);
+        userManager.Setup(m => m.GetRolesAsync(privateUser)).ReturnsAsync([UserRoles.Student]);
+
+        var service = CreateAccountService(userManager);
+        var denied = await service.GetPublicProfileAsync(privateUser.Id, Guid.NewGuid());
+        Assert.True(denied.IsFailure);
+        Assert.Equal("Account.ProfilePrivate", denied.Error.Code);
+
+        var selfView = await service.GetPublicProfileAsync(privateUser.Id, privateUser.Id);
+        Assert.True(selfView.IsSuccess);
+        Assert.False(selfView.Value.ShowProgress);
+        Assert.Null(selfView.Value.TotalXp);
+    }
+
+    [Fact]
+    public async Task NotificationService_EnforcesNotificationPreferences_ExceptAbsenceWarning()
+    {
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseInMemoryDatabase($"NotifPrefTests_{Guid.NewGuid()}")
+            .Options;
+        await using var db = new AppDbContext(options);
+
+        var userId = Guid.NewGuid();
+        var lookup = new Mock<IUserLookupService>();
+        lookup.Setup(l => l.GetUserNotificationPreferencesAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new UserNotificationPreferencesDto(userId, NotifyAnnouncements: false, NotifyGradesAndReviews: false));
+
+        var emailSender = new Mock<IEmailSender>();
+        var svc = new NotificationService(db, emailSender.Object, lookup.Object, new Mock<ILogger<NotificationService>>().Object);
+
+        await svc.CreateNotificationAsync(new CreateNotificationDto(userId, "Ann", "Body", NotificationType.Announcement));
+        await svc.CreateNotificationAsync(new CreateNotificationDto(userId, "Grade", "Body", NotificationType.GradePosted));
+        await svc.CreateNotificationAsync(new CreateNotificationDto(userId, "QB Warning", "Urgent", NotificationType.AbsenceWarning));
+
+        var notifications = await db.Notifications.Where(n => n.UserId == userId).ToListAsync();
+        Assert.Single(notifications);
+        Assert.Equal(NotificationType.AbsenceWarning, notifications[0].Type);
     }
 
     private static AccountService CreateAccountService(

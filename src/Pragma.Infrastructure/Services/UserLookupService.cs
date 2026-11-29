@@ -67,4 +67,43 @@ public class UserLookupService : IUserLookupService
 
         return userIds.ToHashSet();
     }
+
+    public async Task<UserNotificationPreferencesDto?> GetUserNotificationPreferencesAsync(Guid userId, CancellationToken ct = default)
+    {
+        return await _context.Users
+            .AsNoTracking()
+            .Where(u => u.Id == userId)
+            .Select(u => new UserNotificationPreferencesDto(u.Id, u.NotifyAnnouncements, u.NotifyGradesAndReviews))
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, UserNotificationPreferencesDto>> GetUsersNotificationPreferencesAsync(
+        IEnumerable<Guid> userIds, CancellationToken ct = default)
+    {
+        var idList = userIds.Distinct().ToList();
+        if (idList.Count == 0)
+            return new Dictionary<Guid, UserNotificationPreferencesDto>();
+
+        return await _context.Users
+            .AsNoTracking()
+            .Where(u => idList.Contains(u.Id))
+            .Select(u => new UserNotificationPreferencesDto(u.Id, u.NotifyAnnouncements, u.NotifyGradesAndReviews))
+            .ToDictionaryAsync(p => p.UserId, p => p, ct);
+    }
+
+    public async Task<IReadOnlySet<Guid>> GetPublicProfileUserIdsAsync(
+        IEnumerable<Guid> userIds, CancellationToken ct = default)
+    {
+        var idList = userIds.Distinct().ToList();
+        if (idList.Count == 0)
+            return new HashSet<Guid>();
+
+        var publicIds = await _context.Users
+            .AsNoTracking()
+            .Where(u => idList.Contains(u.Id) && u.IsProfilePublic && !u.IsDeleted && u.IsActive)
+            .Select(u => u.Id)
+            .ToListAsync(ct);
+
+        return publicIds.ToHashSet();
+    }
 }
