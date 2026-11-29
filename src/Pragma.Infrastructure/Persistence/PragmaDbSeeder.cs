@@ -178,41 +178,48 @@ public static class PragmaDbSeeder
         // 2. İstifadəçilərin yaradılması (Admin, Müəllimlər və Tələbələr)
         var adminUser = await EnsureUserAsync(userManager, "admin@pragma.edu.az", adminPass, "Pragma", "SuperAdmin", UserRoles.Admin, logger);
         var teacherUser = await EnsureUserAsync(userManager, "teacher@pragma.edu.az", defaultPass, "Rəşad", "Əliyev", UserRoles.Teacher, logger);
-            if (await userManager.IsInRoleAsync(teacherUser, UserRoles.Instructor))
-            {
-                await userManager.RemoveFromRoleAsync(teacherUser, UserRoles.Instructor);
-            }
-            if (!await userManager.IsInRoleAsync(teacherUser, UserRoles.Teacher))
-            {
-                await userManager.AddToRoleAsync(teacherUser, UserRoles.Teacher);
-            }
+        var instructorUser = await EnsureUserAsync(userManager, "instructor@pragma.edu.az", defaultPass, "Kənan", "Məmmədov", UserRoles.Instructor, logger);
 
-            var instructorUser = await EnsureUserAsync(userManager, "instructor@pragma.edu.az", defaultPass, "Kənan", "Məmmədov", UserRoles.Instructor);
-            if (await userManager.IsInRoleAsync(instructorUser, UserRoles.Teacher))
-            {
-                await userManager.RemoveFromRoleAsync(instructorUser, UserRoles.Teacher);
-            }
-            if (!await userManager.IsInRoleAsync(instructorUser, UserRoles.Instructor))
-            {
-                await userManager.AddToRoleAsync(instructorUser, UserRoles.Instructor);
-            }
+        if (string.IsNullOrEmpty(teacherUser.SecurityStamp) || string.IsNullOrEmpty(instructorUser.SecurityStamp))
+        {
+            logger.LogError("PragmaDbSeeder: Demo müəllim/instructor hesabları yaradıla bilmədi (Seed:DefaultPassword şifrə siyasətinə uyğun deyil). Demo seeding dayandırıldı.");
+            return;
+        }
 
-            // Remove any streaks/badges attached to non-student accounts (Admin, Instructor, Teacher)
-            var nonStudentUserIds = new[] { adminUser.Id, teacherUser.Id, instructorUser.Id };
-            var nonStudentStreaks = await context.UserStreaks.Where(s => nonStudentUserIds.Contains(s.UserId)).ToListAsync();
-            if (nonStudentStreaks.Count > 0)
-            {
-                context.UserStreaks.RemoveRange(nonStudentStreaks);
-            }
-            var nonStudentBadges = await context.UserBadges.Where(b => nonStudentUserIds.Contains(b.UserId)).ToListAsync();
-            if (nonStudentBadges.Count > 0)
-            {
-                context.UserBadges.RemoveRange(nonStudentBadges);
-            }
-            
-            var studentEsmer = await EnsureUserAsync(userManager, "student@pragma.edu.az", defaultPass, "Əsmər", "Babayeva", UserRoles.Student);
-            var studentLeyla = await EnsureUserAsync(userManager, "leyla@pragma.edu.az", defaultPass, "Leyla", "Qasımova", UserRoles.Student);
-            var studentAli = await EnsureUserAsync(userManager, "ali@pragma.edu.az", defaultPass, "Əli", "Məmmədov", UserRoles.Student);
+        if (await userManager.IsInRoleAsync(teacherUser, UserRoles.Instructor))
+        {
+            await userManager.RemoveFromRoleAsync(teacherUser, UserRoles.Instructor);
+        }
+        if (!await userManager.IsInRoleAsync(teacherUser, UserRoles.Teacher))
+        {
+            await userManager.AddToRoleAsync(teacherUser, UserRoles.Teacher);
+        }
+
+        if (await userManager.IsInRoleAsync(instructorUser, UserRoles.Teacher))
+        {
+            await userManager.RemoveFromRoleAsync(instructorUser, UserRoles.Teacher);
+        }
+        if (!await userManager.IsInRoleAsync(instructorUser, UserRoles.Instructor))
+        {
+            await userManager.AddToRoleAsync(instructorUser, UserRoles.Instructor);
+        }
+
+        // Remove any streaks/badges attached to non-student accounts (Admin, Instructor, Teacher)
+        var nonStudentUserIds = new[] { adminUser.Id, teacherUser.Id, instructorUser.Id };
+        var nonStudentStreaks = await context.UserStreaks.Where(s => nonStudentUserIds.Contains(s.UserId)).ToListAsync();
+        if (nonStudentStreaks.Count > 0)
+        {
+            context.UserStreaks.RemoveRange(nonStudentStreaks);
+        }
+        var nonStudentBadges = await context.UserBadges.Where(b => nonStudentUserIds.Contains(b.UserId)).ToListAsync();
+        if (nonStudentBadges.Count > 0)
+        {
+            context.UserBadges.RemoveRange(nonStudentBadges);
+        }
+
+        var studentEsmer = await EnsureUserAsync(userManager, "student@pragma.edu.az", defaultPass, "Əsmər", "Babayeva", UserRoles.Student, logger);
+        var studentLeyla = await EnsureUserAsync(userManager, "leyla@pragma.edu.az", defaultPass, "Leyla", "Qasımova", UserRoles.Student, logger);
+        var studentAli = await EnsureUserAsync(userManager, "ali@pragma.edu.az", defaultPass, "Əli", "Məmmədov", UserRoles.Student, logger);
 
             if (!studentEsmer.IsPro)
             {
@@ -618,6 +625,9 @@ public static class PragmaDbSeeder
             // 13. Kohortların və Dərs Cədvəllərinin Seeding-i (Stage 2)
             await SeedCohortsAsync(context, teacherUser, studentEsmer, studentLeyla, studentAli, course2, course1);
 
+            // 13.1 Elanların Seeding-i (Mərhələ 4 / Demo)
+            await SeedAnnouncementsAsync(context, adminUser, teacherUser, course2, course1);
+
             // 14. Çoxdilli tərcümələrin doldurulması (Kateqoriyalar və Kurslar üçün AZ, EN, RU)
             await SeedMultilingualTranslationsAsync(context);
 
@@ -649,8 +659,9 @@ public static class PragmaDbSeeder
             var createRes = await userManager.CreateAsync(user, password);
             if (!createRes.Succeeded)
             {
-                logger?.LogWarning("PragmaDbSeeder: {Email} yaradıla bilmədi: {Errors}",
+                logger?.LogError("PragmaDbSeeder: {Email} yaradıla bilmədi (şifrə siyasətini yoxlayın): {Errors}",
                     email, string.Join("; ", createRes.Errors.Select(e => e.Description)));
+                return user;
             }
         }
         else
@@ -671,6 +682,17 @@ public static class PragmaDbSeeder
                     logger?.LogWarning("PragmaDbSeeder: {Email} şifrəsi yenilənə bilmədi: {Errors}",
                         email, string.Join("; ", resetRes.Errors.Select(e => e.Description)));
                 }
+                else
+                {
+                    await userManager.ResetAccessFailedCountAsync(user);
+                    await userManager.SetLockoutEndDateAsync(user, null);
+                }
+            }
+            else if (string.Equals(role, UserRoles.Admin, StringComparison.OrdinalIgnoreCase)
+                     && (user.AccessFailedCount > 0 || user.LockoutEnd.HasValue))
+            {
+                await userManager.ResetAccessFailedCountAsync(user);
+                await userManager.SetLockoutEndDateAsync(user, null);
             }
         }
 
@@ -1064,6 +1086,34 @@ public static class PragmaDbSeeder
             await context.SaveChangesAsync();
         }
 
+        // FE-101 aktiv kohortu üçün mini layihə qiymət nümunəsi
+        if (!await context.CohortGradeEntries.AnyAsync(g => g.CohortId == cohortFe.Id))
+        {
+            context.CohortGradeEntries.AddRange(
+                new CohortGradeEntry
+                {
+                    CohortId = cohortFe.Id,
+                    StudentId = studentEsmer.Id,
+                    ComponentType = GradeComponentType.MiniProject,
+                    Score = 92.0m,
+                    GradedByTeacherId = teacherUser.Id,
+                    GradedAtUtc = DateTime.UtcNow.AddDays(-3),
+                    Notes = "Reaktiv komponentlər və Dark/Light tema səliqəli qurulub."
+                },
+                new CohortGradeEntry
+                {
+                    CohortId = cohortFe.Id,
+                    StudentId = studentLeyla.Id,
+                    ComponentType = GradeComponentType.MiniProject,
+                    Score = 86.0m,
+                    GradedByTeacherId = teacherUser.Id,
+                    GradedAtUtc = DateTime.UtcNow.AddDays(-3),
+                    Notes = "Tailwind UI düzülüşü yaxşıdır, validasiya mesajları əlavə olunub."
+                }
+            );
+            await context.SaveChangesAsync();
+        }
+
         // FE-101 üçün aktiv/planlaşdırılmış canlı dərs (Stage 7 - yalnız Development/demo seed)
         if (!await context.LiveSessions.AnyAsync(ls => ls.CohortId == cohortFe.Id))
         {
@@ -1369,6 +1419,85 @@ public static class PragmaDbSeeder
                 }
             );
 
+            await context.SaveChangesAsync();
+        }
+    }
+
+    private static async Task SeedAnnouncementsAsync(
+        AppDbContext context,
+        ApplicationUser adminUser,
+        ApplicationUser teacherUser,
+        Course courseFrontend,
+        Course courseBackend)
+    {
+        var cohortFe = await context.Cohorts
+            .AsNoTracking()
+            .FirstOrDefaultAsync(c => c.CourseId == courseFrontend.Id && c.Name == "FE-101: Müasir Frontend");
+        var cohortBe = await context.Cohorts
+            .AsNoTracking()
+            .FirstOrDefaultAsync(c => c.CourseId == courseBackend.Id && c.Name == "BE-102: .NET 10 Clean Architecture");
+
+        var globalAuthorId = await context.Users.AnyAsync(u => u.Id == adminUser.Id)
+            ? adminUser.Id
+            : teacherUser.Id;
+        if (!await context.Users.AnyAsync(u => u.Id == globalAuthorId))
+        {
+            return;
+        }
+
+        var seeds = new List<(string Title, string Content, Guid AuthorId, Guid? CohortId, bool IsPinned)>
+        {
+            (
+                "Final Layihə Müdafiəsi və Təqvim Yeniliyi",
+                "Hörmətli tələbələr, Code Academy Final Layihə müdafiəsi 30 Noyabr tarixində keçiriləcək. Xahiş edirik final təqdimat linklərinizi vaxtında göndərin.",
+                globalAuthorId,
+                null,
+                true
+            )
+        };
+
+        if (cohortFe != null)
+        {
+            seeds.Add((
+                "FE-101: Sabahkı Canlı Seminar Xatırlatması",
+                "Reaktiv UI və Alpine.js praktik seminarı cədvələ uyğun saat 19:00-da başlayacaq. Canlı dərs bölməsindən qoşula bilərsiniz.",
+                teacherUser.Id,
+                cohortFe.Id,
+                false
+            ));
+        }
+
+        if (cohortBe != null)
+        {
+            seeds.Add((
+                "BE-102: Mini Layihə Yoxlaması",
+                "Onion Architecture və FluentValidation tapşırıqlarının yoxlanılması bu həftə tamamlanacaq.",
+                teacherUser.Id,
+                cohortBe.Id,
+                false
+            ));
+        }
+
+        var added = false;
+        foreach (var s in seeds)
+        {
+            var exists = await context.Announcements.AnyAsync(a => a.Title == s.Title && a.CohortId == s.CohortId);
+            if (!exists)
+            {
+                context.Announcements.Add(new Announcement
+                {
+                    Title = s.Title,
+                    Content = s.Content,
+                    AuthorId = s.AuthorId,
+                    CohortId = s.CohortId,
+                    IsPinned = s.IsPinned
+                });
+                added = true;
+            }
+        }
+
+        if (added)
+        {
             await context.SaveChangesAsync();
         }
     }

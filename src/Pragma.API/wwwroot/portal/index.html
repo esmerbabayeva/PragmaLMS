@@ -2275,7 +2275,7 @@
                                         <span aria-hidden="true">🔒</span>
                                         <span x-text="t('profile_private_hint')">E-poçt və telefon yalnız sizə görünür</span>
                                     </span>
-                                    <button type="button" @click="openAccountSettings('privacy')"
+                                    <button type="button" x-show="isStudent" @click="openAccountSettings('privacy')"
                                             class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-mono font-semibold transition cursor-pointer"
                                             :class="settingsPrefs.isProfilePublic ? 'bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-950/40 dark:border-emerald-800/60 dark:text-emerald-300' : 'bg-amber-50 border-amber-200 text-amber-800 dark:bg-amber-950/40 dark:border-amber-800/60 dark:text-amber-300'">
                                         <span x-text="settingsPrefs.isProfilePublic ? '🌐' : '👁️‍🗨️'"></span>
@@ -2530,7 +2530,7 @@
 
                 <!-- Mobil / Dar Ekran Üfüqi Sürüşən Tab Menyusu -->
                 <div class="lg:hidden flex items-center gap-2 overflow-x-auto pb-2">
-                    <template x-for="tab in settingsTabList" :key="'mob-' + tab.id">
+                    <template x-for="tab in visibleSettingsTabs" :key="'mob-' + tab.id">
                         <button type="button" @click="requestSettingsTab(tab.id)"
                                 :class="accountTab === tab.id ? 'bg-blue-600 text-white border-blue-600 shadow-xs' : 'bg-white dark:bg-[#161618] text-neutral-600 dark:text-neutral-300 border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800/70'"
                                 class="px-3.5 py-2 rounded-xl border text-xs font-semibold whitespace-nowrap inline-flex items-center gap-2 transition cursor-pointer shrink-0">
@@ -2545,7 +2545,7 @@
                 <div class="flex flex-col lg:flex-row gap-6 items-start">
                     <!-- Desktop Sol Şaquli Tab Menyusu -->
                     <aside class="hidden lg:flex lg:w-64 shrink-0 flex-col gap-1 bg-white dark:bg-[#161618] border border-neutral-200 dark:border-neutral-800 rounded-2xl p-2.5 sticky top-6 shadow-xs">
-                        <template x-for="tab in settingsTabList" :key="'desk-' + tab.id">
+                        <template x-for="tab in visibleSettingsTabs" :key="'desk-' + tab.id">
                             <button type="button" @click="requestSettingsTab(tab.id)"
                                     :class="accountTab === tab.id ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800/70 font-bold' : 'border-transparent text-neutral-600 dark:text-neutral-400 hover:bg-neutral-50 dark:hover:bg-neutral-900/70 hover:text-neutral-900 dark:hover:text-white'"
                                     class="w-full px-3.5 py-2.5 rounded-xl border text-xs transition flex items-center justify-between gap-2.5 text-left cursor-pointer">
@@ -2911,7 +2911,7 @@
                         </div>
 
                         <!-- TAB E: ÖYRƏNMƏ -->
-                        <div x-show="accountTab === 'learning' && (settingsLoaded || !accountLoading)" class="space-y-6">
+                        <div x-show="accountTab === 'learning' && isStudent && (settingsLoaded || !accountLoading)" class="space-y-6">
                             <!-- Gündəlik Öyrənmə Hədəfi -->
                             <div class="bg-white dark:bg-[#161618] border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-xs space-y-4">
                                 <div>
@@ -2963,7 +2963,7 @@
                         </div>
 
                         <!-- TAB F: PRO ÜZVLÜK -->
-                        <div x-show="accountTab === 'membership' && (settingsLoaded || !accountLoading)" class="space-y-6">
+                        <div x-show="accountTab === 'membership' && isStudent && (settingsLoaded || !accountLoading)" class="space-y-6">
                             <div class="bg-white dark:bg-[#161618] border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-xs space-y-5">
                                 <div class="flex flex-wrap items-center justify-between gap-3">
                                     <div>
@@ -3017,7 +3017,7 @@
                         </div>
 
                         <!-- TAB G: MƏXFİLİK -->
-                        <div x-show="accountTab === 'privacy' && (settingsLoaded || !accountLoading)" class="space-y-6">
+                        <div x-show="accountTab === 'privacy' && isStudent && (settingsLoaded || !accountLoading)" class="space-y-6">
                             <div class="bg-white dark:bg-[#161618] border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-xs space-y-5">
                                 <div>
                                     <h2 class="text-base font-bold text-neutral-900 dark:text-white" x-text="t('set_privacy_title')">Profil və görünürlük məxfiliyi</h2>
@@ -4168,7 +4168,6 @@
                 <button @click="showNewQuizModal = false" class="px-4 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 text-xs font-semibold text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer" x-text="t('btn_cancel_edit')">Ləğv et</button>
                 <button @click="submitNewQuiz()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md transition cursor-pointer" x-text="t('btn_save_quiz')">Testi Yadda Saxla</button>
             </div>
-            </div>
         </div>
     </div>
 
@@ -4641,14 +4640,17 @@
                 accountSaving: false,
                 settingsLoaded: false,
                 settingsTabList: [
-                    { id: 'profile', icon: '👤', labelKey: 'acc_tab_profile' },
-                    { id: 'security', icon: '🔐', labelKey: 'acc_tab_security' },
-                    { id: 'appearance', icon: '🎨', labelKey: 'acc_tab_appearance' },
-                    { id: 'notifications', icon: '🔔', labelKey: 'acc_tab_notifications' },
-                    { id: 'learning', icon: '🎯', labelKey: 'acc_tab_learning' },
-                    { id: 'membership', icon: '👑', labelKey: 'acc_tab_membership' },
-                    { id: 'privacy', icon: '🛡️', labelKey: 'acc_tab_privacy' }
+                    { id: 'profile', icon: '👤', labelKey: 'acc_tab_profile', studentOnly: false },
+                    { id: 'security', icon: '🔐', labelKey: 'acc_tab_security', studentOnly: false },
+                    { id: 'appearance', icon: '🎨', labelKey: 'acc_tab_appearance', studentOnly: false },
+                    { id: 'notifications', icon: '🔔', labelKey: 'acc_tab_notifications', studentOnly: false },
+                    { id: 'learning', icon: '🎯', labelKey: 'acc_tab_learning', studentOnly: true },
+                    { id: 'membership', icon: '👑', labelKey: 'acc_tab_membership', studentOnly: true },
+                    { id: 'privacy', icon: '🛡️', labelKey: 'acc_tab_privacy', studentOnly: true }
                 ],
+                get visibleSettingsTabs() {
+                    return this.settingsTabList.filter(tab => !tab.studentOnly || this.isStudent);
+                },
                 settingsPrefs: {
                     notifyAnnouncements: true,
                     notifyGradesAndReviews: true,
@@ -7988,11 +7990,14 @@
 
                 isSettingsDirty() {
                     if (!this.settingsLoaded || !this.settingsOriginal || !this.token) return false;
-                    return ['profile', 'appearance', 'notifications', 'learning', 'privacy'].some(tab => this.isSettingsTabDirty(tab));
+                    const tabs = this.isStudent
+                        ? ['profile', 'appearance', 'notifications', 'learning', 'privacy']
+                        : ['profile', 'appearance', 'notifications'];
+                    return tabs.some(tab => this.isSettingsTabDirty(tab));
                 },
 
                 setSettingsTab(tab = 'profile', skipHash = false) {
-                    const validTabs = ['profile', 'security', 'appearance', 'notifications', 'learning', 'membership', 'privacy'];
+                    const validTabs = this.visibleSettingsTabs.map(t => t.id);
                     const normalized = validTabs.includes(tab) ? tab : 'profile';
                     this.accountTab = normalized;
                     if (!skipHash) {
@@ -8088,7 +8093,7 @@
                         this.showLoginModal = true;
                         return;
                     }
-                    const validTabs = ['profile', 'security', 'appearance', 'notifications', 'learning', 'membership', 'privacy'];
+                    const validTabs = this.visibleSettingsTabs.map(t => t.id);
                     const normalized = validTabs.includes(tab) ? tab : 'profile';
                     if (this.activeView === 'settings' && this.accountTab !== normalized && this.isSettingsDirty()) {
                         this.requestSettingsTab(normalized);
@@ -10552,7 +10557,7 @@
                             this.showLoginModal = true;
                             return true;
                         }
-                        const validTabs = ['profile', 'security', 'appearance', 'notifications', 'learning', 'membership', 'privacy'];
+                        const validTabs = this.visibleSettingsTabs.map(t => t.id);
                         const rawTab = hash.startsWith('#settings/') ? hash.slice('#settings/'.length).split('?')[0] : 'profile';
                         const targetTab = validTabs.includes(rawTab) ? rawTab : 'profile';
                         this.activeView = 'settings';
