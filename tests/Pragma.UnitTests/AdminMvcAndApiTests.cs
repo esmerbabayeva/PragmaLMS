@@ -1,15 +1,23 @@
 using System.Reflection;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Moq;
 using Pragma.Admin.Controllers;
 using Pragma.Admin.Models;
 using Pragma.Admin.Services;
 using Pragma.Application.Common;
+using Pragma.Application.Contracts;
 using Pragma.Application.DTOs.Admin;
+using Pragma.Application.DTOs.Announcements;
+using Pragma.Application.DTOs.Categories;
 using Pragma.Application.DTOs.Certificates;
 using Pragma.Application.DTOs.Cohorts;
+using Pragma.Application.DTOs.Courses;
+using Pragma.Domain.Entities;
 using Pragma.Domain.Enums;
+using Pragma.Infrastructure.Persistence;
+using Pragma.Infrastructure.Services;
 using Xunit;
 
 namespace Pragma.UnitTests;
@@ -164,5 +172,274 @@ public class AdminMvcAndApiTests
             Assert.NotNull(authAttr);
             Assert.Equal(UserRoles.Admin, authAttr.Roles);
         }
+    }
+
+    private static Microsoft.AspNetCore.Mvc.ViewFeatures.TempDataDictionary CreateTempData() =>
+        new(new Microsoft.AspNetCore.Http.DefaultHttpContext(), Mock.Of<Microsoft.AspNetCore.Mvc.ViewFeatures.ITempDataProvider>());
+
+    [Fact]
+    public async Task AdminCourses_EditGet_LoadsTranslationsAndShowsWarningWhenPublished()
+    {
+        var courseId = Guid.NewGuid();
+        var catId = Guid.NewGuid();
+        var apiMock = new Mock<IPragmaApiClient>();
+
+        apiMock.Setup(a => a.GetCourseByIdAsync(courseId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new CourseDetailDto(
+                Id: courseId,
+                Title: "C# Pro",
+                Slug: "csharp-pro",
+                ShortDescription: "Qısa AZ",
+                Description: "Tam AZ",
+                ThumbnailUrl: "https://example.com/img.png",
+                Price: 99m,
+                IsFree: false,
+                Level: CourseLevel.Intermediate,
+                Status: CourseStatus.Published,
+                CategoryId: catId,
+                CategoryName: "Backend",
+                InstructorId: Guid.NewGuid(),
+                InstructorName: "Teacher",
+                AverageRating: 5,
+                ReviewCount: 1,
+                TotalEnrollments: 10,
+                Modules: [],
+                CreatedAtUtc: DateTime.UtcNow,
+                Translations:
+                [
+                    new CourseTranslationDto("az", "C# Pro AZ", "Qısa AZ", "Tam AZ"),
+                    new CourseTranslationDto("en", "C# Pro EN", "Short EN", "Desc EN"),
+                    new CourseTranslationDto("ru", "C# Pro RU", "Кратко RU", "Опис RU")
+                ]
+            ));
+        apiMock.Setup(a => a.GetCategoriesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new CategoryDto(catId, "Backend", "backend", null, null, 1, 1)]);
+        apiMock.Setup(a => a.GetCohortsAsync(courseId, null, null, 1, 20, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PagedResult<CohortSummaryDto>([], 0, 1, 20));
+
+        var controller = new CoursesController(apiMock.Object) { TempData = CreateTempData() };
+        var result = await controller.Edit(courseId);
+
+        var viewResult = Assert.IsType<ViewResult>(result);
+        var vm = Assert.IsType<EditCourseViewModel>(viewResult.Model);
+        Assert.Equal("C# Pro AZ", vm.Title);
+        Assert.Equal("C# Pro EN", vm.TitleEn);
+        Assert.Equal("C# Pro RU", vm.TitleRu);
+        Assert.True(vm.IsPublishedOrHasActiveCohorts);
+        Assert.False(string.IsNullOrWhiteSpace(vm.EditWarningMessage));
+    }
+
+    [Fact]
+    public async Task AdminCourses_EditPost_NegativePriceAndInvalidThumbnail_ReturnsViewWithErrors()
+    {
+        var apiMock = new Mock<IPragmaApiClient>();
+        apiMock.Setup(a => a.GetCategoriesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
+
+        var controller = new CoursesController(apiMock.Object) { TempData = CreateTempData() };
+        var id = Guid.NewGuid();
+        var vm = new EditCourseViewModel
+        {
+            Id = id,
+            Title = "Test Course",
+            CategoryId = Guid.NewGuid(),
+            Price = -10m,
+            IsFree = false,
+            ThumbnailUrl = "ftp://invalid-url"
+        };
+
+        var result = await controller.Edit(id, vm);
+
+        Assert.IsType<ViewResult>(result);
+        Assert.False(controller.ModelState.IsValid);
+        Assert.True(controller.ModelState.ContainsKey(nameof(EditCourseViewModel.Price)));
+        Assert.True(controller.ModelState.ContainsKey(nameof(EditCourseViewModel.ThumbnailUrl)));
+        apiMock.Verify(a => a.UpdateCourseAsync(It.IsAny<Guid>(), It.IsAny<UpdateCourseDto>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task AdminCourses_EditPost_IsFreeTrue_SetsPriceZeroAndRedirectsToDetails()
+    {
+        var apiMock = new Mock<IPragmaApiClient>();
+        apiMock.Setup(a => a.UpdateCourseAsync(It.IsAny<Guid>(), It.IsAny<UpdateCourseDto>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((true, (string?)null));
+
+        var controller = new CoursesController(apiMock.Object) { TempData = CreateTempData() };
+        var id = Guid.NewGuid();
+        var vm = new EditCourseViewModel
+        {
+            Id = id,
+            Title = "Updated Course",
+            CategoryId = Guid.NewGuid(),
+            Price = 50m,
+            IsFree = true,
+            ThumbnailUrl = "https://cdn.example.com/thumb.jpg",
+            TitleEn = "Updated Course EN"
+        };
+
+        var result = await controller.Edit(id, vm);
+
+        var redirect = Assert.IsType<RedirectToActionResult>(result);
+        Assert.Equal(nameof(CoursesController.Details), redirect.ActionName);
+        Assert.Equal(id, redirect.RouteValues?["id"]);
+        Assert.True(controller.TempData.ContainsKey("Success"));
+        apiMock.Verify(a => a.UpdateCourseAsync(
+            id,
+            It.Is<UpdateCourseDto>(d => d.Price == 0m && d.IsFree && d.Title == "Updated Course" && d.Translations!.Any(t => t.Language == "en")),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task AdminCourses_EditPost_ApiFailure_ShowsSpecificApiErrorMessage()
+    {
+        var apiMock = new Mock<IPragmaApiClient>();
+        apiMock.Setup(a => a.UpdateCourseAsync(It.IsAny<Guid>(), It.IsAny<UpdateCourseDto>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((false, "Fəsilsiz və ya dərssiz boş kurs dərc edilə bilməz."));
+        apiMock.Setup(a => a.GetCategoriesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
+
+        var controller = new CoursesController(apiMock.Object) { TempData = CreateTempData() };
+        var id = Guid.NewGuid();
+        var vm = new EditCourseViewModel
+        {
+            Id = id,
+            Title = "Course",
+            CategoryId = Guid.NewGuid(),
+            Price = 10m
+        };
+
+        var result = await controller.Edit(id, vm);
+
+        Assert.IsType<ViewResult>(result);
+        Assert.Equal("Fəsilsiz və ya dərssiz boş kurs dərc edilə bilməz.", controller.TempData["Error"]);
+    }
+
+    [Fact]
+    public async Task AdminAnnouncements_CreateCohortWithoutCohortId_ReturnsModelError()
+    {
+        var apiMock = new Mock<IPragmaApiClient>();
+        apiMock.Setup(a => a.GetCohortsAsync(null, null, null, 1, 100, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PagedResult<CohortSummaryDto>([], 0, 1, 100));
+
+        var controller = new AnnouncementsController(apiMock.Object) { TempData = CreateTempData() };
+        var vm = new CreateAnnouncementViewModel
+        {
+            Title = "Qrup Elanı",
+            Content = "Mətn",
+            Scope = "Cohort",
+            CohortId = null
+        };
+
+        var result = await controller.Create(vm);
+
+        Assert.IsType<ViewResult>(result);
+        Assert.False(controller.ModelState.IsValid);
+        Assert.True(controller.ModelState.ContainsKey(nameof(CreateAnnouncementViewModel.CohortId)));
+        apiMock.Verify(a => a.CreateAnnouncementAsync(It.IsAny<CreateAnnouncementDto>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task AdminAnnouncements_CreateGlobal_CallsApiAndRedirects()
+    {
+        var apiMock = new Mock<IPragmaApiClient>();
+        apiMock.Setup(a => a.CreateAnnouncementAsync(It.IsAny<CreateAnnouncementDto>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((new AnnouncementDto(Guid.NewGuid(), "Qlobal Elan", "Mətn", Guid.NewGuid(), "Admin", null, null, true, DateTime.UtcNow), (string?)null));
+
+        var controller = new AnnouncementsController(apiMock.Object) { TempData = CreateTempData() };
+        var vm = new CreateAnnouncementViewModel
+        {
+            Title = "Qlobal Elan",
+            Content = "Mətn",
+            Scope = "Global",
+            CohortId = Guid.NewGuid(),
+            IsPinned = true
+        };
+
+        var result = await controller.Create(vm);
+
+        var redirect = Assert.IsType<RedirectToActionResult>(result);
+        Assert.Equal(nameof(AnnouncementsController.Index), redirect.ActionName);
+        Assert.True(controller.TempData.ContainsKey("Success"));
+        apiMock.Verify(a => a.CreateAnnouncementAsync(
+            It.Is<CreateAnnouncementDto>(d => d.CohortId == null && d.IsPinned && d.Title == "Qlobal Elan"),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task AdminAnnouncements_Delete_CallsApiAndSetsSuccess()
+    {
+        var id = Guid.NewGuid();
+        var apiMock = new Mock<IPragmaApiClient>();
+        apiMock.Setup(a => a.DeleteAnnouncementAsync(id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((true, (string?)null));
+
+        var controller = new AnnouncementsController(apiMock.Object) { TempData = CreateTempData() };
+        var result = await controller.Delete(id);
+
+        var redirect = Assert.IsType<RedirectToActionResult>(result);
+        Assert.Equal(nameof(AnnouncementsController.Index), redirect.ActionName);
+        Assert.True(controller.TempData.ContainsKey("Success"));
+    }
+
+    [Fact]
+    public async Task AdminAudit_InvalidDateRange_ReturnsErrorWithoutCallingApi()
+    {
+        var apiMock = new Mock<IPragmaApiClient>();
+        var controller = new AuditController(apiMock.Object);
+
+        var result = await controller.Index(
+            action: null,
+            fromDate: new DateTime(2026, 11, 20),
+            toDate: new DateTime(2026, 11, 10),
+            user: null);
+
+        var viewResult = Assert.IsType<ViewResult>(result);
+        var vm = Assert.IsType<AuditLogListViewModel>(viewResult.Model);
+        Assert.False(string.IsNullOrWhiteSpace(vm.DateRangeError));
+        apiMock.Verify(a => a.GetAuditLogsAsync(
+            It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<DateTime?>(), It.IsAny<DateTime?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task AuditLogService_FiltersByActionDateRangeAndUser_WithPagination()
+    {
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseInMemoryDatabase($"AuditFilterDb_{Guid.NewGuid()}")
+            .Options;
+        await using var db = new AppDbContext(options);
+
+        var targetUserId = Guid.NewGuid();
+        db.AuditLogs.AddRange(
+            new AuditLog { UserId = targetUserId, UserEmail = "admin@pragma.edu.az", Action = "CourseUpdated", EntityName = "Course", EntityId = "1", Details = "d1" },
+            new AuditLog { UserId = targetUserId, UserEmail = "admin@pragma.edu.az", Action = "CourseUpdated", EntityName = "Course", EntityId = "2", Details = "d2" },
+            new AuditLog { UserId = Guid.NewGuid(), UserEmail = "other@pragma.edu.az", Action = "CourseUpdated", EntityName = "Course", EntityId = "3", Details = "d3" },
+            new AuditLog { UserId = targetUserId, UserEmail = "admin@pragma.edu.az", Action = "Login", EntityName = "User", EntityId = "4", Details = "d4" }
+        );
+        await db.SaveChangesAsync();
+
+        var service = new AuditLogService(db);
+        var now = DateTime.UtcNow;
+        var filtered = await service.GetAuditLogsAsync(
+            pageNumber: 1,
+            pageSize: 1,
+            actionFilter: "CourseUpdated",
+            fromUtc: now.AddMinutes(-5),
+            toUtc: now.AddMinutes(5),
+            userFilter: "admin@pragma.edu.az");
+
+        Assert.Equal(2, filtered.TotalCount);
+        Assert.Single(filtered.Items);
+
+        var futureFiltered = await service.GetAuditLogsAsync(
+            pageNumber: 1,
+            pageSize: 10,
+            actionFilter: "CourseUpdated",
+            fromUtc: now.AddDays(1),
+            toUtc: now.AddDays(2),
+            userFilter: "admin@pragma.edu.az");
+
+        Assert.Equal(0, futureFiltered.TotalCount);
+        Assert.Empty(futureFiltered.Items);
     }
 }

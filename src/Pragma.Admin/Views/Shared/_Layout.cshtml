@@ -151,6 +151,9 @@
                     <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Cohorts" ? "active" : "")" asp-controller="Cohorts" asp-action="Index">
                         <i class="fa-solid fa-people-group"></i> Kohortlar & Qruplar
                     </a>
+                    <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Announcements" ? "active" : "")" asp-controller="Announcements" asp-action="Index">
+                        <i class="fa-solid fa-bullhorn"></i> Elanlar
+                    </a>
                     <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Certificates" ? "active" : "")" asp-controller="Certificates" asp-action="Index">
                         <i class="fa-solid fa-award"></i> Sertifikat Reyestri
                     </a>

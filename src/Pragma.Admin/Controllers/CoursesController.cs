@@ -89,6 +89,146 @@ public class CoursesController : Controller
         return View(course);
     }
 
+    [HttpGet]
+    public async Task<IActionResult> Edit(Guid id)
+    {
+        var courseTask = _apiClient.GetCourseByIdAsync(id);
+        var categoriesTask = _apiClient.GetCategoriesAsync();
+        var cohortsTask = _apiClient.GetCohortsAsync(courseId: id, pageSize: 20);
+
+        await Task.WhenAll(courseTask, categoriesTask, cohortsTask);
+
+        var course = await courseTask;
+        if (course == null)
+        {
+            if (TempData != null) TempData["Error"] = "Kurs tapılmadı.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var categories = await categoriesTask ?? [];
+        var cohorts = (await cohortsTask)?.Items ?? [];
+        var hasActiveCohorts = cohorts.Any(c => c.Status == CohortStatus.Active || c.Status == CohortStatus.Upcoming);
+        var isPublished = course.Status == CourseStatus.Published;
+
+        var az = course.Translations?.FirstOrDefault(t => t.Language.Equals("az", StringComparison.OrdinalIgnoreCase));
+        var en = course.Translations?.FirstOrDefault(t => t.Language.Equals("en", StringComparison.OrdinalIgnoreCase));
+        var ru = course.Translations?.FirstOrDefault(t => t.Language.Equals("ru", StringComparison.OrdinalIgnoreCase));
+
+        var vm = new EditCourseViewModel
+        {
+            Id = course.Id,
+            Title = az?.Title ?? course.Title,
+            ShortDescription = az?.ShortDescription ?? course.ShortDescription,
+            Description = az?.Description ?? course.Description,
+            TitleEn = en?.Title,
+            ShortDescriptionEn = en?.ShortDescription,
+            DescriptionEn = en?.Description,
+            TitleRu = ru?.Title,
+            ShortDescriptionRu = ru?.ShortDescription,
+            DescriptionRu = ru?.Description,
+            Price = course.IsFree ? 0 : course.Price,
+            IsFree = course.IsFree,
+            Level = course.Level,
+            CategoryId = course.CategoryId,
+            ThumbnailUrl = course.ThumbnailUrl,
+            Status = course.Status,
+            DeliveryMode = course.DeliveryMode,
+            IsPro = course.IsPro,
+            IsPublishedOrHasActiveCohorts = isPublished || hasActiveCohorts,
+            EditWarningMessage = BuildEditWarning(isPublished, hasActiveCohorts)
+        };
+
+        ViewBag.Categories = categories;
+        return View(vm);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(Guid id, EditCourseViewModel model)
+    {
+        if (id != model.Id)
+        {
+            model.Id = id;
+        }
+
+        if (model.IsFree)
+        {
+            model.Price = 0;
+        }
+        else if (model.Price < 0)
+        {
+            ModelState.AddModelError(nameof(model.Price), "Qiymət mənfi ola bilməz.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(model.ThumbnailUrl))
+        {
+            var isValidUri = Uri.TryCreate(model.ThumbnailUrl.Trim(), UriKind.Absolute, out var parsedUri)
+                && (parsedUri.Scheme == Uri.UriSchemeHttp || parsedUri.Scheme == Uri.UriSchemeHttps);
+            if (!isValidUri)
+            {
+                ModelState.AddModelError(nameof(model.ThumbnailUrl), "Thumbnail URL düzgün http:// və ya https:// formatında olmalıdır.");
+            }
+        }
+
+        if (!ModelState.IsValid)
+        {
+            ViewBag.Categories = await _apiClient.GetCategoriesAsync() ?? [];
+            return View(model);
+        }
+
+        var translations = new List<CourseTranslationDto>
+        {
+            new("az", model.Title.Trim(), model.ShortDescription?.Trim(), model.Description?.Trim())
+        };
+        if (!string.IsNullOrWhiteSpace(model.TitleEn))
+        {
+            translations.Add(new CourseTranslationDto("en", model.TitleEn.Trim(), model.ShortDescriptionEn?.Trim(), model.DescriptionEn?.Trim()));
+        }
+        if (!string.IsNullOrWhiteSpace(model.TitleRu))
+        {
+            translations.Add(new CourseTranslationDto("ru", model.TitleRu.Trim(), model.ShortDescriptionRu?.Trim(), model.DescriptionRu?.Trim()));
+        }
+
+        var dto = new UpdateCourseDto(
+            Title: model.Title.Trim(),
+            ShortDescription: model.ShortDescription?.Trim(),
+            Description: model.Description?.Trim(),
+            ThumbnailUrl: string.IsNullOrWhiteSpace(model.ThumbnailUrl) ? null : model.ThumbnailUrl.Trim(),
+            Price: model.IsFree ? 0 : model.Price,
+            IsFree: model.IsFree,
+            Level: model.Level,
+            CategoryId: model.CategoryId,
+            Status: model.Status,
+            Translations: translations,
+            DeliveryMode: model.DeliveryMode,
+            IsPro: model.IsPro
+        );
+
+        var (success, errorMessage) = await _apiClient.UpdateCourseAsync(id, dto);
+        if (!success)
+        {
+            var msg = string.IsNullOrWhiteSpace(errorMessage) ? "Kurs yenilənərkən xəta baş verdi." : errorMessage;
+            if (TempData != null) TempData["Error"] = msg;
+            ModelState.AddModelError(string.Empty, msg);
+            ViewBag.Categories = await _apiClient.GetCategoriesAsync() ?? [];
+            return View(model);
+        }
+
+        if (TempData != null) TempData["Success"] = "Kurs məlumatları uğurla yeniləndi!";
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    private static string? BuildEditWarning(bool isPublished, bool hasActiveCohorts)
+    {
+        if (isPublished && hasActiveCohorts)
+            return "Diqqət: Bu kurs artıq dərc edilib (Published) və aktiv/planlaşdırılmış kohortları mövcuddur. Dəyişikliklər tələbələrə dərhal görünəcək.";
+        if (isPublished)
+            return "Diqqət: Bu kurs artıq dərc edilib (Published). Dəyişikliklər ictimai kataloqda dərhal əks olunacaq.";
+        if (hasActiveCohorts)
+            return "Diqqət: Bu kursun aktiv və ya planlaşdırılmış kohortları mövcuddur.";
+        return null;
+    }
+
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Publish(Guid id, string? returnTo = null)

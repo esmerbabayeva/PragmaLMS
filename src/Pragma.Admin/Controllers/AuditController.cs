@@ -17,14 +17,38 @@ public class AuditController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Index(string? action, int pageNumber = 1)
+    public async Task<IActionResult> Index(
+        string? action,
+        DateTime? fromDate = null,
+        DateTime? toDate = null,
+        string? user = null,
+        int pageNumber = 1)
     {
-        var logs = await _apiClient.GetAuditLogsAsync(pageNumber, 25, action);
+        if (fromDate.HasValue && toDate.HasValue && fromDate.Value.Date > toDate.Value.Date)
+        {
+            return View(new AuditLogListViewModel
+            {
+                Logs = new([], 0, 1, 25),
+                Action = action,
+                FromDate = fromDate,
+                ToDate = toDate,
+                User = user,
+                DateRangeError = "Başlanğıc tarix bitiş tarixindən böyük ola bilməz."
+            });
+        }
+
+        var fromUtc = fromDate.HasValue ? DateTime.SpecifyKind(fromDate.Value.Date, DateTimeKind.Utc) : (DateTime?)null;
+        var toUtc = toDate.HasValue ? DateTime.SpecifyKind(toDate.Value.Date.AddDays(1).AddTicks(-1), DateTimeKind.Utc) : (DateTime?)null;
+
+        var logs = await _apiClient.GetAuditLogsAsync(pageNumber, 25, action, fromUtc, toUtc, user);
 
         var vm = new AuditLogListViewModel
         {
             Logs = logs ?? new([], 0, 1, 25),
-            Action = action
+            Action = action,
+            FromDate = fromDate,
+            ToDate = toDate,
+            User = user
         };
 
         return View(vm);

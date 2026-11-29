@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using Pragma.Application.Common;
 using Pragma.Application.Contracts;
 using Pragma.Application.DTOs.Admin;
+using Pragma.Application.DTOs.Announcements;
 using Pragma.Application.DTOs.Auth;
 using Pragma.Application.DTOs.Categories;
 using Pragma.Application.DTOs.Certificates;
@@ -125,6 +126,19 @@ public class PragmaApiClient : IPragmaApiClient
         var resultJson = await response.Content.ReadAsStringAsync(ct);
         if (Guid.TryParse(resultJson.Trim('"'), out var id)) return id;
         return null;
+    }
+
+    public async Task<(bool Success, string? ErrorMessage)> UpdateCourseAsync(Guid id, UpdateCourseDto dto, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var payload = JsonSerializer.Serialize(dto);
+        var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PutAsync($"courses/{id}", content, ct);
+        if (response.IsSuccessStatusCode)
+            return (true, null);
+
+        var err = await ExtractErrorMessageAsync(response, "Kurs yenilənərkən xəta baş verdi.", ct);
+        return (false, err);
     }
 
     public async Task<(bool Success, string? ErrorMessage)> PublishCourseAsync(Guid id, CancellationToken ct = default)
@@ -530,11 +544,21 @@ public class PragmaApiClient : IPragmaApiClient
     // 6. AUDIT LOGS
     // ==========================================
 
-    public async Task<PagedResult<AuditLogDto>?> GetAuditLogsAsync(int pageNumber = 1, int pageSize = 20, string? action = null, CancellationToken ct = default)
+    public async Task<PagedResult<AuditLogDto>?> GetAuditLogsAsync(
+        int pageNumber = 1,
+        int pageSize = 20,
+        string? action = null,
+        DateTime? from = null,
+        DateTime? to = null,
+        string? user = null,
+        CancellationToken ct = default)
     {
         AttachBearerToken();
         var url = $"admin/audit-logs?pageNumber={pageNumber}&pageSize={pageSize}";
         if (!string.IsNullOrWhiteSpace(action)) url += $"&action={Uri.EscapeDataString(action)}";
+        if (from.HasValue) url += $"&from={Uri.EscapeDataString(from.Value.ToString("O"))}";
+        if (to.HasValue) url += $"&to={Uri.EscapeDataString(to.Value.ToString("O"))}";
+        if (!string.IsNullOrWhiteSpace(user)) url += $"&user={Uri.EscapeDataString(user)}";
 
         var response = await _httpClient.GetAsync(url, ct);
         if (!response.IsSuccessStatusCode)
@@ -542,6 +566,52 @@ public class PragmaApiClient : IPragmaApiClient
 
         var json = await response.Content.ReadAsStringAsync(ct);
         return JsonSerializer.Deserialize<PagedResult<AuditLogDto>>(json, JsonOptions);
+    }
+
+    // ==========================================
+    // 6B. ANNOUNCEMENTS (ELANLAR)
+    // ==========================================
+
+    public async Task<PagedResult<AnnouncementDto>?> GetAnnouncementsAsync(Guid? cohortId = null, int page = 1, int pageSize = 20, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var url = $"v1/announcements?page={page}&pageSize={pageSize}";
+        if (cohortId.HasValue) url += $"&cohortId={cohortId.Value}";
+
+        var response = await _httpClient.GetAsync(url, ct);
+        if (!response.IsSuccessStatusCode)
+            return null;
+
+        var json = await response.Content.ReadAsStringAsync(ct);
+        return JsonSerializer.Deserialize<PagedResult<AnnouncementDto>>(json, JsonOptions);
+    }
+
+    public async Task<(AnnouncementDto? Result, string? ErrorMessage)> CreateAnnouncementAsync(CreateAnnouncementDto dto, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var payload = JsonSerializer.Serialize(dto);
+        var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PostAsync("v1/announcements", content, ct);
+        if (!response.IsSuccessStatusCode)
+        {
+            var err = await ExtractErrorMessageAsync(response, "Elan yaradılarkən xəta baş verdi.", ct);
+            return (null, err);
+        }
+
+        var json = await response.Content.ReadAsStringAsync(ct);
+        var parsed = JsonSerializer.Deserialize<AnnouncementDto>(json, JsonOptions);
+        return (parsed, parsed == null ? "Cavab oxunmadı." : null);
+    }
+
+    public async Task<(bool Success, string? ErrorMessage)> DeleteAnnouncementAsync(Guid id, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var response = await _httpClient.DeleteAsync($"v1/announcements/{id}", ct);
+        if (response.IsSuccessStatusCode)
+            return (true, null);
+
+        var err = await ExtractErrorMessageAsync(response, "Elan silinərkən xəta baş verdi.", ct);
+        return (false, err);
     }
 
     // ==========================================

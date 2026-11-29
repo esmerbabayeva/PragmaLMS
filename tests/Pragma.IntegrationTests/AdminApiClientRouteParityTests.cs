@@ -9,6 +9,8 @@ using Microsoft.AspNetCore.Routing.Template;
 using Microsoft.Extensions.DependencyInjection;
 using AdminApp::Pragma.Admin.Services;
 using Pragma.Application.DTOs.Admin;
+using Pragma.Application.DTOs.Announcements;
+using Pragma.Application.DTOs.Auth;
 using Pragma.Application.DTOs.Categories;
 using Pragma.Application.DTOs.Cohorts;
 using Pragma.Application.DTOs.Courses;
@@ -56,6 +58,7 @@ public class AdminApiClientRouteParityTests : IClassFixture<CustomWebApplication
         await client.GetCoursesAsync("test", 1, 20);
         await client.GetCourseByIdAsync(id);
         await client.CreateCourseAsync(Dummy<CreateCourseDto>());
+        await client.UpdateCourseAsync(id, Dummy<UpdateCourseDto>());
         await client.DeleteCourseAsync(id);
         await client.PublishCourseAsync(id);
         await client.UnpublishCourseAsync(id);
@@ -92,7 +95,10 @@ public class AdminApiClientRouteParityTests : IClassFixture<CustomWebApplication
         await client.ToggleUserLockAsync(id);
         await client.ResetUserPasswordAsync(id, "pw");
         await client.AssignUserRolesAsync(id, ["Student"]);
-        await client.GetAuditLogsAsync(1, 20, "Login");
+        await client.GetAuditLogsAsync(1, 20, "Login", DateTime.UtcNow.AddDays(-1), DateTime.UtcNow, "admin@pragma.edu.az");
+        await client.GetAnnouncementsAsync(id, 1, 20);
+        await client.CreateAnnouncementAsync(Dummy<CreateAnnouncementDto>());
+        await client.DeleteAnnouncementAsync(id);
         await client.GetGradebookAsync(id);
         await client.DownloadGradebookExcelAsync(id);
         await client.GetLeaderboardAsync(10);
@@ -105,7 +111,7 @@ public class AdminApiClientRouteParityTests : IClassFixture<CustomWebApplication
         }
         await client.DeleteMyAvatarAsync();
 
-        recordedRequests.Count.Should().Be(51);
+        recordedRequests.Count.Should().Be(55);
 
         using var scope = _factory.Services.CreateScope();
         var endpointSource = scope.ServiceProvider.GetRequiredService<EndpointDataSource>();

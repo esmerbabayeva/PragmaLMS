@@ -13,15 +13,41 @@
 <!-- Filtirlər -->
 <div class="card p-3 mb-4 shadow-sm border-0">
     <form method="get" class="row g-3 align-items-end">
-        <div class="col-12 col-md-8">
-            <label class="form-label small fw-semibold">Əməliyyat (Action) Filteri</label>
-            <input type="text" name="action" value="@Model.Action" class="form-control form-control-sm rounded-3" placeholder="məs: CertificateRevoked, AdminAttendanceOverride, AdminGradeAdjusted..." />
+        <div class="col-12 col-md-4">
+            <label class="form-label small fw-semibold">Əməliyyat (Action)</label>
+            <input type="text" name="action" value="@Model.Action" class="form-control form-control-sm rounded-3" placeholder="məs: CourseUpdated, CertificateRevoked..." />
         </div>
-        <div class="col-12 col-md-4 d-flex gap-2">
-            <button type="submit" class="btn btn-outline-primary btn-sm rounded-3 w-100">
-                <i class="fa-solid fa-filter me-1"></i> Filtrlə
+        <div class="col-12 col-md-3">
+            <label class="form-label small fw-semibold">İstifadəçi (E-poçt və ya ID)</label>
+            <input type="text" name="user" value="@Model.User" class="form-control form-control-sm rounded-3" placeholder="admin@pragma.edu.az və ya GUID" />
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small fw-semibold">Tarixdən</label>
+            <input type="date" name="fromDate" value="@(Model.FromDate?.ToString("yyyy-MM-dd"))" class="form-control form-control-sm rounded-3" />
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small fw-semibold">Tarixə</label>
+            <input type="date" name="toDate" value="@(Model.ToDate?.ToString("yyyy-MM-dd"))" class="form-control form-control-sm rounded-3" />
+        </div>
+        <div class="col-12 col-md-1 d-flex gap-2">
+            <button type="submit" class="btn btn-outline-primary btn-sm rounded-3 w-100" title="Filtrlə">
+                <i class="fa-solid fa-filter"></i>
             </button>
-            <a asp-action="Index" class="btn btn-outline-secondary btn-sm rounded-3">Sıfırla</a>
+        </div>
+        <div class="col-12 d-flex justify-content-between align-items-center">
+            @if (!string.IsNullOrWhiteSpace(Model.DateRangeError))
+            {
+                <div class="text-danger small fw-semibold">
+                    <i class="fa-solid fa-circle-exclamation me-1"></i> @Model.DateRangeError
+                </div>
+            }
+            else
+            {
+                <span></span>
+            }
+            <a asp-action="Index" class="btn btn-outline-secondary btn-sm rounded-3">
+                <i class="fa-solid fa-rotate-left me-1"></i> Filtri təmizlə
+            </a>
         </div>
     </form>
 </div>
@@ -95,7 +121,13 @@
                 @for (int p = 1; p <= Model.Logs.TotalPages; p++)
                 {
                     <li class="page-item @(p == Model.Logs.PageNumber ? "active" : "")">
-                        <a class="page-link" asp-action="Index" asp-route-pageNumber="@p" asp-route-action="@Model.Action">@p</a>
+                        <a class="page-link"
+                           asp-action="Index"
+                           asp-route-pageNumber="@p"
+                           asp-route-action="@Model.Action"
+                           asp-route-fromDate="@(Model.FromDate?.ToString("yyyy-MM-dd"))"
+                           asp-route-toDate="@(Model.ToDate?.ToString("yyyy-MM-dd"))"
+                           asp-route-user="@Model.User">@p</a>
                     </li>
                 }
             </ul>

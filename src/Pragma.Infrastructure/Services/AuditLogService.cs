@@ -44,13 +44,44 @@ public class AuditLogService : IAuditLogService
         int pageNumber = 1,
         int pageSize = 20,
         string? actionFilter = null,
+        DateTime? fromUtc = null,
+        DateTime? toUtc = null,
+        string? userFilter = null,
         CancellationToken cancellationToken = default)
     {
         var query = _context.AuditLogs.AsNoTracking();
 
         if (!string.IsNullOrWhiteSpace(actionFilter))
         {
-            query = query.Where(a => a.Action.ToLower().Contains(actionFilter.Trim().ToLower()));
+            var actionTerm = actionFilter.Trim().ToLower();
+            query = query.Where(a => a.Action.ToLower().Contains(actionTerm));
+        }
+
+        if (fromUtc.HasValue)
+        {
+            query = query.Where(a => a.CreatedAtUtc >= fromUtc.Value);
+        }
+
+        if (toUtc.HasValue)
+        {
+            query = query.Where(a => a.CreatedAtUtc <= toUtc.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(userFilter))
+        {
+            var trimmedUser = userFilter.Trim();
+            var lowerUser = trimmedUser.ToLower();
+            if (Guid.TryParse(trimmedUser, out var parsedUserId))
+            {
+                query = query.Where(a =>
+                    a.UserId == parsedUserId ||
+                    (a.UserEmail != null && a.UserEmail.ToLower().Contains(lowerUser)));
+            }
+            else
+            {
+                query = query.Where(a =>
+                    a.UserEmail != null && a.UserEmail.ToLower().Contains(lowerUser));
+            }
         }
 
         var totalCount = await query.CountAsync(cancellationToken);

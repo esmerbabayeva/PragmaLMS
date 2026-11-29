@@ -252,9 +252,12 @@ public class AdminController : BaseApiController
         [FromQuery] int pageNumber = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? action = null,
+        [FromQuery] DateTime? from = null,
+        [FromQuery] DateTime? to = null,
+        [FromQuery] string? user = null,
         CancellationToken cancellationToken = default)
     {
-        var logs = await _auditLogService.GetAuditLogsAsync(pageNumber, pageSize, action, cancellationToken);
+        var logs = await _auditLogService.GetAuditLogsAsync(pageNumber, pageSize, action, from, to, user, cancellationToken);
         return Ok(logs);
     }
 }

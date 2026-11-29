@@ -1,6 +1,7 @@
 using Pragma.Application.Common;
 using Pragma.Application.Contracts;
 using Pragma.Application.DTOs.Admin;
+using Pragma.Application.DTOs.Announcements;
 using Pragma.Application.DTOs.Auth;
 using Pragma.Application.DTOs.Categories;
 using Pragma.Application.DTOs.Certificates;
@@ -25,6 +26,7 @@ public interface IPragmaApiClient
     Task<PagedResult<CourseSummaryDto>?> GetCoursesAsync(string? search = null, int pageNumber = 1, int pageSize = 50, CancellationToken ct = default);
     Task<CourseDetailDto?> GetCourseByIdAsync(Guid id, CancellationToken ct = default);
     Task<Guid?> CreateCourseAsync(CreateCourseDto dto, CancellationToken ct = default);
+    Task<(bool Success, string? ErrorMessage)> UpdateCourseAsync(Guid id, UpdateCourseDto dto, CancellationToken ct = default);
     Task<bool> DeleteCourseAsync(Guid id, CancellationToken ct = default);
     Task<(bool Success, string? ErrorMessage)> PublishCourseAsync(Guid id, CancellationToken ct = default);
     Task<(bool Success, string? ErrorMessage)> UnpublishCourseAsync(Guid id, CancellationToken ct = default);
@@ -69,7 +71,19 @@ public interface IPragmaApiClient
     Task<bool> AssignUserRolesAsync(Guid id, IReadOnlyList<string> roles, CancellationToken ct = default);
 
     // Audit Logs
-    Task<PagedResult<AuditLogDto>?> GetAuditLogsAsync(int pageNumber = 1, int pageSize = 20, string? action = null, CancellationToken ct = default);
+    Task<PagedResult<AuditLogDto>?> GetAuditLogsAsync(
+        int pageNumber = 1,
+        int pageSize = 20,
+        string? action = null,
+        DateTime? from = null,
+        DateTime? to = null,
+        string? user = null,
+        CancellationToken ct = default);
+
+    // Announcements
+    Task<PagedResult<AnnouncementDto>?> GetAnnouncementsAsync(Guid? cohortId = null, int page = 1, int pageSize = 20, CancellationToken ct = default);
+    Task<(AnnouncementDto? Result, string? ErrorMessage)> CreateAnnouncementAsync(CreateAnnouncementDto dto, CancellationToken ct = default);
+    Task<(bool Success, string? ErrorMessage)> DeleteAnnouncementAsync(Guid id, CancellationToken ct = default);
 
     // Gradebook & Leaderboard
     Task<CourseGradebookDto?> GetGradebookAsync(Guid courseId, CancellationToken ct = default);

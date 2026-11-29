@@ -3,6 +3,7 @@ using Pragma.Admin.Services;
 using Pragma.Application.Common;
 using Pragma.Application.Contracts;
 using Pragma.Application.DTOs.Admin;
+using Pragma.Application.DTOs.Announcements;
 using Pragma.Application.DTOs.Categories;
 using Pragma.Application.DTOs.Certificates;
 using Pragma.Application.DTOs.Cohorts;
@@ -94,6 +95,43 @@ public class CreateCourseViewModel
     public Guid CategoryId { get; set; }
 
     public string? ThumbnailUrl { get; set; }
+}
+
+public class EditCourseViewModel
+{
+    public Guid Id { get; set; }
+
+    [Required(ErrorMessage = "Kurs başlığı (AZ) mütləqdir.")]
+    [MaxLength(200, ErrorMessage = "Kurs başlığı 200 simvoldan çox ola bilməz.")]
+    public string Title { get; set; } = string.Empty;
+
+    [MaxLength(500, ErrorMessage = "Qısa təsvir 500 simvoldan çox ola bilməz.")]
+    public string? ShortDescription { get; set; }
+    public string? Description { get; set; }
+
+    public string? TitleEn { get; set; }
+    public string? ShortDescriptionEn { get; set; }
+    public string? DescriptionEn { get; set; }
+
+    public string? TitleRu { get; set; }
+    public string? ShortDescriptionRu { get; set; }
+    public string? DescriptionRu { get; set; }
+
+    [Range(0, double.MaxValue, ErrorMessage = "Qiymət mənfi ola bilməz.")]
+    public decimal Price { get; set; }
+    public bool IsFree { get; set; }
+    public CourseLevel Level { get; set; } = CourseLevel.Beginner;
+
+    [Required(ErrorMessage = "Kateqoriya seçilməlidir.")]
+    public Guid CategoryId { get; set; }
+
+    public string? ThumbnailUrl { get; set; }
+    public CourseStatus Status { get; set; }
+    public DeliveryMode DeliveryMode { get; set; }
+    public bool IsPro { get; set; }
+
+    public bool IsPublishedOrHasActiveCohorts { get; set; }
+    public string? EditWarningMessage { get; set; }
 }
 
 // ==========================================
@@ -254,6 +292,32 @@ public class AuditLogListViewModel
 {
     public PagedResult<AuditLogDto> Logs { get; set; } = new([], 0, 1, 20);
     public string? Action { get; set; }
+    public DateTime? FromDate { get; set; }
+    public DateTime? ToDate { get; set; }
+    public string? User { get; set; }
+    public string? DateRangeError { get; set; }
+}
+
+public class AnnouncementListViewModel
+{
+    public PagedResult<AnnouncementDto> Announcements { get; set; } = new([], 0, 1, 20);
+    public IReadOnlyCollection<CohortSummaryDto> Cohorts { get; set; } = [];
+    public Guid? CohortId { get; set; }
+}
+
+public class CreateAnnouncementViewModel
+{
+    [Required(ErrorMessage = "Elan başlığı mütləq daxil edilməlidir.")]
+    [MaxLength(200, ErrorMessage = "Başlıq 200 simvoldan çox ola bilməz.")]
+    public string Title { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Elan mətni mütləq daxil edilməlidir.")]
+    [MaxLength(4000, ErrorMessage = "Mətn 4000 simvoldan çox ola bilməz.")]
+    public string Content { get; set; } = string.Empty;
+
+    public string Scope { get; set; } = "Global";
+    public Guid? CohortId { get; set; }
+    public bool IsPinned { get; set; }
 }
 
 public class EditCohortViewModel

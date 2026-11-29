@@ -30,5 +30,8 @@ public interface IAuditLogService
         int pageNumber = 1,
         int pageSize = 20,
         string? actionFilter = null,
+        DateTime? fromUtc = null,
+        DateTime? toUtc = null,
+        string? userFilter = null,
         CancellationToken cancellationToken = default);
 }

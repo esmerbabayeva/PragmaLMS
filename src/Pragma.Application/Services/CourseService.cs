@@ -537,6 +537,23 @@ public class CourseService : ICourseService
         }
 
         await _context.SaveChangesAsync(cancellationToken);
+
+        if (_auditLogService != null)
+        {
+            var userInfo = _userLookup != null
+                ? await _userLookup.GetUserByIdAsync(userId, cancellationToken)
+                : null;
+            await _auditLogService.LogAsync(
+                userId,
+                userInfo?.Email,
+                "CourseUpdated",
+                "Course",
+                course.Id.ToString(),
+                $"Kurs yeniləndi: {course.Title} (Status: {course.Status}, Qiymət: {(course.IsFree ? "Pulsuz" : course.Price.ToString("0.00"))})",
+                null,
+                cancellationToken);
+        }
+
         return Result.Success();
     }
 
