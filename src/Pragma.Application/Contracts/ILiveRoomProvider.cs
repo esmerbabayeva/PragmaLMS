@@ -4,7 +4,15 @@ namespace Pragma.Application.Contracts;
 
 public record LiveRoomResult(string RoomName, string Url, DateTime ExpireAtUtc);
 
-public record LiveMeetingTokenResult(string Token, string MeetingUrl);
+public record LiveMeetingParticipant(string UserId, string FullName, string Email);
+
+public record LiveMeetingTokenResult(
+    string Token,
+    string MeetingUrl,
+    string? Provider = null,
+    string? Domain = null,
+    string? RoomName = null,
+    string? AppId = null);
 
 public record LiveRecordingResult(
     string Id,
@@ -46,7 +54,8 @@ public interface ILiveRoomProvider
         string roomName,
         bool isOwner,
         DateTime expireAtUtc,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        LiveMeetingParticipant? participant = null);
 
     /// <summary>
     /// Otaq üzrə tamamlanmış video qeydləri gətirir.

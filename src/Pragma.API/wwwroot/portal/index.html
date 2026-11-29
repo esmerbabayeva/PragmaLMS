@@ -2773,14 +2773,15 @@
                 <div class="flex items-center gap-2.5">
                     <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
                     <span class="font-bold text-sm text-white" x-text="activeLiveSession?.title || t('nav_live_sessions')">Canlı Dərs</span>
-                    <span class="text-[11px] px-2 py-0.5 rounded bg-neutral-800 text-neutral-400 font-mono" x-text="liveMeetingUrl && liveMeetingUrl.includes('jit.si') ? 'Jitsi Meet' : t('lbl_daily_prebuilt_notice')">Daily.co</span>
+                    <span class="text-[11px] px-2 py-0.5 rounded bg-neutral-800 text-neutral-400 font-mono" x-text="liveProvider === 'JaaS' ? 'Jitsi JaaS (8x8)' : (liveMeetingUrl && liveMeetingUrl.includes('jit.si') ? 'Jitsi Meet' : t('lbl_daily_prebuilt_notice'))">Daily.co</span>
                 </div>
                 <button @click="closeLiveMeeting()" class="p-1.5 text-neutral-400 hover:text-white rounded-lg hover:bg-neutral-800 transition cursor-pointer" :title="t('btn_close_session')">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
             </div>
             <div class="flex-1 bg-black relative">
-                <template x-if="liveMeetingUrl">
+                <div x-show="liveProvider === 'JaaS'" id="jaas-container" class="w-full h-full"></div>
+                <template x-if="liveProvider !== 'JaaS' && liveMeetingUrl">
                     <iframe :src="liveMeetingUrl" class="w-full h-full border-0" allow="camera; microphone; fullscreen; display-capture; autoplay" allowfullscreen></iframe>
                 </template>
             </div>
@@ -4135,6 +4136,8 @@
                 activeLiveSession: null,
                 showLiveModal: false,
                 liveMeetingUrl: '',
+                liveProvider: null,
+                jitsiApi: null,
                 playbackModalOpen: false,
                 playbackUrl: '',
                 teacherGroupLiveSessions: [],
@@ -8278,8 +8281,15 @@
                             return;
                         }
                         const data = await res.json();
-                        if (data.isDailyPrebuilt) {
+                        if (data.provider === 'JaaS' && data.token && data.roomName) {
                             this.activeLiveSession = session;
+                            this.liveProvider = 'JaaS';
+                            this.liveMeetingUrl = data.meetingUrl || '';
+                            this.showLiveModal = true;
+                            this.$nextTick(() => this.initJaasMeeting(data));
+                        } else if (data.isDailyPrebuilt) {
+                            this.activeLiveSession = session;
+                            this.liveProvider = 'Daily';
                             this.liveMeetingUrl = data.meetingUrl;
                             this.showLiveModal = true;
                         } else {
@@ -8313,7 +8323,63 @@
                     }
                 },
 
+                loadJaasExternalApi(appId) {
+                    if (window.JitsiMeetExternalAPI) {
+                        return Promise.resolve();
+                    }
+                    return new Promise((resolve, reject) => {
+                        const existing = document.querySelector('script[data-jaas-external-api]');
+                        if (existing) {
+                            existing.addEventListener('load', () => resolve());
+                            existing.addEventListener('error', () => reject(new Error('Jitsi External API yüklənmədi.')));
+                            return;
+                        }
+                        const script = document.createElement('script');
+                        script.src = `https://8x8.vc/${encodeURIComponent(appId)}/external_api.js`;
+                        script.async = true;
+                        script.dataset.jaasExternalApi = 'true';
+                        script.onload = () => resolve();
+                        script.onerror = () => reject(new Error('Jitsi External API yüklənmədi.'));
+                        document.head.appendChild(script);
+                    });
+                },
+
+                async initJaasMeeting(data) {
+                    try {
+                        await this.loadJaasExternalApi(data.appId);
+                        const parentNode = document.getElementById('jaas-container');
+                        if (!parentNode || !window.JitsiMeetExternalAPI) return;
+                        if (this.jitsiApi) {
+                            this.jitsiApi.dispose();
+                            this.jitsiApi = null;
+                        }
+                        parentNode.innerHTML = '';
+                        const domain = data.domain || '8x8.vc';
+                        this.jitsiApi = new window.JitsiMeetExternalAPI(domain, {
+                            roomName: data.roomName,
+                            jwt: data.token,
+                            parentNode: parentNode,
+                            width: '100%',
+                            height: '100%',
+                            configOverwrite: {
+                                prejoinPageEnabled: false
+                            }
+                        });
+                        this.jitsiApi.addListener('readyToClose', () => {
+                            this.closeLiveMeeting();
+                        });
+                    } catch (e) {
+                        this.showToast(e.message || this.t('live_err_join'), 'error');
+                        this.closeLiveMeeting();
+                    }
+                },
+
                 closeLiveMeeting() {
+                    if (this.jitsiApi) {
+                        try { this.jitsiApi.dispose(); } catch (_) {}
+                        this.jitsiApi = null;
+                    }
+                    this.liveProvider = null;
                     this.showLiveModal = false;
                     this.liveMeetingUrl = '';
                     this.activeLiveSession = null;

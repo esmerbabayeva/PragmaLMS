@@ -101,7 +101,8 @@ public class DailyLiveRoomProvider : ILiveRoomProvider
         string roomName,
         bool isOwner,
         DateTime expireAtUtc,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        LiveMeetingParticipant? participant = null)
     {
         if (!IsEnabled)
         {

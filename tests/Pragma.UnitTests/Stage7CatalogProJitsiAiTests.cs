@@ -40,6 +40,7 @@ public class Stage7CatalogProJitsiAiTests
     [InlineData("https://meet.jit.si/pragma-online-room-101", true)]
     [InlineData("https://subdomain.meet.jit.si/my-session", true)]
     [InlineData("https://jit.si/room-test", true)]
+    [InlineData("https://8x8.vc/vpaas-magic-cookie-demo/pragma-room", true)]
     [InlineData("https://daily.co/pragma-room", true)]
     [InlineData("https://zoom.us/j/123456789", true)]
     [InlineData("http://meet.jit.si/insecure-room", false)]
@@ -81,6 +82,176 @@ public class Stage7CatalogProJitsiAiTests
         var tokenResult = await provider.CreateMeetingTokenAsync("pragma-test", false, expireAt);
         Assert.True(tokenResult.IsSuccess);
         Assert.Equal("https://meet.jit.si/pragma-test", tokenResult.Value.MeetingUrl);
+    }
+
+    [Fact]
+    public async Task JitsiLiveRoomProvider_WhenJaasConfigured_GeneratesValidRs256JwtAnd8x8Room()
+    {
+        using var rsa = System.Security.Cryptography.RSA.Create(2048);
+        var privateKeyPem = rsa.ExportPkcs8PrivateKeyPem();
+        const string appId = "vpaas-magic-cookie-test-app";
+        const string keyId = "test-key-123";
+
+        var inMemoryConfig = new Dictionary<string, string?>
+        {
+            ["JaaS:AppId"] = appId,
+            ["JaaS:KeyId"] = keyId,
+            ["JaaS:PrivateKey"] = privateKeyPem
+        };
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(inMemoryConfig)
+            .Build();
+
+        var provider = new JitsiLiveRoomProvider(configuration, NullLogger<JitsiLiveRoomProvider>.Instance);
+
+        Assert.True(provider.IsEnabled);
+        Assert.True(provider.IsJaasEnabled);
+        Assert.True(provider.SupportsPrebuiltEmbed);
+
+        var expireAt = DateTime.UtcNow.AddHours(2);
+        var roomResult = await provider.CreateRoomAsync("Cohort 101", expireAt);
+        Assert.True(roomResult.IsSuccess);
+        Assert.StartsWith($"https://8x8.vc/{appId}/", roomResult.Value.Url);
+
+        var instructor = new LiveMeetingParticipant("inst-1", "Rashad Aliyev", "teacher@pragma.edu.az");
+        var teacherTokenRes = await provider.CreateMeetingTokenAsync(
+            roomResult.Value.RoomName,
+            isOwner: true,
+            expireAt,
+            CancellationToken.None,
+            instructor);
+
+        Assert.True(teacherTokenRes.IsSuccess);
+        Assert.Equal("JaaS", teacherTokenRes.Value.Provider);
+        Assert.Equal("8x8.vc", teacherTokenRes.Value.Domain);
+        Assert.Equal($"{appId}/{roomResult.Value.RoomName}", teacherTokenRes.Value.RoomName);
+        Assert.Equal(appId, teacherTokenRes.Value.AppId);
+
+        var handler = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler();
+        var publicKey = new Microsoft.IdentityModel.Tokens.RsaSecurityKey(rsa);
+        handler.ValidateToken(
+            teacherTokenRes.Value.Token,
+            new Microsoft.IdentityModel.Tokens.TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidIssuer = "chat",
+                ValidateAudience = true,
+                ValidAudience = "jitsi",
+                ValidateLifetime = true,
+                IssuerSigningKey = publicKey
+            },
+            out _);
+
+        var jwt = handler.ReadJwtToken(teacherTokenRes.Value.Token);
+        Assert.Equal("RS256", jwt.Header.Alg);
+        Assert.Equal($"{appId}/{keyId}", jwt.Header.Kid);
+        Assert.Equal(appId, jwt.Payload.Sub);
+        Assert.Equal(roomResult.Value.RoomName, jwt.Payload["room"]?.ToString());
+
+        var contextJson = System.Text.Json.JsonSerializer.Serialize(jwt.Payload["context"]);
+        using var ctxDoc = System.Text.Json.JsonDocument.Parse(contextJson);
+        var userEl = ctxDoc.RootElement.GetProperty("user");
+        Assert.Equal("Rashad Aliyev", userEl.GetProperty("name").GetString());
+        Assert.Equal("teacher@pragma.edu.az", userEl.GetProperty("email").GetString());
+        Assert.True(userEl.GetProperty("moderator").GetBoolean());
+
+        var student = new LiveMeetingParticipant("stud-1", "Aysel Mammadova", "student@pragma.edu.az");
+        var studentTokenRes = await provider.CreateMeetingTokenAsync(
+            roomResult.Value.RoomName,
+            isOwner: false,
+            expireAt,
+            CancellationToken.None,
+            student);
+
+        Assert.True(studentTokenRes.IsSuccess);
+        var studentJwt = handler.ReadJwtToken(studentTokenRes.Value.Token);
+        var studentCtxJson = System.Text.Json.JsonSerializer.Serialize(studentJwt.Payload["context"]);
+        using var studentCtxDoc = System.Text.Json.JsonDocument.Parse(studentCtxJson);
+        Assert.False(studentCtxDoc.RootElement.GetProperty("user").GetProperty("moderator").GetBoolean());
+    }
+
+    [Fact]
+    public async Task LiveSessionService_JoinLiveSession_WithJaas_ReturnsJwtWithCorrectRoleAndBlocksOutsider()
+    {
+        using var context = CreateInMemoryDb();
+        using var rsa = System.Security.Cryptography.RSA.Create(2048);
+        const string appId = "vpaas-magic-cookie-service-test";
+
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["JaaS:AppId"] = appId,
+                ["JaaS:KeyId"] = "k1",
+                ["JaaS:PrivateKey"] = rsa.ExportPkcs8PrivateKeyPem()
+            })
+            .Build();
+
+        var provider = new JitsiLiveRoomProvider(configuration, NullLogger<JitsiLiveRoomProvider>.Instance);
+
+        var teacherId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        var outsiderId = Guid.NewGuid();
+
+        var cohort = new Cohort
+        {
+            Name = "Backend Cohort",
+            CourseId = Guid.NewGuid(),
+            TeacherId = teacherId,
+            StartDate = DateTime.UtcNow.AddDays(-1),
+            TotalHours = 40
+        };
+        context.Cohorts.Add(cohort);
+        context.CohortEnrollments.Add(new CohortEnrollment
+        {
+            CohortId = cohort.Id,
+            StudentId = studentId,
+            Status = CohortEnrollmentStatus.Enrolled
+        });
+
+        var session = new LiveSession
+        {
+            CohortId = cohort.Id,
+            Title = "JaaS Live Lesson",
+            ScheduledStartUtc = DateTime.UtcNow.AddMinutes(-5),
+            DurationMinutes = 90,
+            Status = LiveSessionStatus.Scheduled,
+            RoomName = "pragma-backend-room",
+            MeetingUrl = $"https://8x8.vc/{appId}/pragma-backend-room"
+        };
+        context.LiveSessions.Add(session);
+        await context.SaveChangesAsync();
+
+        var userLookup = new Mock<IUserLookupService>();
+        userLookup.Setup(u => u.GetUserByIdAsync(teacherId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new UserBasicInfoDto(teacherId, "Teacher Name", "t@pragma.edu.az"));
+        userLookup.Setup(u => u.GetUserByIdAsync(studentId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new UserBasicInfoDto(studentId, "Student Name", "s@pragma.edu.az"));
+
+        var service = new LiveSessionService(
+            context,
+            new Mock<ICurrentUserService>().Object,
+            new Mock<ICourseAccessService>().Object,
+            provider,
+            NullLogger<LiveSessionService>.Instance,
+            userLookup.Object);
+
+        var teacherJoin = await service.JoinLiveSessionAsync(session.Id, teacherId, isAdmin: false);
+        Assert.True(teacherJoin.IsSuccess);
+        Assert.Equal("JaaS", teacherJoin.Value.Provider);
+        Assert.Equal("8x8.vc", teacherJoin.Value.Domain);
+        Assert.Equal($"{appId}/pragma-backend-room", teacherJoin.Value.RoomName);
+        Assert.True(teacherJoin.Value.IsOwner);
+        Assert.False(string.IsNullOrWhiteSpace(teacherJoin.Value.Token));
+
+        var studentJoin = await service.JoinLiveSessionAsync(session.Id, studentId, isAdmin: false);
+        Assert.True(studentJoin.IsSuccess);
+        Assert.Equal("JaaS", studentJoin.Value.Provider);
+        Assert.False(studentJoin.Value.IsOwner);
+        Assert.False(string.IsNullOrWhiteSpace(studentJoin.Value.Token));
+
+        var outsiderJoin = await service.JoinLiveSessionAsync(session.Id, outsiderId, isAdmin: false);
+        Assert.False(outsiderJoin.IsSuccess);
+        Assert.Equal("Auth.Forbidden", outsiderJoin.Error.Code);
     }
 
     [Fact]

@@ -16,19 +16,22 @@ public class LiveSessionService : ILiveSessionService
     private readonly ICourseAccessService _accessService;
     private readonly ILiveRoomProvider _liveRoomProvider;
     private readonly ILogger<LiveSessionService> _logger;
+    private readonly IUserLookupService? _userLookupService;
 
     public LiveSessionService(
         IAppDbContext context,
         ICurrentUserService currentUserService,
         ICourseAccessService accessService,
         ILiveRoomProvider liveRoomProvider,
-        ILogger<LiveSessionService> logger)
+        ILogger<LiveSessionService> logger,
+        IUserLookupService? userLookupService = null)
     {
         _context = context;
         _currentUserService = currentUserService;
         _accessService = accessService;
         _liveRoomProvider = liveRoomProvider;
         _logger = logger;
+        _userLookupService = userLookupService;
     }
 
     public async Task<Result<LiveSessionDto>> GetLessonLiveSessionAsync(Guid lessonId, CancellationToken cancellationToken = default)
@@ -414,7 +417,25 @@ public class LiveSessionService : ILiveSessionService
         if (!string.IsNullOrWhiteSpace(session.RoomName) && _liveRoomProvider.IsEnabled && _liveRoomProvider.SupportsPrebuiltEmbed)
         {
             var tokenExp = session.ScheduledStartUtc.AddMinutes(session.DurationMinutes + 60);
-            var tokenResult = await _liveRoomProvider.CreateMeetingTokenAsync(session.RoomName, isOwner, tokenExp, ct);
+            LiveMeetingParticipant? participant = null;
+            if (_userLookupService != null)
+            {
+                var userInfo = await _userLookupService.GetUserByIdAsync(currentUserId, ct);
+                if (userInfo != null)
+                {
+                    participant = new LiveMeetingParticipant(
+                        userInfo.Id.ToString(),
+                        userInfo.FullName,
+                        userInfo.Email);
+                }
+            }
+
+            var tokenResult = await _liveRoomProvider.CreateMeetingTokenAsync(
+                session.RoomName,
+                isOwner,
+                tokenExp,
+                ct,
+                participant);
 
             if (tokenResult.IsSuccess)
             {
@@ -422,6 +443,21 @@ public class LiveSessionService : ILiveSessionService
                 {
                     session.Status = LiveSessionStatus.Live;
                     await _context.SaveChangesAsync(ct);
+                }
+
+                if (string.Equals(tokenResult.Value.Provider, "JaaS", StringComparison.OrdinalIgnoreCase))
+                {
+                    return Result<JoinLiveSessionResponseDto>.Success(new JoinLiveSessionResponseDto(
+                        Token: tokenResult.Value.Token,
+                        MeetingUrl: tokenResult.Value.MeetingUrl,
+                        IsDailyPrebuilt: false,
+                        IsOwner: isOwner,
+                        ValidUntilUtc: tokenExp,
+                        Provider: tokenResult.Value.Provider,
+                        Domain: tokenResult.Value.Domain,
+                        RoomName: tokenResult.Value.RoomName,
+                        AppId: tokenResult.Value.AppId
+                    ));
                 }
 
                 var token = tokenResult.Value.Token;
@@ -438,7 +474,7 @@ public class LiveSessionService : ILiveSessionService
                 ));
             }
 
-            _logger.LogWarning("Daily.co meeting token yaradıla bilmədi. Fallback linkə yönləndirilir.");
+            _logger.LogWarning("Canlı dərs meeting tokeni yaradıla bilmədi. Fallback linkə yönləndirilir.");
         }
 
         if (string.IsNullOrWhiteSpace(session.MeetingUrl))

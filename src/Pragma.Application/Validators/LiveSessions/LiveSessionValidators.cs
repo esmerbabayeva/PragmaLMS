@@ -17,7 +17,8 @@ public static class LiveSessionUrlValidator
         "zoom.us",
         "daily.co",
         "meet.jit.si",
-        "jit.si"
+        "jit.si",
+        "8x8.vc"
     };
 
     public static bool IsValidUrl(string? url, out string? errorMessage)

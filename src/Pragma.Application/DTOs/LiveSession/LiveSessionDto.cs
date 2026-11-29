@@ -49,7 +49,11 @@ public record JoinLiveSessionResponseDto(
     string MeetingUrl,
     bool IsDailyPrebuilt,
     bool IsOwner,
-    DateTime? ValidUntilUtc
+    DateTime? ValidUntilUtc,
+    string? Provider = null,
+    string? Domain = null,
+    string? RoomName = null,
+    string? AppId = null
 );
 
 public record LiveSessionPlaybackDto(
