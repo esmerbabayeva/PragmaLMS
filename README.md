@@ -82,14 +82,13 @@ Təhlükəsizlik baxımından sirlər koda yazılmır, `dotnet user-secrets` və
 ```json
 {
   "ConnectionStrings": {
-    "DefaultConnection": "Server=(localdb)\\mssqllocaldb;Database=PragmaLmsDb;Trusted_Connection=True;MultipleActiveResultSets=true"
+    "DefaultConnection": "Server=(localdb)\\mssqllocaldb;Database=PragmaLMS_Db;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True"
   },
   "Jwt": {
-    "Key": "Minimum-32-simvolluq-cox-guclu-gizli-acar-burada",
-    "Issuer": "PragmaLMS",
-    "Audience": "PragmaLMS_Client",
-    "ExpiryMinutes": 120,
-    "PasswordLoginExpiryMinutes": 120
+    "SecretKey": "",
+    "Issuer": "PragmaAPI",
+    "Audience": "PragmaClient",
+    "ExpiryMinutes": 120
   },
   "AdminPanel": {
     "Url": "http://localhost:5089"

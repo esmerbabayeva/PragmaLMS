@@ -74,6 +74,45 @@
         .dark ::-webkit-scrollbar-thumb { background: #27272a; }
         ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
         .dark ::-webkit-scrollbar-thumb:hover { background: #3f3f46; }
+
+        /* Settings Page Scoped Layout */
+        .pragma-settings-page {
+            overflow-x: clip;
+        }
+        .pragma-settings-page .settings-mobile-tabs {
+            scrollbar-width: none;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior-x: contain;
+        }
+        .pragma-settings-page .settings-mobile-tabs::-webkit-scrollbar {
+            display: none;
+        }
+        .pragma-settings-page .settings-nav-label {
+            white-space: normal;
+            overflow-wrap: anywhere;
+            word-break: normal;
+            text-align: left;
+            line-height: 1.35;
+        }
+        .pragma-settings-page .settings-nav-item:focus-visible {
+            outline: 2px solid #2563eb;
+            outline-offset: 2px;
+        }
+        @media (min-width: 1024px) {
+            .pragma-settings-page .settings-layout {
+                display: grid;
+                grid-template-columns: 272px minmax(0, 1fr);
+                gap: 1.75rem;
+                align-items: start;
+            }
+            .pragma-settings-page .settings-sidebar {
+                position: sticky;
+                top: 1.5rem;
+                max-block-size: calc(100dvh - 6.5rem);
+                overflow-y: auto;
+                overscroll-behavior: contain;
+            }
+        }
     </style>
 </head>
 <body x-data="pragmaApp()" x-init="init()" class="h-full bg-neutral-100 text-neutral-900 dark:bg-[#0d0d0e] dark:text-neutral-100 flex overflow-hidden font-sans transition-colors duration-200">
@@ -2490,83 +2529,120 @@
             </section>
 
             <!-- 2.3.6 TAM SƏHİFƏLİK AYARLAR (SETTINGS PAGE) -->
-            <section x-show="activeView === 'settings' && token" x-cloak class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 pb-28">
-                <!-- Üst Profil Başlıq Kartı -->
-                <div class="rounded-3xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#161618] p-5 sm:p-6 shadow-xs transition-colors">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-                        <div class="flex items-center gap-4 min-w-0">
-                            <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 text-white font-bold text-xl sm:text-2xl flex items-center justify-center shrink-0 overflow-hidden font-mono shadow-md"
-                                 :class="isPro ? 'ring-3 ring-amber-400 dark:ring-amber-500' : 'ring-2 ring-neutral-200 dark:ring-neutral-700'">
+            <section x-show="activeView === 'settings' && token" x-cloak class="pragma-settings-page max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-5 pb-28">
+                <!-- Mobil / Planşet (< 1024px): Yığcam Profil Bloku -->
+                <div class="lg:hidden rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#161618] p-3.5 shadow-xs transition-colors">
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-11 h-11 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 text-white font-bold text-sm flex items-center justify-center shrink-0 overflow-hidden font-mono shadow-xs"
+                                 :class="isPro ? 'ring-2 ring-amber-400 dark:ring-amber-500' : 'ring-1 ring-neutral-200 dark:ring-neutral-700'">
                                 <img x-show="userAvatarUrl" :src="userAvatarUrl" :alt="userFullName || userEmail" class="w-full h-full object-cover" />
                                 <span x-show="!userAvatarUrl" x-text="getUserInitials()">U</span>
                             </div>
-                            <div class="min-w-0 space-y-1.5">
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <h1 class="text-lg sm:text-xl font-extrabold text-neutral-900 dark:text-white truncate" x-text="userFullName || userEmail">İstifadəçi</h1>
-                                    <span x-show="isAdmin" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 dark:bg-purple-950/70 dark:text-purple-300 border border-purple-200 dark:border-purple-800" x-text="t('role_admin')">Admin</span>
-                                    <span x-show="isInstructor" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-950/70 dark:text-blue-300 border border-blue-200 dark:border-blue-800" x-text="t('role_instructor')">Instructor</span>
-                                    <span x-show="isTeacher" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800" x-text="t('role_teacher')">Teacher</span>
-                                    <span x-show="isStudent" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-cyan-100 text-cyan-800 dark:bg-cyan-950/70 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800" x-text="t('role_student')">Student</span>
-                                    <span x-show="isPro" class="text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 dark:border-amber-700">👑 PRO</span>
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="text-sm font-bold text-neutral-900 dark:text-white truncate max-w-[160px] sm:max-w-xs" x-text="userFullName || userEmail">İstifadəçi</span>
+                                    <span x-show="isAdmin" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full bg-purple-100 text-purple-800 dark:bg-purple-950/70 dark:text-purple-300 border border-purple-200 dark:border-purple-800" x-text="t('role_admin')">Admin</span>
+                                    <span x-show="isInstructor" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-950/70 dark:text-blue-300 border border-blue-200 dark:border-blue-800" x-text="t('role_instructor')">Instructor</span>
+                                    <span x-show="isTeacher" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800" x-text="t('role_teacher')">Teacher</span>
+                                    <span x-show="isStudent" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full bg-cyan-100 text-cyan-800 dark:bg-cyan-950/70 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800" x-text="t('role_student')">Student</span>
+                                    <span x-show="isPro" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 dark:border-amber-700">👑 PRO</span>
                                 </div>
-                                <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-neutral-500 dark:text-neutral-400 font-mono">
-                                    <span class="truncate" x-text="userEmail"></span>
-                                    <span class="inline-flex items-center gap-1">
-                                        <span>📅</span>
-                                        <span x-text="t('profile_member_since')"></span>
-                                        <strong class="text-neutral-800 dark:text-neutral-200" x-text="formatProfileMemberDate(userCreatedAtUtc)">-</strong>
-                                    </span>
-                                </div>
-                                <p class="text-xs text-neutral-500 dark:text-neutral-400" x-text="t('settings_subtitle')"></p>
+                                <div class="text-[11px] text-neutral-500 dark:text-neutral-400 font-mono truncate" x-text="userEmail"></div>
                             </div>
                         </div>
                         <button type="button" @click="guardNavigation(() => openMyProfile())"
-                                class="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-xs font-semibold text-neutral-800 dark:text-neutral-200 transition inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer">
-                            <span>👤</span>
-                            <span x-text="t('settings_view_my_profile')">Profilimə bax</span>
+                                class="settings-nav-item px-3 py-1.5 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-xs font-semibold text-neutral-800 dark:text-neutral-200 transition inline-flex items-center gap-1.5 shrink-0 cursor-pointer">
+                            <span aria-hidden="true">👤</span>
+                            <span class="hidden sm:inline" x-text="t('settings_view_my_profile')">Profilimə bax</span>
                         </button>
                     </div>
                 </div>
 
-                <!-- Mobil / Dar Ekran Üfüqi Sürüşən Tab Menyusu -->
-                <div class="lg:hidden flex items-center gap-2 overflow-x-auto pb-2">
+                <!-- Mobil / Planşet (< 1024px): Üfüqi Sürüşən Tab Menyusu -->
+                <nav x-ref="settingsMobileTabs" :aria-label="t('nav_settings')" class="settings-mobile-tabs lg:hidden flex items-center gap-2 overflow-x-auto pb-1">
                     <template x-for="tab in visibleSettingsTabs" :key="'mob-' + tab.id">
-                        <button type="button" @click="requestSettingsTab(tab.id)"
+                        <button type="button"
+                                :data-settings-tab="tab.id"
+                                :aria-current="accountTab === tab.id ? 'page' : null"
+                                @click="requestSettingsTab(tab.id)"
                                 :class="accountTab === tab.id ? 'bg-blue-600 text-white border-blue-600 shadow-xs' : 'bg-white dark:bg-[#161618] text-neutral-600 dark:text-neutral-300 border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800/70'"
-                                class="px-3.5 py-2 rounded-xl border text-xs font-semibold whitespace-nowrap inline-flex items-center gap-2 transition cursor-pointer shrink-0">
-                            <span x-text="tab.icon"></span>
+                                class="settings-nav-item px-3.5 py-2 rounded-xl border text-xs font-semibold whitespace-nowrap inline-flex items-center gap-2 transition cursor-pointer shrink-0">
+                            <span aria-hidden="true" x-text="tab.icon"></span>
                             <span x-text="t(tab.labelKey)"></span>
                             <span x-show="isSettingsTabDirty(tab.id)" class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
                         </button>
                     </template>
-                </div>
+                </nav>
 
-                <!-- 2-Sütunlu Plan (Desktop: Sol şaquli tablar, Sağ məzmun) -->
-                <div class="flex flex-col lg:flex-row gap-6 items-start">
-                    <!-- Desktop Sol Şaquli Tab Menyusu -->
-                    <aside class="hidden lg:flex lg:w-64 shrink-0 flex-col gap-1 bg-white dark:bg-[#161618] border border-neutral-200 dark:border-neutral-800 rounded-2xl p-2.5 sticky top-6 shadow-xs">
-                        <template x-for="tab in visibleSettingsTabs" :key="'desk-' + tab.id">
-                            <button type="button" @click="requestSettingsTab(tab.id)"
-                                    :class="accountTab === tab.id ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800/70 font-bold' : 'border-transparent text-neutral-600 dark:text-neutral-400 hover:bg-neutral-50 dark:hover:bg-neutral-900/70 hover:text-neutral-900 dark:hover:text-white'"
-                                    class="w-full px-3.5 py-2.5 rounded-xl border text-xs transition flex items-center justify-between gap-2.5 text-left cursor-pointer">
-                                <span class="flex items-center gap-2.5 min-w-0">
-                                    <span class="text-sm shrink-0" x-text="tab.icon"></span>
-                                    <span class="truncate" x-text="t(tab.labelKey)"></span>
-                                </span>
-                                <span x-show="isSettingsTabDirty(tab.id)" class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
+                <!-- 2-Sütunlu Plan (Desktop >= 1024px: Sol sabit sidebar 272px, Sağ məzmun) -->
+                <div class="settings-layout">
+                    <!-- Desktop Sol Sidebar -->
+                    <aside class="settings-sidebar hidden lg:flex flex-col gap-3 bg-white dark:bg-[#161618] border border-neutral-200 dark:border-neutral-800 rounded-2xl p-3.5 shadow-xs">
+                        <!-- Sidebar Üst Yığcam Profil Bloku -->
+                        <div class="pb-3 border-b border-neutral-200 dark:border-neutral-800 space-y-3">
+                            <div class="flex items-start gap-3 min-w-0">
+                                <div class="w-12 h-12 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 text-white font-bold text-base flex items-center justify-center shrink-0 overflow-hidden font-mono shadow-xs"
+                                     :class="isPro ? 'ring-2 ring-amber-400 dark:ring-amber-500' : 'ring-1 ring-neutral-200 dark:ring-neutral-700'">
+                                    <img x-show="userAvatarUrl" :src="userAvatarUrl" :alt="userFullName || userEmail" class="w-full h-full object-cover" />
+                                    <span x-show="!userAvatarUrl" x-text="getUserInitials()">U</span>
+                                </div>
+                                <div class="min-w-0 flex-1 space-y-1">
+                                    <div class="text-sm font-bold text-neutral-900 dark:text-white leading-snug break-words" x-text="userFullName || userEmail">İstifadəçi</div>
+                                    <div class="text-[11px] text-neutral-500 dark:text-neutral-400 font-mono truncate" x-text="userEmail"></div>
+                                    <div class="flex flex-wrap items-center gap-1 pt-0.5">
+                                        <span x-show="isAdmin" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 dark:bg-purple-950/70 dark:text-purple-300 border border-purple-200 dark:border-purple-800" x-text="t('role_admin')">Admin</span>
+                                        <span x-show="isInstructor" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-950/70 dark:text-blue-300 border border-blue-200 dark:border-blue-800" x-text="t('role_instructor')">Instructor</span>
+                                        <span x-show="isTeacher" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800" x-text="t('role_teacher')">Teacher</span>
+                                        <span x-show="isStudent" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-cyan-100 text-cyan-800 dark:bg-cyan-950/70 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800" x-text="t('role_student')">Student</span>
+                                        <span x-show="isPro" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 dark:border-amber-700">👑 PRO</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <button type="button" @click="guardNavigation(() => openMyProfile())"
+                                    class="settings-nav-item w-full px-3 py-2 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-xs font-semibold text-neutral-800 dark:text-neutral-200 transition inline-flex items-center justify-center gap-2 cursor-pointer">
+                                <span aria-hidden="true">👤</span>
+                                <span x-text="t('settings_view_my_profile')">Profilimə bax</span>
                             </button>
-                        </template>
+                        </div>
+
+                        <!-- Sidebar Naviqasiya Siyahısı -->
+                        <nav :aria-label="t('nav_settings')" class="flex flex-col gap-1">
+                            <template x-for="tab in visibleSettingsTabs" :key="'desk-' + tab.id">
+                                <button type="button"
+                                        :aria-current="accountTab === tab.id ? 'page' : null"
+                                        @click="requestSettingsTab(tab.id)"
+                                        :class="accountTab === tab.id ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800/70 font-semibold' : 'border-transparent text-neutral-600 dark:text-neutral-400 hover:bg-neutral-50 dark:hover:bg-neutral-900/70 hover:text-neutral-900 dark:hover:text-white font-medium'"
+                                        class="settings-nav-item w-full px-3 py-2.5 rounded-xl border text-xs transition flex items-center justify-between gap-2 text-left cursor-pointer">
+                                    <span class="flex items-center gap-2.5 min-w-0">
+                                        <span class="text-sm shrink-0" aria-hidden="true" x-text="tab.icon"></span>
+                                        <span class="settings-nav-label" x-text="t(tab.labelKey)"></span>
+                                    </span>
+                                    <span x-show="isSettingsTabDirty(tab.id)" class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
+                                </button>
+                            </template>
+                        </nav>
                     </aside>
 
-                    <!-- Sağ Aktiv Tab Məzmunu -->
-                    <div class="flex-1 min-w-0 w-full space-y-6">
-                        <!-- Yüklənmə Skeleton -->
-                        <template x-if="accountLoading && !settingsLoaded">
-                            <div class="space-y-4 animate-pulse">
-                                <div class="h-36 rounded-2xl bg-white dark:bg-[#161618] border border-neutral-200 dark:border-neutral-800"></div>
-                                <div class="h-64 rounded-2xl bg-white dark:bg-[#161618] border border-neutral-200 dark:border-neutral-800"></div>
-                            </div>
-                        </template>
+                    <!-- Sağ Aktiv Bölmə Məzmunu -->
+                    <div class="flex-1 min-w-0 w-full">
+                        <div class="max-w-3xl space-y-6">
+                            <!-- Aktiv Bölmə Başlığı və Qısa Təsvir -->
+                            <header class="pb-4 border-b border-neutral-200 dark:border-neutral-800">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="text-xl leading-none" aria-hidden="true" x-text="activeSettingsTabMeta?.icon"></span>
+                                    <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-neutral-900 dark:text-white" x-text="t(activeSettingsTabMeta?.labelKey || 'acc_tab_profile')"></h1>
+                                </div>
+                                <p class="mt-1.5 text-xs sm:text-sm text-neutral-500 dark:text-neutral-400 leading-relaxed" x-text="t(activeSettingsTabMeta?.descKey || 'settings_subtitle')"></p>
+                            </header>
+
+                            <!-- Yüklənmə Skeleton -->
+                            <template x-if="accountLoading && !settingsLoaded">
+                                <div class="space-y-4 animate-pulse">
+                                    <div class="h-36 rounded-2xl bg-white dark:bg-[#161618] border border-neutral-200 dark:border-neutral-800"></div>
+                                    <div class="h-64 rounded-2xl bg-white dark:bg-[#161618] border border-neutral-200 dark:border-neutral-800"></div>
+                                </div>
+                            </template>
 
                         <!-- TAB A: PROFİL -->
                         <div x-show="accountTab === 'profile' && (settingsLoaded || !accountLoading)" class="space-y-6">
@@ -3052,6 +3128,7 @@
                                     </label>
                                 </div>
                             </div>
+                        </div>
                         </div>
                     </div>
                 </div>
@@ -4100,9 +4177,7 @@
                 <div class="space-y-4 pt-3 border-t border-neutral-100 dark:border-neutral-800">
                     <div class="flex items-center justify-between">
                         <span class="font-bold text-xs uppercase tracking-wider text-emerald-600 dark:text-emerald-400" x-text="t('lbl_questions_and_options')">Suallar və Variantlar</span>
-                        <button @click="addQuestionToQuiz()" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900 text-emerald-700 dark:text-emerald-300 font-semibold text-xs transition cursor-pointer" x-text="t('btn_add_question')">
-                            <span x-text="'+ ' + t('btn_add_question')">+ Sual Əlavə Et</span>
-                        </button>
+                        <button @click="addQuestionToQuiz()" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900 text-emerald-700 dark:text-emerald-300 font-semibold text-xs transition cursor-pointer" x-text="t('btn_add_question')">+ Sual Əlavə Et</button>
                     </div>
 
                     <template x-for="(q, qIndex) in newQuizForm.questions" :key="qIndex">
@@ -4640,16 +4715,19 @@
                 accountSaving: false,
                 settingsLoaded: false,
                 settingsTabList: [
-                    { id: 'profile', icon: '👤', labelKey: 'acc_tab_profile', studentOnly: false },
-                    { id: 'security', icon: '🔐', labelKey: 'acc_tab_security', studentOnly: false },
-                    { id: 'appearance', icon: '🎨', labelKey: 'acc_tab_appearance', studentOnly: false },
-                    { id: 'notifications', icon: '🔔', labelKey: 'acc_tab_notifications', studentOnly: false },
-                    { id: 'learning', icon: '🎯', labelKey: 'acc_tab_learning', studentOnly: true },
-                    { id: 'membership', icon: '👑', labelKey: 'acc_tab_membership', studentOnly: true },
-                    { id: 'privacy', icon: '🛡️', labelKey: 'acc_tab_privacy', studentOnly: true }
+                    { id: 'profile', icon: '👤', labelKey: 'acc_tab_profile', descKey: 'set_section_profile_desc', studentOnly: false },
+                    { id: 'security', icon: '🔐', labelKey: 'acc_tab_security', descKey: 'set_section_security_desc', studentOnly: false },
+                    { id: 'appearance', icon: '🎨', labelKey: 'acc_tab_appearance', descKey: 'set_section_appearance_desc', studentOnly: false },
+                    { id: 'notifications', icon: '🔔', labelKey: 'acc_tab_notifications', descKey: 'set_notif_desc', studentOnly: false },
+                    { id: 'learning', icon: '🎯', labelKey: 'acc_tab_learning', descKey: 'set_section_learning_desc', studentOnly: true },
+                    { id: 'membership', icon: '👑', labelKey: 'acc_tab_membership', descKey: 'set_membership_desc', studentOnly: true },
+                    { id: 'privacy', icon: '🛡️', labelKey: 'acc_tab_privacy', descKey: 'set_privacy_desc', studentOnly: true }
                 ],
                 get visibleSettingsTabs() {
                     return this.settingsTabList.filter(tab => !tab.studentOnly || this.isStudent);
+                },
+                get activeSettingsTabMeta() {
+                    return this.visibleSettingsTabs.find(t => t.id === this.accountTab) || this.visibleSettingsTabs[0];
                 },
                 settingsPrefs: {
                     notifyAnnouncements: true,
@@ -7996,6 +8074,17 @@
                     return tabs.some(tab => this.isSettingsTabDirty(tab));
                 },
 
+                scrollActiveSettingsTabIntoView() {
+                    this.$nextTick(() => {
+                        const container = this.$refs.settingsMobileTabs;
+                        if (!container || container.offsetParent === null) return;
+                        const activeBtn = container.querySelector(`[data-settings-tab="${this.accountTab}"]`);
+                        if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
+                            activeBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+                        }
+                    });
+                },
+
                 setSettingsTab(tab = 'profile', skipHash = false) {
                     const validTabs = this.visibleSettingsTabs.map(t => t.id);
                     const normalized = validTabs.includes(tab) ? tab : 'profile';
@@ -8003,9 +8092,10 @@
                     if (!skipHash) {
                         const targetHash = `#settings/${normalized}`;
                         if (window.location.hash !== targetHash) {
-                            history.replaceState(null, '', targetHash);
+                            window.location.hash = targetHash;
                         }
                     }
+                    this.scrollActiveSettingsTabIntoView();
                 },
 
                 requestSettingsTab(tab) {
@@ -8771,7 +8861,7 @@
                     this.loginError = '';
                     this.loginLoading = true;
                     try {
-                        const res = await fetch('/api/auth/login', {
+                        const res = await fetch('/api/v1/auth/login', {
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json',
@@ -10447,7 +10537,7 @@
                 async onSelectedInstructorCourseChange() {
                     if (!this.selectedInstructorCourseId) return;
                     try {
-                        const res = await fetch(`/api/courses/${this.selectedInstructorCourseId}`);
+                        const res = await this.apiFetch(`/api/courses/${this.selectedInstructorCourseId}`);
                         if (res.ok) {
                             this.selectedInstructorCourse = await res.json();
                         }
@@ -10547,8 +10637,10 @@
                         return true;
                     }
 
-                    // Settings routes (#settings or #settings/<tab>)
-                    if (hash === '#settings' || hash.startsWith('#settings/')) {
+                    // Settings routes (#settings, #settings/<tab>, or direct #<tab>)
+                    const settingsAliasTabs = ['security', 'appearance', 'notifications', 'learning', 'membership', 'privacy'];
+                    const cleanDirectTab = hash.slice(1).split('?')[0];
+                    if (hash === '#settings' || hash.startsWith('#settings/') || settingsAliasTabs.includes(cleanDirectTab)) {
                         if (!this.token) {
                             if (window.location.hash) {
                                 history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -10558,10 +10650,13 @@
                             return true;
                         }
                         const validTabs = this.visibleSettingsTabs.map(t => t.id);
-                        const rawTab = hash.startsWith('#settings/') ? hash.slice('#settings/'.length).split('?')[0] : 'profile';
+                        const rawTab = hash.startsWith('#settings/')
+                            ? hash.slice('#settings/'.length).split('?')[0]
+                            : (settingsAliasTabs.includes(cleanDirectTab) ? cleanDirectTab : 'profile');
                         const targetTab = validTabs.includes(rawTab) ? rawTab : 'profile';
                         this.activeView = 'settings';
                         this.accountTab = targetTab;
+                        this.scrollActiveSettingsTabIntoView();
                         return true;
                     }
 

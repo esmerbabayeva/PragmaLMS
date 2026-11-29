@@ -170,7 +170,7 @@
                             @Html.AntiForgeryToken()
                             @if (!ViewData.ModelState.IsValid && ViewData.ModelState[string.Empty]?.Errors.Count > 0)
                             {
-                                <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+                                <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
                             }
                             <div class="row g-3" style="max-width: 480px;">
                                 <div class="col-12">

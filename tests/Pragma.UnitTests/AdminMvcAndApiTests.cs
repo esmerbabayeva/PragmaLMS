@@ -230,6 +230,129 @@ public class AdminMvcAndApiTests
     }
 
     [Fact]
+    public async Task AdminCourses_EditGet_ZeroLevelAndDeliveryMode_NormalizesToDefaults()
+    {
+        var courseId = Guid.NewGuid();
+        var catId = Guid.NewGuid();
+        var apiMock = new Mock<IPragmaApiClient>();
+        apiMock.Setup(a => a.GetCourseByIdAsync(courseId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new CourseDetailDto(
+                courseId,
+                "Legacy Course",
+                "legacy-course",
+                null,
+                null,
+                null,
+                0m,
+                true,
+                (CourseLevel)0,
+                (CourseStatus)0,
+                catId,
+                "Backend",
+                Guid.NewGuid(),
+                "Instructor",
+                0,
+                0,
+                0,
+                [],
+                DateTime.UtcNow,
+                null,
+                (DeliveryMode)0
+            ));
+        apiMock.Setup(a => a.GetCategoriesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new CategoryDto(catId, "Backend", "backend", null, null, 1, 1)]);
+        apiMock.Setup(a => a.GetCohortsAsync(courseId, null, null, 1, 20, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PagedResult<CohortSummaryDto>([], 0, 1, 20));
+
+        var controller = new CoursesController(apiMock.Object) { TempData = CreateTempData() };
+        var result = await controller.Edit(courseId);
+
+        var viewResult = Assert.IsType<ViewResult>(result);
+        var vm = Assert.IsType<EditCourseViewModel>(viewResult.Model);
+        Assert.Equal(CourseLevel.Beginner, vm.Level);
+        Assert.Equal(DeliveryMode.SelfPaced, vm.DeliveryMode);
+        Assert.Equal(CourseStatus.Draft, vm.Status);
+    }
+
+    [Fact]
+    public async Task AdminCourses_EditGetThenPost_ZeroLevelAndDeliveryMode_SavesNormalizedValuesAndRedirectsToDetails()
+    {
+        var courseId = Guid.NewGuid();
+        var catId = Guid.NewGuid();
+        var apiMock = new Mock<IPragmaApiClient>();
+        apiMock.Setup(a => a.GetCourseByIdAsync(courseId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new CourseDetailDto(
+                courseId,
+                "Legacy Course",
+                "legacy-course",
+                null,
+                null,
+                null,
+                0m,
+                true,
+                (CourseLevel)0,
+                (CourseStatus)0,
+                catId,
+                "Backend",
+                Guid.NewGuid(),
+                "Instructor",
+                0,
+                0,
+                0,
+                [],
+                DateTime.UtcNow,
+                null,
+                (DeliveryMode)0
+            ));
+        apiMock.Setup(a => a.GetCategoriesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new CategoryDto(catId, "Backend", "backend", null, null, 1, 1)]);
+        apiMock.Setup(a => a.GetCohortsAsync(courseId, null, null, 1, 20, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PagedResult<CohortSummaryDto>([], 0, 1, 20));
+        apiMock.Setup(a => a.UpdateCourseAsync(courseId, It.IsAny<UpdateCourseDto>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((true, (string?)null));
+
+        var controller = new CoursesController(apiMock.Object) { TempData = CreateTempData() };
+        var getResult = Assert.IsType<ViewResult>(await controller.Edit(courseId));
+        var vm = Assert.IsType<EditCourseViewModel>(getResult.Model);
+        vm.Title = "Legacy Course Updated";
+
+        var postResult = await controller.Edit(courseId, vm);
+
+        var redirect = Assert.IsType<RedirectToActionResult>(postResult);
+        Assert.Equal(nameof(CoursesController.Details), redirect.ActionName);
+        Assert.Equal(courseId, redirect.RouteValues?["id"]);
+        apiMock.Verify(a => a.UpdateCourseAsync(
+            courseId,
+            It.Is<UpdateCourseDto>(d =>
+                d.Title == "Legacy Course Updated" &&
+                d.Level == CourseLevel.Beginner &&
+                d.DeliveryMode == DeliveryMode.SelfPaced &&
+                d.Status == CourseStatus.Draft),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public void AdminForms_ValidationSummary_ShowsAllErrorsIncludingHiddenFields()
+    {
+        var repoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
+        var views = new[]
+        {
+            Path.Combine(repoRoot, "src", "Pragma.Admin", "Views", "Courses", "Edit.cshtml"),
+            Path.Combine(repoRoot, "src", "Pragma.Admin", "Views", "Announcements", "Create.cshtml"),
+            Path.Combine(repoRoot, "src", "Pragma.Admin", "Views", "Cohorts", "Create.cshtml"),
+            Path.Combine(repoRoot, "src", "Pragma.Admin", "Views", "Cohorts", "Edit.cshtml"),
+            Path.Combine(repoRoot, "src", "Pragma.Admin", "Views", "Profile", "Index.cshtml")
+        };
+
+        foreach (var view in views)
+        {
+            var content = File.ReadAllText(view);
+            Assert.DoesNotContain("asp-validation-summary=\"ModelOnly\"", content);
+            Assert.Contains("asp-validation-summary=\"All\"", content);
+        }
+    }
+
+    [Fact]
     public async Task AdminCourses_EditPost_NegativePriceAndInvalidThumbnail_ReturnsViewWithErrors()
     {
         var apiMock = new Mock<IPragmaApiClient>();

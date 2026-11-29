@@ -119,6 +119,10 @@ public class CoursesController : Controller
         var en = course.Translations?.FirstOrDefault(t => t.Language.Equals("en", StringComparison.OrdinalIgnoreCase));
         var ru = course.Translations?.FirstOrDefault(t => t.Language.Equals("ru", StringComparison.OrdinalIgnoreCase));
 
+        var normalizedLevel = Enum.IsDefined(course.Level) ? course.Level : CourseLevel.Beginner;
+        var normalizedDeliveryMode = Enum.IsDefined(course.DeliveryMode) ? course.DeliveryMode : DeliveryMode.SelfPaced;
+        var normalizedStatus = Enum.IsDefined(course.Status) ? course.Status : CourseStatus.Draft;
+
         var vm = new EditCourseViewModel
         {
             Id = course.Id,
@@ -133,11 +137,11 @@ public class CoursesController : Controller
             DescriptionRu = ru?.Description,
             Price = course.IsFree ? 0 : course.Price,
             IsFree = course.IsFree,
-            Level = course.Level,
+            Level = normalizedLevel,
             CategoryId = course.CategoryId,
             ThumbnailUrl = course.ThumbnailUrl,
-            Status = course.Status,
-            DeliveryMode = course.DeliveryMode,
+            Status = normalizedStatus,
+            DeliveryMode = normalizedDeliveryMode,
             IsPro = course.IsPro,
             IsPublishedOrHasActiveCohorts = isPublished || hasActiveCohorts,
             EditWarningMessage = BuildEditWarning(isPublished, hasActiveCohorts)
