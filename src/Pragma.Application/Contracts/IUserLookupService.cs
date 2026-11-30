@@ -4,7 +4,8 @@ public record UserBasicInfoDto(
     Guid Id,
     string FullName,
     string Email,
-    bool IsPro = false
+    bool IsPro = false,
+    string? AvatarUrl = null
 );
 
 public record UserNotificationPreferencesDto(

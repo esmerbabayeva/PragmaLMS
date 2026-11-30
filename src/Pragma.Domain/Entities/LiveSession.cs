@@ -25,6 +25,11 @@ public class LiveSession : BaseEntity
 
     public LiveSessionStatus Status { get; set; } = LiveSessionStatus.Scheduled;
 
+    public bool IsInstant { get; set; } = false;
+    public DateTime? StartedAtUtc { get; set; }
+    public DateTime? EndedAtUtc { get; set; }
+    public DateTime? LastHeartbeatUtc { get; set; }
+
     /// <summary>
     /// Daily.co video otağının unikal adı.
     /// </summary>

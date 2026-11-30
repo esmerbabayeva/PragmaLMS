@@ -156,7 +156,7 @@ public class LiveSessionsUnitTests
 
         // Assert
         Assert.True(result.IsFailure);
-        Assert.Equal("LiveSession.OutsideWindow", result.Error.Code);
+        Assert.Equal("LiveSession.TeacherNotJoined", result.Error.Code);
         Assert.Equal(ErrorType.Forbidden, result.Error.Type);
     }
 
@@ -180,7 +180,6 @@ public class LiveSessionsUnitTests
             Status = CohortEnrollmentStatus.Enrolled
         });
 
-        // Dərs 5 dəqiqə sonraya planlaşdırılıb ([-10 min, +90 min] pəncərəsi daxilindədir)
         var session = new LiveSession
         {
             CohortId = cohort.Id,
@@ -188,7 +187,8 @@ public class LiveSessionsUnitTests
             Title = "Aktiv Canlı Dərs",
             ScheduledStartUtc = DateTime.UtcNow.AddMinutes(5),
             DurationMinutes = 90,
-            Status = LiveSessionStatus.Scheduled,
+            Status = LiveSessionStatus.Live,
+            LastHeartbeatUtc = DateTime.UtcNow,
             MeetingUrl = "https://meet.google.com/abc-defg-hij"
         };
 
@@ -716,5 +716,149 @@ public class LiveSessionsUnitTests
             isAdmin: false);
         Assert.True(schedChangedToPast.IsFailure);
         Assert.Equal("LiveSession.Validation", schedChangedToPast.Error.Code);
+    }
+
+    [Fact]
+    public async Task StartNow_IsIdempotent_AndBypassesPastTimeValidator()
+    {
+        using var context = CreateInMemoryContext();
+        var teacherId = Guid.NewGuid();
+        var cohort = new Cohort { Name = "Qrup A", TeacherId = teacherId };
+        context.Cohorts.Add(cohort);
+        await context.SaveChangesAsync();
+
+        var providerMock = new Mock<ILiveRoomProvider>();
+        providerMock.Setup(p => p.IsEnabled).Returns(false);
+
+        var service = new LiveSessionService(
+            context,
+            new Mock<ICurrentUserService>().Object,
+            new Mock<ICourseAccessService>().Object,
+            providerMock.Object,
+            new Mock<ILogger<LiveSessionService>>().Object);
+
+        var first = await service.StartNowAsync(cohort.Id, teacherId, isAdmin: false);
+        var second = await service.StartNowAsync(cohort.Id, teacherId, isAdmin: false);
+
+        Assert.True(first.IsSuccess);
+        Assert.True(second.IsSuccess);
+        Assert.True(first.Value.IsOwner);
+        Assert.NotNull(first.Value.SessionId);
+        Assert.Equal(first.Value.SessionId, second.Value.SessionId);
+
+        var liveCount = await context.LiveSessions.CountAsync(s => s.CohortId == cohort.Id && s.Status == LiveSessionStatus.Live);
+        Assert.Equal(1, liveCount);
+    }
+
+    [Fact]
+    public async Task HeartbeatStale_MarksSessionEnded_AndEndBlocksStudentJoin()
+    {
+        using var context = CreateInMemoryContext();
+        var teacherId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        var cohort = new Cohort { Name = "Qrup Stale", TeacherId = teacherId };
+        cohort.Enrollments.Add(new CohortEnrollment { CohortId = cohort.Id, StudentId = studentId, Status = CohortEnrollmentStatus.Enrolled });
+
+        var staleHeartbeat = DateTime.UtcNow.AddSeconds(-150);
+        var staleSession = new LiveSession
+        {
+            CohortId = cohort.Id,
+            Cohort = cohort,
+            Title = "Stale Live",
+            ScheduledStartUtc = DateTime.UtcNow.AddMinutes(-10),
+            StartedAtUtc = DateTime.UtcNow.AddMinutes(-10),
+            LastHeartbeatUtc = staleHeartbeat,
+            Status = LiveSessionStatus.Live,
+            IsInstant = true,
+            MeetingUrl = "https://meet.jit.si/stale-room"
+        };
+
+        var activeSession = new LiveSession
+        {
+            CohortId = cohort.Id,
+            Cohort = cohort,
+            Title = "Active Live",
+            ScheduledStartUtc = DateTime.UtcNow.AddMinutes(-2),
+            StartedAtUtc = DateTime.UtcNow.AddMinutes(-2),
+            LastHeartbeatUtc = DateTime.UtcNow,
+            Status = LiveSessionStatus.Live,
+            IsInstant = true,
+            MeetingUrl = "https://meet.jit.si/active-room"
+        };
+
+        context.Cohorts.Add(cohort);
+        context.LiveSessions.AddRange(staleSession, activeSession);
+        await context.SaveChangesAsync();
+
+        var service = new LiveSessionService(
+            context,
+            new Mock<ICurrentUserService>().Object,
+            new Mock<ICourseAccessService>().Object,
+            new Mock<ILiveRoomProvider>().Object,
+            new Mock<ILogger<LiveSessionService>>().Object);
+
+        var staleJoin = await service.JoinLiveSessionAsync(staleSession.Id, studentId, isAdmin: false);
+        Assert.True(staleJoin.IsFailure);
+        Assert.Equal("LiveSession.Ended", staleJoin.Error.Code);
+
+        var reloadedStale = await context.LiveSessions.FindAsync(staleSession.Id);
+        Assert.Equal(LiveSessionStatus.Ended, reloadedStale!.Status);
+        Assert.Equal(staleHeartbeat, reloadedStale.EndedAtUtc);
+
+        var endRes = await service.EndLiveSessionAsync(activeSession.Id, teacherId, isAdmin: false);
+        Assert.True(endRes.IsSuccess);
+
+        var joinAfterEnd = await service.JoinLiveSessionAsync(activeSession.Id, studentId, isAdmin: false);
+        Assert.True(joinAfterEnd.IsFailure);
+        Assert.Equal("LiveSession.Ended", joinAfterEnd.Error.Code);
+    }
+
+    [Fact]
+    public async Task GroupService_PermissionMatrix_AndNoEmailLeakage()
+    {
+        using var context = CreateInMemoryContext();
+        var teacherId = Guid.NewGuid();
+        var otherTeacherId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        var droppedStudentId = Guid.NewGuid();
+        var outsiderId = Guid.NewGuid();
+        var adminId = Guid.NewGuid();
+
+        var course = new Course { Title = "C# Bootcamp", InstructorId = teacherId };
+        var cohort = new Cohort { Name = "CS-101", CourseId = course.Id, Course = course, TeacherId = teacherId };
+        cohort.Enrollments.Add(new CohortEnrollment { CohortId = cohort.Id, StudentId = studentId, Status = CohortEnrollmentStatus.Enrolled });
+        cohort.Enrollments.Add(new CohortEnrollment { CohortId = cohort.Id, StudentId = droppedStudentId, Status = CohortEnrollmentStatus.Dropped });
+
+        context.Courses.Add(course);
+        context.Cohorts.Add(cohort);
+        await context.SaveChangesAsync();
+
+        var lookupMock = new Mock<IUserLookupService>();
+        lookupMock.Setup(u => u.GetUsersByIdsAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<Guid, UserBasicInfoDto>
+            {
+                [teacherId] = new UserBasicInfoDto(teacherId, "Teacher Name", "secret-teacher@pragma.edu.az", false, "/avatars/t.png"),
+                [studentId] = new UserBasicInfoDto(studentId, "Student Name", "secret-student@pragma.edu.az", false, "/avatars/s.png")
+            });
+
+        var groupService = new GroupService(context, lookupMock.Object);
+
+        Assert.True((await groupService.GetGroupDetailAsync(cohort.Id, studentId, isAdmin: false)).IsSuccess);
+        Assert.Equal(ErrorType.Forbidden, (await groupService.GetGroupDetailAsync(cohort.Id, outsiderId, isAdmin: false)).Error.Type);
+        Assert.Equal(ErrorType.Forbidden, (await groupService.GetGroupDetailAsync(cohort.Id, droppedStudentId, isAdmin: false)).Error.Type);
+        Assert.Equal(ErrorType.Forbidden, (await groupService.GetGroupDetailAsync(cohort.Id, otherTeacherId, isAdmin: false)).Error.Type);
+
+        var adminDetail = await groupService.GetGroupDetailAsync(cohort.Id, adminId, isAdmin: true);
+        Assert.True(adminDetail.IsSuccess);
+
+        var detailJson = System.Text.Json.JsonSerializer.Serialize(adminDetail.Value);
+        Assert.DoesNotContain("secret-teacher@pragma.edu.az", detailJson);
+        Assert.DoesNotContain("secret-student@pragma.edu.az", detailJson);
+
+        var myGroups = await groupService.GetMyGroupsAsync(studentId, isAdmin: false, isTeacher: false, isInstructor: false);
+        Assert.True(myGroups.IsSuccess);
+        var myJson = System.Text.Json.JsonSerializer.Serialize(myGroups.Value);
+        Assert.DoesNotContain("secret-teacher@pragma.edu.az", myJson);
+        Assert.DoesNotContain("secret-student@pragma.edu.az", myJson);
     }
 }

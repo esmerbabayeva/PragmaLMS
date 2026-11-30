@@ -250,6 +250,7 @@ public class Batch1SecurityAndIntegrityTests
             ScheduledStartUtc = DateTime.UtcNow.AddMinutes(-120),
             DurationMinutes = 60,
             Status = LiveSessionStatus.Live,
+            LastHeartbeatUtc = DateTime.UtcNow.AddMinutes(-10),
             MeetingUrl = "https://meet.jit.si/pragma-past"
         };
         var activeSession = new LiveSession

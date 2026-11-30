@@ -46,7 +46,8 @@ public class Batch2Stage7And8Tests
             Title = "Jitsi Live",
             ScheduledStartUtc = DateTime.UtcNow.AddMinutes(-2),
             DurationMinutes = 60,
-            Status = LiveSessionStatus.Scheduled,
+            Status = LiveSessionStatus.Live,
+            LastHeartbeatUtc = DateTime.UtcNow,
             RoomName = "pragma-jitsi-room-123",
             MeetingUrl = "https://meet.jit.si/pragma-jitsi-room-123"
         };

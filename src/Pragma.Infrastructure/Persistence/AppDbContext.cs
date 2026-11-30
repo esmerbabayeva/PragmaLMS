@@ -420,6 +420,10 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
 
             entity.HasIndex(ls => ls.CohortId);
             entity.HasIndex(ls => ls.ScheduledStartUtc);
+            entity.HasIndex(ls => ls.CohortId)
+                  .IsUnique()
+                  .HasFilter("[Status] = 2 AND [IsDeleted] = 0")
+                  .HasDatabaseName("IX_LiveSessions_CohortId_ActiveLive");
         });
 
         // 5. Global Query Filters (Soft delete)

@@ -184,7 +184,8 @@ process.stdout.write(JSON.stringify({{ mTitle, lTitle }}));
             Title = "Live Now Session",
             ScheduledStartUtc = DateTime.UtcNow.AddMinutes(-5),
             DurationMinutes = 90,
-            Status = LiveSessionStatus.Scheduled,
+            Status = LiveSessionStatus.Live,
+            LastHeartbeatUtc = DateTime.UtcNow,
             MeetingUrl = "https://meet.jit.si/live"
         };
         var futureSession = new LiveSession

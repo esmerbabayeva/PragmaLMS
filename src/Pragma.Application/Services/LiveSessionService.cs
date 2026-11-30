@@ -103,6 +103,9 @@ public class LiveSessionService : ILiveSessionService
             return Result<IReadOnlyList<LiveSessionDetailDto>>.Success(Array.Empty<LiveSessionDetailDto>());
         }
 
+        var now = DateTime.UtcNow;
+        await MarkStaleLiveSessionsAsEndedAsync(null, now, ct);
+
         var sessions = await _context.LiveSessions
             .AsNoTracking()
             .Include(s => s.Cohort)
@@ -110,7 +113,6 @@ public class LiveSessionService : ILiveSessionService
             .OrderBy(s => s.ScheduledStartUtc)
             .ToListAsync(ct);
 
-        var now = DateTime.UtcNow;
         var resultList = sessions
             .Select(s => MapToDetailDto(s, s.Cohort?.Name ?? string.Empty, isOwner: false, now))
             .Where(d => d.Status == LiveSessionStatus.Scheduled || d.Status == LiveSessionStatus.Live)
@@ -140,13 +142,15 @@ public class LiveSessionService : ILiveSessionService
         if (!isAdmin && !isTeacher && !isEnrolled)
             return Result<IReadOnlyList<LiveSessionDetailDto>>.Failure(Error.Forbidden("Bu qrupun dərslərini görmək icazəniz yoxdur."));
 
+        var now = DateTime.UtcNow;
+        await MarkStaleLiveSessionsAsEndedAsync(cohortId, now, ct);
+
         var sessions = await _context.LiveSessions
             .AsNoTracking()
             .Where(s => s.CohortId == cohortId && !s.IsDeleted)
             .OrderBy(s => s.ScheduledStartUtc)
             .ToListAsync(ct);
 
-        var now = DateTime.UtcNow;
         var isOwner = isAdmin || isTeacher;
         var resultList = sessions.Select(s => MapToDetailDto(s, cohort.Name, isOwner, now)).ToList();
 
@@ -156,11 +160,9 @@ public class LiveSessionService : ILiveSessionService
     private static LiveSessionDetailDto MapToDetailDto(LiveSession s, string cohortName, bool isOwner, DateTime now)
     {
         var effectiveStatus = ResolveEffectiveStatus(s, now);
-        var windowStart = s.ScheduledStartUtc.AddMinutes(-10);
-        var windowEnd = s.ScheduledStartUtc.AddMinutes(s.DurationMinutes);
         var isJoinable = effectiveStatus != LiveSessionStatus.Cancelled
             && effectiveStatus != LiveSessionStatus.Ended
-            && (isOwner || (now >= windowStart && now <= windowEnd));
+            && (isOwner || effectiveStatus == LiveSessionStatus.Live);
 
         var hasRecording = !string.IsNullOrWhiteSpace(s.RecordingId) || !string.IsNullOrWhiteSpace(s.RecordingUrl);
 
@@ -205,11 +207,10 @@ public class LiveSessionService : ILiveSessionService
             return Result<LiveSessionDetailDto>.Failure(Error.Forbidden("Bu dərsi görmək icazəniz yoxdur."));
 
         var now = DateTime.UtcNow;
+        await MarkStaleLiveSessionsAsEndedAsync(session.CohortId, now, ct);
         var effectiveStatus = ResolveEffectiveStatus(session, now);
-        var windowStart = session.ScheduledStartUtc.AddMinutes(-10);
-        var windowEnd = session.ScheduledStartUtc.AddMinutes(session.DurationMinutes);
         bool isJoinable = (effectiveStatus != LiveSessionStatus.Cancelled && effectiveStatus != LiveSessionStatus.Ended) &&
-            ((isAdmin || isTeacher) || (now >= windowStart && now <= windowEnd));
+            (isAdmin || isTeacher || effectiveStatus == LiveSessionStatus.Live);
 
         var hasRecording = !string.IsNullOrWhiteSpace(session.RecordingId) || !string.IsNullOrWhiteSpace(session.RecordingUrl);
 
@@ -238,19 +239,53 @@ public class LiveSessionService : ILiveSessionService
             return LiveSessionStatus.Cancelled;
         }
 
-        var sessionEnd = session.ScheduledStartUtc.AddMinutes(session.DurationMinutes);
-        if (session.Status == LiveSessionStatus.Ended || nowUtc > sessionEnd)
+        if (session.Status == LiveSessionStatus.Ended)
         {
             return LiveSessionStatus.Ended;
         }
 
-        var windowStart = session.ScheduledStartUtc.AddMinutes(-10);
-        if (session.Status == LiveSessionStatus.Live || (nowUtc >= windowStart && nowUtc <= sessionEnd))
+        if (session.Status == LiveSessionStatus.Live)
         {
+            if (session.LastHeartbeatUtc.HasValue && session.LastHeartbeatUtc.Value < nowUtc.AddSeconds(-120))
+            {
+                return LiveSessionStatus.Ended;
+            }
             return LiveSessionStatus.Live;
         }
 
+        if (!session.IsInstant && nowUtc > session.ScheduledStartUtc.AddMinutes(session.DurationMinutes))
+        {
+            return LiveSessionStatus.Ended;
+        }
+
         return LiveSessionStatus.Scheduled;
+    }
+
+    private async Task MarkStaleLiveSessionsAsEndedAsync(Guid? cohortId, DateTime nowUtc, CancellationToken ct)
+    {
+        var staleThreshold = nowUtc.AddSeconds(-120);
+        var query = _context.LiveSessions
+            .Where(s => s.Status == LiveSessionStatus.Live
+                && !s.IsDeleted
+                && s.LastHeartbeatUtc.HasValue
+                && s.LastHeartbeatUtc.Value < staleThreshold);
+
+        if (cohortId.HasValue)
+        {
+            query = query.Where(s => s.CohortId == cohortId.Value);
+        }
+
+        var staleSessions = await query.ToListAsync(ct);
+        if (staleSessions.Count == 0)
+            return;
+
+        foreach (var stale in staleSessions)
+        {
+            stale.Status = LiveSessionStatus.Ended;
+            stale.EndedAtUtc = stale.LastHeartbeatUtc;
+        }
+
+        await _context.SaveChangesAsync(ct);
     }
 
     public async Task<Result<Guid>> CreateLiveSessionAsync(
@@ -464,6 +499,9 @@ public class LiveSessionService : ILiveSessionService
         if (session == null || session.Cohort == null)
             return Result<JoinLiveSessionResponseDto>.Failure(Error.NotFound("Canlı dərs tapılmadı."));
 
+        var now = DateTime.UtcNow;
+        await MarkStaleLiveSessionsAsEndedAsync(session.CohortId, now, ct);
+
         if (session.Status == LiveSessionStatus.Cancelled)
             return Result<JoinLiveSessionResponseDto>.Failure(Error.Failure("LiveSession.Cancelled", "Bu dərs ləğv edilib."));
 
@@ -472,13 +510,6 @@ public class LiveSessionService : ILiveSessionService
 
         var isTeacher = session.Cohort.TeacherId == currentUserId;
         var isOwner = isAdmin || isTeacher;
-
-        var now = DateTime.UtcNow;
-        var sessionEnd = session.ScheduledStartUtc.AddMinutes(session.DurationMinutes);
-        if (now > sessionEnd)
-        {
-            return Result<JoinLiveSessionResponseDto>.Failure(Error.Forbidden("LiveSession.Ended", "Bu dərsin vaxtı bitib."));
-        }
 
         if (!isOwner)
         {
@@ -489,26 +520,44 @@ public class LiveSessionService : ILiveSessionService
             if (!isEnrolled)
                 return Result<JoinLiveSessionResponseDto>.Failure(Error.Forbidden("Bu qrupa daxil deyilsiniz və ya qrupdan xaric edilmisiniz."));
 
-            var windowStart = session.ScheduledStartUtc.AddMinutes(-10);
-            if (now < windowStart)
+            if (session.Status != LiveSessionStatus.Live)
             {
-                return Result<JoinLiveSessionResponseDto>.Failure(Error.Forbidden("LiveSession.OutsideWindow",
-                    "Dərsə yalnız başlamazdan 10 dəqiqə əvvəl və dərs müddətində qoşula bilərsiniz."));
+                return Result<JoinLiveSessionResponseDto>.Failure(Error.Forbidden("LiveSession.TeacherNotJoined",
+                    "Müəllim hələ dərsə qoşulmayıb."));
             }
         }
         else
         {
-            var teacherWindowStart = session.ScheduledStartUtc.AddMinutes(-60);
-            if (now < teacherWindowStart)
+            if (session.Status == LiveSessionStatus.Scheduled)
             {
-                return Result<JoinLiveSessionResponseDto>.Failure(Error.Forbidden("LiveSession.OutsideWindow",
-                    "Müəllim dərsin otağına yalnız başlamazdan 60 dəqiqə əvvəl və dərs müddətində daxil ola bilər."));
+                var hasOtherLive = await _context.LiveSessions
+                    .AnyAsync(s => s.CohortId == session.CohortId && s.Id != session.Id && s.Status == LiveSessionStatus.Live && !s.IsDeleted, ct);
+                if (hasOtherLive)
+                {
+                    return Result<JoinLiveSessionResponseDto>.Failure(Error.Conflict("LiveSession.AlreadyLiveInCohort",
+                        "Bu qrupda artıq aktiv canlı dərs mövcuddur."));
+                }
+
+                session.Status = LiveSessionStatus.Live;
+                session.StartedAtUtc ??= now;
+                session.LastHeartbeatUtc = now;
+                await _context.SaveChangesAsync(ct);
             }
         }
 
+        return await BuildJoinResponseAsync(session, currentUserId, isOwner, ct);
+    }
+
+    private async Task<Result<JoinLiveSessionResponseDto>> BuildJoinResponseAsync(
+        LiveSession session,
+        Guid currentUserId,
+        bool isOwner,
+        CancellationToken ct)
+    {
         if (!string.IsNullOrWhiteSpace(session.RoomName) && _liveRoomProvider.IsEnabled && _liveRoomProvider.SupportsPrebuiltEmbed)
         {
-            var tokenExp = session.ScheduledStartUtc.AddMinutes(session.DurationMinutes + 60);
+            var baseTime = session.StartedAtUtc ?? session.ScheduledStartUtc;
+            var tokenExp = baseTime.AddMinutes(session.DurationMinutes + 60);
             LiveMeetingParticipant? participant = null;
             if (_userLookupService != null)
             {
@@ -531,12 +580,6 @@ public class LiveSessionService : ILiveSessionService
 
             if (tokenResult.IsSuccess)
             {
-                if (session.Status == LiveSessionStatus.Scheduled)
-                {
-                    session.Status = LiveSessionStatus.Live;
-                    await _context.SaveChangesAsync(ct);
-                }
-
                 if (string.Equals(tokenResult.Value.Provider, "JaaS", StringComparison.OrdinalIgnoreCase))
                 {
                     return Result<JoinLiveSessionResponseDto>.Success(new JoinLiveSessionResponseDto(
@@ -548,7 +591,8 @@ public class LiveSessionService : ILiveSessionService
                         Provider: tokenResult.Value.Provider,
                         Domain: tokenResult.Value.Domain,
                         RoomName: tokenResult.Value.RoomName,
-                        AppId: tokenResult.Value.AppId
+                        AppId: tokenResult.Value.AppId,
+                        SessionId: session.Id
                     ));
                 }
 
@@ -562,7 +606,8 @@ public class LiveSessionService : ILiveSessionService
                     MeetingUrl: prebuiltMeetingUrl,
                     IsDailyPrebuilt: true,
                     IsOwner: isOwner,
-                    ValidUntilUtc: tokenExp
+                    ValidUntilUtc: tokenExp,
+                    SessionId: session.Id
                 ));
             }
 
@@ -575,18 +620,228 @@ public class LiveSessionService : ILiveSessionService
                 "Dərs üçün qoşulma linki mövcud deyil."));
         }
 
-        if (session.Status == LiveSessionStatus.Scheduled)
-        {
-            session.Status = LiveSessionStatus.Live;
-            await _context.SaveChangesAsync(ct);
-        }
-
         return Result<JoinLiveSessionResponseDto>.Success(new JoinLiveSessionResponseDto(
             Token: null,
             MeetingUrl: session.MeetingUrl,
             IsDailyPrebuilt: false,
             IsOwner: isOwner,
-            ValidUntilUtc: null
+            ValidUntilUtc: null,
+            SessionId: session.Id
+        ));
+    }
+
+    public async Task<Result<JoinLiveSessionResponseDto>> StartNowAsync(
+        Guid cohortId,
+        Guid currentUserId,
+        bool isAdmin,
+        CancellationToken ct = default)
+    {
+        var cohort = await _context.Cohorts
+            .FirstOrDefaultAsync(c => c.Id == cohortId && !c.IsDeleted, ct);
+
+        if (cohort == null)
+            return Result<JoinLiveSessionResponseDto>.Failure(Error.NotFound("Kohort tapılmadı."));
+
+        if (!isAdmin && cohort.TeacherId != currentUserId)
+            return Result<JoinLiveSessionResponseDto>.Failure(Error.Forbidden("Canlı dərsi yalnız kohortun müəllimi və ya admin başlada bilər."));
+
+        var now = DateTime.UtcNow;
+        await MarkStaleLiveSessionsAsEndedAsync(cohortId, now, ct);
+
+        var existingLive = await _context.LiveSessions
+            .FirstOrDefaultAsync(s => s.CohortId == cohortId && s.Status == LiveSessionStatus.Live && !s.IsDeleted, ct);
+
+        if (existingLive != null)
+        {
+            existingLive.LastHeartbeatUtc = now;
+            await _context.SaveChangesAsync(ct);
+            return await BuildJoinResponseAsync(existingLive, currentUserId, isOwner: true, ct);
+        }
+
+        string roomName = $"pragma-instant-{cohort.Id.ToString()[..8]}-{now.Ticks}";
+        string meetingUrl = $"https://meet.jit.si/{roomName}";
+
+        if (_liveRoomProvider.IsEnabled)
+        {
+            var expireAt = now.AddMinutes(90 + 180);
+            var roomResult = await _liveRoomProvider.CreateRoomAsync(roomName, expireAt, ct);
+            if (!roomResult.IsSuccess)
+            {
+                return Result<JoinLiveSessionResponseDto>.Failure(Error.Failure("LiveSession.RoomCreationFailed",
+                    $"Canlı dərs otağı yaradıla bilmədi: {roomResult.Error.Message}"));
+            }
+            roomName = roomResult.Value.RoomName;
+            meetingUrl = roomResult.Value.Url;
+        }
+
+        var session = new LiveSession
+        {
+            CohortId = cohortId,
+            Title = $"{cohort.Name} · {now:dd.MM.yyyy}",
+            ScheduledStartUtc = now,
+            DurationMinutes = 90,
+            Status = LiveSessionStatus.Live,
+            IsInstant = true,
+            StartedAtUtc = now,
+            LastHeartbeatUtc = now,
+            RoomName = roomName,
+            MeetingUrl = meetingUrl
+        };
+
+        _context.LiveSessions.Add(session);
+
+        try
+        {
+            await _context.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException)
+        {
+            _context.LiveSessions.Remove(session);
+            var concurrentLive = await _context.LiveSessions
+                .FirstOrDefaultAsync(s => s.CohortId == cohortId && s.Status == LiveSessionStatus.Live && !s.IsDeleted, ct);
+            if (concurrentLive != null)
+            {
+                return await BuildJoinResponseAsync(concurrentLive, currentUserId, isOwner: true, ct);
+            }
+            throw;
+        }
+
+        return await BuildJoinResponseAsync(session, currentUserId, isOwner: true, ct);
+    }
+
+    public async Task<Result> StartLiveSessionAsync(
+        Guid id,
+        Guid currentUserId,
+        bool isAdmin,
+        CancellationToken ct = default)
+    {
+        var session = await _context.LiveSessions
+            .Include(s => s.Cohort)
+            .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted, ct);
+
+        if (session == null || session.Cohort == null)
+            return Result.Failure(Error.NotFound("Canlı dərs tapılmadı."));
+
+        if (!isAdmin && session.Cohort.TeacherId != currentUserId)
+            return Result.Failure(Error.Forbidden("Dərsi yalnız qrupun müəllimi və ya admin başlada bilər."));
+
+        var now = DateTime.UtcNow;
+        await MarkStaleLiveSessionsAsEndedAsync(session.CohortId, now, ct);
+
+        if (session.Status == LiveSessionStatus.Ended || session.Status == LiveSessionStatus.Cancelled)
+            return Result.Failure(Error.Validation("LiveSession.InvalidStatus", "Bitmiş və ya ləğv edilmiş dərs başladıla bilməz."));
+
+        if (session.Status == LiveSessionStatus.Live)
+            return Result.Success();
+
+        var hasOtherLive = await _context.LiveSessions
+            .AnyAsync(s => s.CohortId == session.CohortId && s.Id != id && s.Status == LiveSessionStatus.Live && !s.IsDeleted, ct);
+
+        if (hasOtherLive)
+            return Result.Failure(Error.Conflict("LiveSession.AlreadyLiveInCohort", "Bu qrupda artıq aktiv canlı dərs mövcuddur."));
+
+        session.Status = LiveSessionStatus.Live;
+        session.StartedAtUtc ??= now;
+        session.LastHeartbeatUtc = now;
+
+        await _context.SaveChangesAsync(ct);
+        return Result.Success();
+    }
+
+    public async Task<Result> HeartbeatAsync(
+        Guid id,
+        Guid currentUserId,
+        bool isAdmin,
+        CancellationToken ct = default)
+    {
+        var session = await _context.LiveSessions
+            .Include(s => s.Cohort)
+            .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted, ct);
+
+        if (session == null || session.Cohort == null)
+            return Result.Failure(Error.NotFound("Canlı dərs tapılmadı."));
+
+        if (!isAdmin && session.Cohort.TeacherId != currentUserId)
+            return Result.Failure(Error.Forbidden("Heartbeat yalnız qrupun müəllimi və ya admin tərəfindən göndərilə bilər."));
+
+        if (session.Status != LiveSessionStatus.Live)
+            return Result.Failure(Error.Validation("LiveSession.NotLive", "Yalnız aktiv canlı dərs üçün heartbeat göndərilə bilər."));
+
+        session.LastHeartbeatUtc = DateTime.UtcNow;
+        await _context.SaveChangesAsync(ct);
+        return Result.Success();
+    }
+
+    public async Task<Result> EndLiveSessionAsync(
+        Guid id,
+        Guid currentUserId,
+        bool isAdmin,
+        CancellationToken ct = default)
+    {
+        var session = await _context.LiveSessions
+            .Include(s => s.Cohort)
+            .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted, ct);
+
+        if (session == null || session.Cohort == null)
+            return Result.Failure(Error.NotFound("Canlı dərs tapılmadı."));
+
+        if (!isAdmin && session.Cohort.TeacherId != currentUserId)
+            return Result.Failure(Error.Forbidden("Dərsi yalnız qrupun müəllimi və ya admin bitirə bilər."));
+
+        if (session.Status == LiveSessionStatus.Ended)
+            return Result.Success();
+
+        if (session.Status == LiveSessionStatus.Cancelled)
+            return Result.Failure(Error.Validation("LiveSession.Cancelled", "Ləğv edilmiş dərs bitirilə bilməz."));
+
+        session.Status = LiveSessionStatus.Ended;
+        session.EndedAtUtc = DateTime.UtcNow;
+        await _context.SaveChangesAsync(ct);
+        return Result.Success();
+    }
+
+    public async Task<Result<CohortLiveStatusDto>> GetCohortLiveStatusAsync(
+        Guid cohortId,
+        Guid currentUserId,
+        bool isAdmin,
+        CancellationToken ct = default)
+    {
+        var cohort = await _context.Cohorts
+            .AsNoTracking()
+            .FirstOrDefaultAsync(c => c.Id == cohortId && !c.IsDeleted, ct);
+
+        if (cohort == null)
+            return Result<CohortLiveStatusDto>.Failure(Error.NotFound("Kohort tapılmadı."));
+
+        var isTeacher = cohort.TeacherId == currentUserId;
+        var isEnrolled = !isAdmin && !isTeacher && await _context.CohortEnrollments
+            .AsNoTracking()
+            .AnyAsync(ce => ce.CohortId == cohortId && ce.StudentId == currentUserId && ce.Status != CohortEnrollmentStatus.Dropped && !ce.IsDeleted, ct);
+
+        if (!isAdmin && !isTeacher && !isEnrolled)
+            return Result<CohortLiveStatusDto>.Failure(Error.Forbidden("Bu qrupun canlı vəziyyətini görmək icazəniz yoxdur."));
+
+        var now = DateTime.UtcNow;
+        await MarkStaleLiveSessionsAsEndedAsync(cohortId, now, ct);
+
+        var activeLive = await _context.LiveSessions
+            .AsNoTracking()
+            .Where(s => s.CohortId == cohortId && s.Status == LiveSessionStatus.Live && !s.IsDeleted)
+            .Select(s => new { s.Id, s.StartedAtUtc })
+            .FirstOrDefaultAsync(ct);
+
+        string? teacherName = null;
+        if (activeLive != null && _userLookupService != null)
+        {
+            var teacher = await _userLookupService.GetUserByIdAsync(cohort.TeacherId, ct);
+            teacherName = teacher?.FullName;
+        }
+
+        return Result<CohortLiveStatusDto>.Success(new CohortLiveStatusDto(
+            IsLive: activeLive != null,
+            SessionId: activeLive?.Id,
+            StartedAtUtc: activeLive?.StartedAtUtc,
+            TeacherName: teacherName
         ));
     }
 

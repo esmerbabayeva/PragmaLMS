@@ -68,4 +68,34 @@ public interface ILiveSessionService
         Guid currentUserId,
         bool isAdmin,
         CancellationToken ct = default);
+
+    Task<Result<JoinLiveSessionResponseDto>> StartNowAsync(
+        Guid cohortId,
+        Guid currentUserId,
+        bool isAdmin,
+        CancellationToken ct = default);
+
+    Task<Result> StartLiveSessionAsync(
+        Guid id,
+        Guid currentUserId,
+        bool isAdmin,
+        CancellationToken ct = default);
+
+    Task<Result> HeartbeatAsync(
+        Guid id,
+        Guid currentUserId,
+        bool isAdmin,
+        CancellationToken ct = default);
+
+    Task<Result> EndLiveSessionAsync(
+        Guid id,
+        Guid currentUserId,
+        bool isAdmin,
+        CancellationToken ct = default);
+
+    Task<Result<CohortLiveStatusDto>> GetCohortLiveStatusAsync(
+        Guid cohortId,
+        Guid currentUserId,
+        bool isAdmin,
+        CancellationToken ct = default);
 }

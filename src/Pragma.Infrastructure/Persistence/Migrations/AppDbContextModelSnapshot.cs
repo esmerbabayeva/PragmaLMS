@@ -1362,8 +1362,17 @@ namespace Pragma.Infrastructure.Persistence.Migrations
                     b.Property<int>("DurationMinutes")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("EndedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
+
+                    b.Property<bool>("IsInstant")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("LastHeartbeatUtc")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("MeetingUrl")
                         .HasMaxLength(1000)
@@ -1389,6 +1398,9 @@ namespace Pragma.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("ScheduledStartUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("StartedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
@@ -1402,7 +1414,10 @@ namespace Pragma.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CohortId");
+                    b.HasIndex("CohortId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_LiveSessions_CohortId_ActiveLive")
+                        .HasFilter("[Status] = 2 AND [IsDeleted] = 0");
 
                     b.HasIndex("ScheduledStartUtc");
 

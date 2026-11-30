@@ -53,7 +53,15 @@ public record JoinLiveSessionResponseDto(
     string? Provider = null,
     string? Domain = null,
     string? RoomName = null,
-    string? AppId = null
+    string? AppId = null,
+    Guid? SessionId = null
+);
+
+public record CohortLiveStatusDto(
+    bool IsLive,
+    Guid? SessionId,
+    DateTime? StartedAtUtc,
+    string? TeacherName
 );
 
 public record LiveSessionPlaybackDto(

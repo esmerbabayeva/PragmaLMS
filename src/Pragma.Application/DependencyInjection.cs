@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.AddScoped<IGamificationService, GamificationService>();
         services.AddScoped<IAiMentorService, AiMentorService>();
         services.AddScoped<ILiveSessionService, LiveSessionService>();
+        services.AddScoped<IGroupService, GroupService>();
         services.AddScoped<IGradebookService, GradebookService>();
         services.AddScoped<ITeacherService, TeacherService>();
         services.AddScoped<ICertificateEligibilityPolicy, CertificateEligibilityPolicy>();

@@ -159,10 +159,10 @@ public class LiveSessionsIntegrationTests : IClassFixture<CustomWebApplicationFa
 
         var response = await _client.SendAsync(request);
 
-        // 4. 403 Forbidden qaytarmalıdır (pəncərədən kənardadır)
+        // 4. 403 Forbidden qaytarmalıdır (müəllim hələ dərsə qoşulmayıb)
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         var body = await response.Content.ReadAsStringAsync();
-        body.Should().Contain("LiveSession.OutsideWindow");
+        body.Should().Contain("LiveSession.TeacherNotJoined");
     }
 
     [Fact]
@@ -405,5 +405,79 @@ public class LiveSessionsIntegrationTests : IClassFixture<CustomWebApplicationFa
         sessions.Should().NotContain(s => s.Id == droppedSessionId);
         sessions.Should().NotContain(s => s.Id == otherCohortSessionId);
         sessions.Should().NotContain(s => s.Id == endedSessionId);
+    }
+
+    [Fact]
+    public async Task LiveSession_StartNow_Heartbeat_LiveStatus_End_AndGroupsEndpoints_WorkEndToEnd()
+    {
+        var (cohortId, _) = await SeedCohortAndLiveSessionAsync(DateTime.UtcNow.AddHours(3));
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<IAppDbContext>();
+            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var student = await userManager.FindByEmailAsync("student@pragma.edu.az");
+            student.Should().NotBeNull();
+            if (!await context.CohortEnrollments.AnyAsync(ce => ce.CohortId == cohortId && ce.StudentId == student!.Id))
+            {
+                context.CohortEnrollments.Add(new CohortEnrollment
+                {
+                    CohortId = cohortId,
+                    StudentId = student!.Id,
+                    Status = CohortEnrollmentStatus.Enrolled
+                });
+                await context.SaveChangesAsync();
+            }
+        }
+
+        var teacherToken = await LoginAsync("teacher@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
+        var studentToken = await LoginAsync("student@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
+
+        // 1. Teacher start-now (idempotent)
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", teacherToken);
+        var start1 = await _client.PostAsync($"/api/live-sessions/groups/{cohortId}/start-now", null);
+        start1.StatusCode.Should().Be(HttpStatusCode.OK);
+        var join1 = await start1.Content.ReadFromJsonAsync<JoinLiveSessionResponseDto>();
+        join1.Should().NotBeNull();
+        join1!.IsOwner.Should().BeTrue();
+        join1.SessionId.Should().NotBeNull();
+
+        var start2 = await _client.PostAsync($"/api/live-sessions/groups/{cohortId}/start-now", null);
+        start2.StatusCode.Should().Be(HttpStatusCode.OK);
+        var join2 = await start2.Content.ReadFromJsonAsync<JoinLiveSessionResponseDto>();
+        join2!.SessionId.Should().Be(join1.SessionId);
+
+        // 2. Heartbeat
+        var hbRes = await _client.PostAsync($"/api/live-sessions/{join1.SessionId}/heartbeat", null);
+        hbRes.StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        // 3. Student live-status & join & groups/my & groups/{id} (no email leak)
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", studentToken);
+        var statusRes = await _client.GetAsync($"/api/live-sessions/groups/{cohortId}/live-status");
+        statusRes.StatusCode.Should().Be(HttpStatusCode.OK);
+        var liveStatus = await statusRes.Content.ReadFromJsonAsync<CohortLiveStatusDto>();
+        liveStatus!.IsLive.Should().BeTrue();
+        liveStatus.SessionId.Should().Be(join1.SessionId);
+
+        var studentJoin = await _client.PostAsync($"/api/live-sessions/{join1.SessionId}/join", null);
+        studentJoin.StatusCode.Should().Be(HttpStatusCode.OK);
+        var studentJoinDto = await studentJoin.Content.ReadFromJsonAsync<JoinLiveSessionResponseDto>();
+        studentJoinDto!.IsOwner.Should().BeFalse();
+
+        var myGroupsRes = await _client.GetAsync("/api/groups/my");
+        myGroupsRes.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await myGroupsRes.Content.ReadAsStringAsync()).Should().NotContain("@pragma.edu.az");
+
+        var groupDetailRes = await _client.GetAsync($"/api/groups/{cohortId}");
+        groupDetailRes.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await groupDetailRes.Content.ReadAsStringAsync()).Should().NotContain("@pragma.edu.az");
+
+        // 4. Teacher ends session -> student cannot join
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", teacherToken);
+        var endRes = await _client.PostAsync($"/api/live-sessions/{join1.SessionId}/end", null);
+        endRes.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", studentToken);
+        var joinAfterEnd = await _client.PostAsync($"/api/live-sessions/{join1.SessionId}/join", null);
+        joinAfterEnd.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 }

@@ -175,4 +175,78 @@ public class LiveSessionsController : BaseApiController
         var result = await _liveSessionService.GetPlaybackUrlAsync(id, currentUserId.Value, isAdmin, ct);
         return HandleResult(result);
     }
+
+    /// <summary>
+    /// Qrup üçün dərhal (planlanmamış) canlı dərs otağı başladır və qoşulma tokenini qaytarır (Müəllim/Admin).
+    /// </summary>
+    [Authorize(Roles = $"{UserRoles.Admin},{UserRoles.Teacher},{UserRoles.Instructor}")]
+    [HttpPost("groups/{cohortId:guid}/start-now")]
+    public async Task<ActionResult<JoinLiveSessionResponseDto>> StartNow(Guid cohortId, CancellationToken ct)
+    {
+        var currentUserId = _currentUserService.UserId;
+        if (!currentUserId.HasValue) return Unauthorized();
+
+        var isAdmin = _currentUserService.IsInRole(UserRoles.Admin);
+        var result = await _liveSessionService.StartNowAsync(cohortId, currentUserId.Value, isAdmin, ct);
+        return HandleResult(result);
+    }
+
+    /// <summary>
+    /// Planlaşdırılmış canlı dərsi istənilən vaxt başladır (Müəllim/Admin).
+    /// </summary>
+    [Authorize(Roles = $"{UserRoles.Admin},{UserRoles.Teacher},{UserRoles.Instructor}")]
+    [HttpPost("{id:guid}/start")]
+    public async Task<ActionResult> StartLiveSession(Guid id, CancellationToken ct)
+    {
+        var currentUserId = _currentUserService.UserId;
+        if (!currentUserId.HasValue) return Unauthorized();
+
+        var isAdmin = _currentUserService.IsInRole(UserRoles.Admin);
+        var result = await _liveSessionService.StartLiveSessionAsync(id, currentUserId.Value, isAdmin, ct);
+        return HandleResult(result);
+    }
+
+    /// <summary>
+    /// Aktiv canlı dərs üçün müəllim heartbeat siqnalını yeniləyir.
+    /// </summary>
+    [Authorize(Roles = $"{UserRoles.Admin},{UserRoles.Teacher},{UserRoles.Instructor}")]
+    [HttpPost("{id:guid}/heartbeat")]
+    public async Task<ActionResult> Heartbeat(Guid id, CancellationToken ct)
+    {
+        var currentUserId = _currentUserService.UserId;
+        if (!currentUserId.HasValue) return Unauthorized();
+
+        var isAdmin = _currentUserService.IsInRole(UserRoles.Admin);
+        var result = await _liveSessionService.HeartbeatAsync(id, currentUserId.Value, isAdmin, ct);
+        return result.IsSuccess ? NoContent() : HandleResult(result);
+    }
+
+    /// <summary>
+    /// Aktiv canlı dərsi bitirir (Müəllim/Admin).
+    /// </summary>
+    [Authorize(Roles = $"{UserRoles.Admin},{UserRoles.Teacher},{UserRoles.Instructor}")]
+    [HttpPost("{id:guid}/end")]
+    public async Task<ActionResult> EndLiveSession(Guid id, CancellationToken ct)
+    {
+        var currentUserId = _currentUserService.UserId;
+        if (!currentUserId.HasValue) return Unauthorized();
+
+        var isAdmin = _currentUserService.IsInRole(UserRoles.Admin);
+        var result = await _liveSessionService.EndLiveSessionAsync(id, currentUserId.Value, isAdmin, ct);
+        return HandleResult(result);
+    }
+
+    /// <summary>
+    /// Qrupun hazırkı canlı dərs vəziyyətini qaytarır (Kohort üzvləri).
+    /// </summary>
+    [HttpGet("groups/{cohortId:guid}/live-status")]
+    public async Task<ActionResult<CohortLiveStatusDto>> GetCohortLiveStatus(Guid cohortId, CancellationToken ct)
+    {
+        var currentUserId = _currentUserService.UserId;
+        if (!currentUserId.HasValue) return Unauthorized();
+
+        var isAdmin = _currentUserService.IsInRole(UserRoles.Admin);
+        var result = await _liveSessionService.GetCohortLiveStatusAsync(cohortId, currentUserId.Value, isAdmin, ct);
+        return HandleResult(result);
+    }
 }
