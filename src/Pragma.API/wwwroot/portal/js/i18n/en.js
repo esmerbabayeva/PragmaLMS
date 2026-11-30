@@ -833,7 +833,21 @@ window.PragmaI18n.en = {
     group_leave_confirm: "Are you sure you want to leave the call?",
     err_teacher_not_joined: "The teacher has not joined the lesson yet.",
     err_live_ended: "This live lesson has already ended.",
-    err_live_cancelled: "This live lesson has been cancelled."
+    err_live_cancelled: "This live lesson has been cancelled.",
+    group_tab_announcements_empty: "No announcements for this group yet",
+    group_sessions_upcoming: "Upcoming sessions",
+    group_sessions_past: "Past sessions",
+    group_sessions_empty: "No scheduled sessions",
+    group_plan_session: "Schedule session",
+    group_start_scheduled_now: "Start now",
+    group_role_teacher: "Teacher",
+    group_role_student: "Student",
+    group_fullscreen: "Fullscreen",
+    group_live_leave_note: "If you do not return within 2 minutes after leaving, the session will end automatically",
+    err_already_live: "There is already an active live session in this group",
+    group_back: "Back",
+    group_not_found: "Group not found or you do not have access",
+    groups_retry: "Try again"
 };
 
 window.PragmaBadgeI18n = window.PragmaBadgeI18n || {};

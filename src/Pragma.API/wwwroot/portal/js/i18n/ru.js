@@ -833,7 +833,21 @@ window.PragmaI18n.ru = {
     group_leave_confirm: "Вы уверены, что хотите выйти из звонка?",
     err_teacher_not_joined: "Преподаватель ещё не присоединился к уроку.",
     err_live_ended: "Этот онлайн-урок уже завершён.",
-    err_live_cancelled: "Этот онлайн-урок отменён."
+    err_live_cancelled: "Этот онлайн-урок отменён.",
+    group_tab_announcements_empty: "Для этой группы пока нет объявлений",
+    group_sessions_upcoming: "Предстоящие уроки",
+    group_sessions_past: "Прошедшие уроки",
+    group_sessions_empty: "Нет запланированных уроков",
+    group_plan_session: "Запланировать урок",
+    group_start_scheduled_now: "Начать сейчас",
+    group_role_teacher: "Преподаватель",
+    group_role_student: "Студент",
+    group_fullscreen: "На весь экран",
+    group_live_leave_note: "Если вы не вернётесь в течение 2 минут после выхода, урок завершится автоматически",
+    err_already_live: "В этой группе уже идёт онлайн-урок",
+    group_back: "Назад",
+    group_not_found: "Группа не найдена или у вас нет доступа",
+    groups_retry: "Повторить попытку"
 };
 
 window.PragmaBadgeI18n = window.PragmaBadgeI18n || {};

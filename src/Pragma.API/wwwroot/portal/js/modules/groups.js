@@ -13,6 +13,30 @@ window.PragmaGroups = function () {
         'linear-gradient(135deg, #0f766e 0%, #15803d 100%)'
     ];
 
+    // Keep external Jitsi instance outside Alpine reactive proxy so dispose() works reliably.
+    let jitsiApi = null;
+
+    function resolveLiveError(ctx, res, err) {
+        const code = (err && (err.code || err.errorCode || err.title)) || '';
+        const detail = (err && err.detail) || '';
+        if (code === 'LiveSession.TeacherNotJoined' || detail.includes('TeacherNotJoined')) {
+            return ctx.t('err_teacher_not_joined');
+        }
+        if (code === 'LiveSession.Ended' || detail.includes('LiveSession.Ended')) {
+            return ctx.t('err_live_ended');
+        }
+        if (code === 'LiveSession.Cancelled' || detail.includes('LiveSession.Cancelled')) {
+            return ctx.t('err_live_cancelled');
+        }
+        if (code === 'LiveSession.AlreadyLiveInCohort' || detail.includes('AlreadyLiveInCohort') || (res && res.status === 409)) {
+            return ctx.t('err_already_live');
+        }
+        if (res && res.status === 403) {
+            return ctx.extractProblemMessage(err, ctx.t('group_not_found'));
+        }
+        return ctx.extractProblemMessage(err, ctx.t('lbl_generic_error'));
+    }
+
     return {
         // State
         groups: [],
@@ -22,14 +46,16 @@ window.PragmaGroups = function () {
         groupLoading: false,
         groupError: '',
         groupTab: 'stream',
+        groupAnnouncements: [],
+        groupAnnouncementsLoading: false,
         liveStatus: { isLive: false, sessionId: null, startedAtUtc: null, teacherName: null },
         inCall: false,
         callBusy: false,
         callError: '',
         callSessionId: null,
+        liveSessionCohortLocked: false,
         _groupPollTimer: null,
         _groupHeartbeatTimer: null,
-        _groupJitsiApi: null,
 
         async loadGroups() {
             if (!this.token) return;
@@ -39,7 +65,7 @@ window.PragmaGroups = function () {
                 const res = await this.apiFetch('/api/groups/my');
                 if (!res.ok) {
                     const err = await res.json().catch(() => ({}));
-                    const msg = this.extractProblemMessage(err, this.t('lbl_generic_error'));
+                    const msg = resolveLiveError(this, res, err);
                     this.groupsError = msg;
                     this.showToast(msg, 'error');
                     return;
@@ -61,11 +87,14 @@ window.PragmaGroups = function () {
             this.groupLoading = true;
             this.groupError = '';
             this.callError = '';
+            this.groupAnnouncements = [];
             try {
                 const res = await this.apiFetch('/api/groups/' + encodeURIComponent(id));
                 if (!res.ok) {
                     const err = await res.json().catch(() => ({}));
-                    const msg = this.extractProblemMessage(err, this.t('lbl_generic_error'));
+                    const msg = res.status === 403 || res.status === 404
+                        ? this.t('group_not_found')
+                        : resolveLiveError(this, res, err);
                     this.groupError = msg;
                     this.group = null;
                     this.showToast(msg, 'error');
@@ -78,6 +107,7 @@ window.PragmaGroups = function () {
                     ? { ...data.liveStatus }
                     : { isLive: false, sessionId: null, startedAtUtc: null, teacherName: null };
                 this.startGroupPolling();
+                await this.loadGroupAnnouncements();
             } catch (e) {
                 const msg = e.message || this.t('lbl_generic_error');
                 this.groupError = msg;
@@ -88,8 +118,29 @@ window.PragmaGroups = function () {
             }
         },
 
+        async loadGroupAnnouncements() {
+            if (!this.token || !this.group || !this.group.cohortId) return;
+            this.groupAnnouncementsLoading = true;
+            try {
+                const res = await this.apiFetch('/api/v1/announcements?cohortId=' + encodeURIComponent(this.group.cohortId) + '&page=1&pageSize=20');
+                if (res.ok) {
+                    const data = await res.json();
+                    const items = Array.isArray(data && data.items) ? data.items.slice() : (Array.isArray(data) ? data.slice() : []);
+                    items.sort((a, b) => Number(Boolean(b && b.isPinned)) - Number(Boolean(a && a.isPinned)));
+                    this.groupAnnouncements = items;
+                }
+            } catch (e) {
+                console.error('Qrup elanları yüklənmədi', e);
+            } finally {
+                this.groupAnnouncementsLoading = false;
+            }
+        },
+
         closeGroup() {
             if (this.inCall) {
+                if (!window.confirm(this.t('group_leave_confirm'))) {
+                    return false;
+                }
                 this.leaveGroupCall();
             }
             this.stopGroupPolling();
@@ -97,7 +148,9 @@ window.PragmaGroups = function () {
             this.group = null;
             this.groupError = '';
             this.callError = '';
+            this.groupAnnouncements = [];
             this.liveStatus = { isLive: false, sessionId: null, startedAtUtc: null, teacherName: null };
+            return true;
         },
 
         setGroupTab(tab) {
@@ -125,6 +178,21 @@ window.PragmaGroups = function () {
             return Boolean(this.liveStatus && this.liveStatus.isLive);
         },
 
+        openCreateSessionForGroup() {
+            if (!this.group || !this.group.cohortId) return;
+            this.selectedTeacherGroupId = this.group.cohortId;
+            if (Array.isArray(this.teacherGroups) && !this.teacherGroups.some(g => g.id === this.group.cohortId)) {
+                this.teacherGroups = [...this.teacherGroups, { id: this.group.cohortId, name: this.group.name }];
+            }
+            if (typeof this.openCreateLiveSessionModal === 'function') {
+                this.openCreateLiveSessionModal();
+            }
+            if (this.newLiveSession) {
+                this.newLiveSession.cohortId = this.group.cohortId;
+            }
+            this.liveSessionCohortLocked = true;
+        },
+
         async startGroupCall() {
             if (!this.group || !this.canStartNowGroup() || this.callBusy) return;
             this.callBusy = true;
@@ -135,7 +203,7 @@ window.PragmaGroups = function () {
                 });
                 if (!res.ok) {
                     const err = await res.json().catch(() => ({}));
-                    const msg = this.extractProblemMessage(err, this.t('lbl_generic_error'));
+                    const msg = resolveLiveError(this, res, err);
                     this.callError = msg;
                     this.showToast(msg, 'error');
                     return;
@@ -150,6 +218,59 @@ window.PragmaGroups = function () {
                 await this.mountGroupCall(data);
                 if (data.sessionId) {
                     this.startHeartbeat(data.sessionId);
+                }
+            } catch (e) {
+                const msg = e.message || this.t('lbl_generic_error');
+                this.callError = msg;
+                this.showToast(msg, 'error');
+            } finally {
+                this.callBusy = false;
+            }
+        },
+
+        async startScheduledGroupSession(sessionId) {
+            if (!this.group || !this.canStartNowGroup() || !sessionId || this.callBusy) return;
+            this.callBusy = true;
+            this.callError = '';
+            try {
+                const startRes = await this.apiFetch('/api/live-sessions/' + encodeURIComponent(sessionId) + '/start', {
+                    method: 'POST'
+                });
+                if (!startRes.ok) {
+                    const err = await startRes.json().catch(() => ({}));
+                    const msg = resolveLiveError(this, startRes, err);
+                    this.callError = msg;
+                    this.showToast(msg, 'error');
+                    return;
+                }
+
+                const joinRes = await this.apiFetch('/api/live-sessions/' + encodeURIComponent(sessionId) + '/join', {
+                    method: 'POST'
+                });
+                if (!joinRes.ok) {
+                    const err = await joinRes.json().catch(() => ({}));
+                    const msg = resolveLiveError(this, joinRes, err);
+                    this.callError = msg;
+                    this.showToast(msg, 'error');
+                    return;
+                }
+
+                const data = await joinRes.json();
+                const activeId = data.sessionId || sessionId;
+                this.liveStatus = {
+                    isLive: true,
+                    sessionId: activeId,
+                    startedAtUtc: new Date().toISOString(),
+                    teacherName: this.userFullName || (this.liveStatus && this.liveStatus.teacherName) || null
+                };
+                await this.mountGroupCall(data);
+                if (activeId) {
+                    this.startHeartbeat(activeId);
+                }
+
+                const refreshRes = await this.apiFetch('/api/groups/' + encodeURIComponent(this.group.cohortId)).catch(() => null);
+                if (refreshRes && refreshRes.ok) {
+                    this.group = await refreshRes.json();
                 }
             } catch (e) {
                 const msg = e.message || this.t('lbl_generic_error');
@@ -177,17 +298,7 @@ window.PragmaGroups = function () {
                 });
                 if (!res.ok) {
                     const err = await res.json().catch(() => ({}));
-                    const code = err.code || err.errorCode || err.title || '';
-                    let msg;
-                    if (code === 'LiveSession.TeacherNotJoined' || (err.detail && err.detail.includes('TeacherNotJoined'))) {
-                        msg = this.t('err_teacher_not_joined');
-                    } else if (code === 'LiveSession.Ended' || (err.detail && err.detail.includes('LiveSession.Ended'))) {
-                        msg = this.t('err_live_ended');
-                    } else if (code === 'LiveSession.Cancelled' || (err.detail && err.detail.includes('LiveSession.Cancelled'))) {
-                        msg = this.t('err_live_cancelled');
-                    } else {
-                        msg = this.extractProblemMessage(err, this.t('lbl_generic_error'));
-                    }
+                    const msg = resolveLiveError(this, res, err);
                     this.callError = msg;
                     this.showToast(msg, 'error');
                     return;
@@ -204,9 +315,9 @@ window.PragmaGroups = function () {
         },
 
         async mountGroupCall(data) {
-            if (this._groupJitsiApi) {
-                try { this._groupJitsiApi.dispose(); } catch (_) {}
-                this._groupJitsiApi = null;
+            if (jitsiApi) {
+                try { jitsiApi.dispose(); } catch (_) {}
+                jitsiApi = null;
             }
 
             this.inCall = true;
@@ -241,14 +352,14 @@ window.PragmaGroups = function () {
                 if (!parentNode || !window.JitsiMeetExternalAPI) return;
 
                 parentNode.innerHTML = '';
-                this._groupJitsiApi = new window.JitsiMeetExternalAPI('8x8.vc', {
+                jitsiApi = new window.JitsiMeetExternalAPI('8x8.vc', {
                     roomName: data.roomName,
                     jwt: data.token,
                     parentNode: parentNode,
                     width: '100%',
                     height: '100%'
                 });
-                this._groupJitsiApi.addListener('videoConferenceLeft', () => {
+                jitsiApi.addListener('videoConferenceLeft', () => {
                     this.inCall = false;
                     this.stopHeartbeat();
                 });
@@ -258,9 +369,9 @@ window.PragmaGroups = function () {
         },
 
         leaveGroupCall() {
-            if (this._groupJitsiApi) {
-                try { this._groupJitsiApi.dispose(); } catch (_) {}
-                this._groupJitsiApi = null;
+            if (jitsiApi) {
+                try { jitsiApi.dispose(); } catch (_) {}
+                jitsiApi = null;
             }
             const container = document.getElementById('group-call-container');
             if (container) {
@@ -268,6 +379,7 @@ window.PragmaGroups = function () {
             }
             this.inCall = false;
             this.callSessionId = null;
+            // Stopping teacher heartbeat does not end the session immediately; the backend auto-ends stale sessions after 120s without heartbeat.
             this.stopHeartbeat();
         },
 

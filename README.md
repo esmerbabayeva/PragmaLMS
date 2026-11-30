@@ -116,6 +116,24 @@ Təhlükəsizlik baxımından sirlər koda yazılmır, `dotnet user-secrets` və
 
 ---
 
+## ⚡ Sürətli Başlanğıc
+
+- **SDK və Baza:** `.NET 10 SDK` (`net10.0`), SQL Server LocalDB (`(localdb)\mssqllocaldb`).
+- **`dotnet user-secrets` açarları (`src/Pragma.API`):**
+
+| Açar | Məqsəd |
+| :--- | :--- |
+| `Jwt:SecretKey` | JWT imzalama açarı (min 32 simvol) |
+| `Seed:AdminPassword` | Demo Admin (`admin@pragma.edu.az`) şifrəsi |
+| `Seed:DefaultPassword` | Demo Müəllim/Instructor/Tələbə (`teacher@`, `instructor@`, `student@`, `leyla@`, `ali@pragma.edu.az`) şifrəsi |
+| `JaaS:AppId` | Jitsi as a Service (8x8.vc) App ID |
+| `JaaS:KeyId` | JaaS API Key ID |
+| `JaaS:PrivateKey` | JaaS RSA Private Key (PEM) |
+
+- **İşə salma:** API + Portal (`http://localhost:5298`) → `dotnet run --project src/Pragma.API`; MVC Admin (`http://localhost:5089`) → `dotnet run --project src/Pragma.Admin`.
+
+---
+
 ## 🚀 Quraşdırma və İşə Salma
 
 ### Tələblər:

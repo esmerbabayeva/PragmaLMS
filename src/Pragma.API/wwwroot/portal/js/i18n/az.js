@@ -833,7 +833,21 @@ window.PragmaI18n.az = {
     group_leave_confirm: "Zəngdən çıxmaq istədiyinizə əminsiniz?",
     err_teacher_not_joined: "Müəllim hələ dərsə qoşulmayıb.",
     err_live_ended: "Bu canlı dərs artıq başa çatıb.",
-    err_live_cancelled: "Bu canlı dərs ləğv edilib."
+    err_live_cancelled: "Bu canlı dərs ləğv edilib.",
+    group_tab_announcements_empty: "Bu qrup üçün hələ elan yoxdur",
+    group_sessions_upcoming: "Gələcək dərslər",
+    group_sessions_past: "Keçmiş dərslər",
+    group_sessions_empty: "Planlanmış dərs yoxdur",
+    group_plan_session: "Dərs planla",
+    group_start_scheduled_now: "İndi başlat",
+    group_role_teacher: "Müəllim",
+    group_role_student: "Tələbə",
+    group_fullscreen: "Tam ekran",
+    group_live_leave_note: "Ayrıldıqdan sonra 2 dəqiqə ərzində qayıtmasanız dərs avtomatik bitəcək",
+    err_already_live: "Bu qrupda artıq canlı dərs var",
+    group_back: "Geri",
+    group_not_found: "Qrup tapılmadı və ya icazəniz yoxdur",
+    groups_retry: "Yenidən cəhd et"
 };
 
 window.PragmaBadgeI18n = window.PragmaBadgeI18n || {};
