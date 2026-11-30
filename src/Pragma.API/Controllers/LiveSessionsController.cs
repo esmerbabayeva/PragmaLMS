@@ -27,6 +27,21 @@ public class LiveSessionsController : BaseApiController
     }
 
     /// <summary>
+    /// Tələbənin aktiv (Dropped olmayan) kohortlarına aid planlaşdırılmış və canlı dərsləri gətirir.
+    /// </summary>
+    [HttpGet("my")]
+    public async Task<ActionResult<IReadOnlyList<LiveSessionDetailDto>>> GetMyLiveSessions(
+        [FromQuery] Guid? courseId,
+        CancellationToken ct)
+    {
+        var currentUserId = _currentUserService.UserId;
+        if (!currentUserId.HasValue) return Unauthorized();
+
+        var result = await _liveSessionService.GetMyLiveSessionsAsync(currentUserId.Value, courseId, ct);
+        return HandleResult(result);
+    }
+
+    /// <summary>
     /// Kohorta aid bütün planlaşdırılmış və keçirilmiş canlı dərsləri gətirir.
     /// </summary>
     [HttpGet("cohort/{cohortId:guid}")]
@@ -100,6 +115,21 @@ public class LiveSessionsController : BaseApiController
 
         var isAdmin = _currentUserService.IsInRole(UserRoles.Admin);
         var result = await _liveSessionService.CancelLiveSessionAsync(id, currentUserId.Value, isAdmin, ct);
+        return HandleResult(result);
+    }
+
+    /// <summary>
+    /// Canlı dərsi silir (Soft delete; hazırda canlı gedən dərs silinə bilməz).
+    /// </summary>
+    [Authorize(Roles = $"{UserRoles.Admin},{UserRoles.Teacher},{UserRoles.Instructor}")]
+    [HttpDelete("{id:guid}")]
+    public async Task<ActionResult> DeleteLiveSession(Guid id, CancellationToken ct)
+    {
+        var currentUserId = _currentUserService.UserId;
+        if (!currentUserId.HasValue) return Unauthorized();
+
+        var isAdmin = _currentUserService.IsInRole(UserRoles.Admin);
+        var result = await _liveSessionService.DeleteLiveSessionAsync(id, currentUserId.Value, isAdmin, ct);
         return HandleResult(result);
     }
 

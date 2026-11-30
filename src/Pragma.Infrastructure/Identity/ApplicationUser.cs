@@ -29,7 +29,7 @@ public class ApplicationUser : IdentityUser<Guid>
     // P1: Profil genislenme - Ayarlar
     public string? Bio { get; set; }                 // max 500 chars
     public string? PreferredLanguage { get; set; }   // "az" | "en" | "ru"
-    public string? ThemePreference { get; set; }     // "light" | "dark" | "system"
+    public string? ThemePreference { get; set; } = "system"; // "light" | "dark" | "system"
     public string? PendingEmail { get; set; }        // max 256 chars, confirmed on email link
     public string? AvatarPath { get; set; }          // server-generated GUID + ext
 

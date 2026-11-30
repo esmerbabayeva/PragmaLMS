@@ -379,4 +379,342 @@ public class LiveSessionsUnitTests
         Assert.Equal(2, notifications.Count);
         Assert.All(notifications, n => Assert.Contains("Gözəl Memarlıq Dərsi", n.Message));
     }
+
+    [Fact]
+    public void LiveSessionValidators_PastStartMoreThan2Minutes_AreRejected_AndWithin1MinuteOrFutureAccepted()
+    {
+        var createValidator = new CreateLiveSessionValidator();
+        var updateValidator = new UpdateLiveSessionValidator();
+
+        var pastCreate = new CreateLiveSessionDto(Guid.NewGuid(), "Keçmiş Dərs", DateTime.UtcNow.AddMinutes(-5), 60, "https://meet.jit.si/past-test");
+        Assert.False(createValidator.Validate(pastCreate).IsValid);
+
+        var pastUpdate = new UpdateLiveSessionDto("Keçmiş Yeniləmə", DateTime.UtcNow.AddMinutes(-5), 60, "https://meet.jit.si/past-test");
+        Assert.True(updateValidator.Validate(pastUpdate).IsValid);
+
+        var tolerantCreate = new CreateLiveSessionDto(Guid.NewGuid(), "1 dəq əvvəl", DateTime.UtcNow.AddMinutes(-1), 60, "https://meet.jit.si/ok-1");
+        Assert.True(createValidator.Validate(tolerantCreate).IsValid);
+
+        var futureCreate = new CreateLiveSessionDto(Guid.NewGuid(), "Gələcək Dərs", DateTime.UtcNow.AddMinutes(30), 60, "https://meet.jit.si/ok-2");
+        Assert.True(createValidator.Validate(futureCreate).IsValid);
+
+        var futureUpdate = new UpdateLiveSessionDto("Gələcək Yeniləmə", DateTime.UtcNow.AddMinutes(30), 60, "https://meet.jit.si/ok-3");
+        Assert.True(updateValidator.Validate(futureUpdate).IsValid);
+    }
+
+    [Fact]
+    public async Task CreateAndUpdateLiveSession_WithPastStartTime_ReturnsValidationFailure()
+    {
+        using var context = CreateInMemoryContext();
+        var teacherId = Guid.NewGuid();
+        var cohort = new Cohort { Name = "C1", TeacherId = teacherId };
+        var existingSession = new LiveSession
+        {
+            CohortId = cohort.Id,
+            Cohort = cohort,
+            Title = "Mövcud",
+            ScheduledStartUtc = DateTime.UtcNow.AddHours(2),
+            DurationMinutes = 60,
+            Status = LiveSessionStatus.Scheduled,
+            MeetingUrl = "https://meet.jit.si/existing-1"
+        };
+        context.Cohorts.Add(cohort);
+        context.LiveSessions.Add(existingSession);
+        await context.SaveChangesAsync();
+
+        var currentUserMock = new Mock<ICurrentUserService>();
+        currentUserMock.Setup(u => u.UserId).Returns(teacherId);
+        var providerMock = new Mock<ILiveRoomProvider>();
+        providerMock.Setup(p => p.IsEnabled).Returns(false);
+
+        var service = new LiveSessionService(
+            context,
+            currentUserMock.Object,
+            new Mock<ICourseAccessService>().Object,
+            providerMock.Object,
+            new Mock<ILogger<LiveSessionService>>().Object);
+
+        var createPast = await service.CreateLiveSessionAsync(
+            new CreateLiveSessionDto(cohort.Id, "Keçmiş", DateTime.UtcNow.AddMinutes(-10), 60, "https://meet.jit.si/past"),
+            teacherId,
+            isAdmin: false);
+        Assert.True(createPast.IsFailure);
+        Assert.Equal("LiveSession.Validation", createPast.Error.Code);
+
+        var updatePast = await service.UpdateLiveSessionAsync(
+            existingSession.Id,
+            new UpdateLiveSessionDto("Keçmiş Update", DateTime.UtcNow.AddMinutes(-10), 60, "https://meet.jit.si/past"),
+            teacherId,
+            isAdmin: false);
+        Assert.True(updatePast.IsFailure);
+        Assert.Equal("LiveSession.Validation", updatePast.Error.Code);
+    }
+
+    [Fact]
+    public async Task DeleteLiveSession_BlocksLiveSession_AndAllowsOwnerForScheduledSession()
+    {
+        using var context = CreateInMemoryContext();
+        var teacherId = Guid.NewGuid();
+        var otherTeacherId = Guid.NewGuid();
+        var cohort = new Cohort { Name = "C2", TeacherId = teacherId };
+
+        var liveSession = new LiveSession
+        {
+            CohortId = cohort.Id,
+            Cohort = cohort,
+            Title = "Hazırda Canlı",
+            ScheduledStartUtc = DateTime.UtcNow.AddMinutes(-5),
+            DurationMinutes = 60,
+            Status = LiveSessionStatus.Live,
+            MeetingUrl = "https://meet.jit.si/live-now"
+        };
+        var scheduledSession = new LiveSession
+        {
+            CohortId = cohort.Id,
+            Cohort = cohort,
+            Title = "Gələcək Dərs",
+            ScheduledStartUtc = DateTime.UtcNow.AddHours(3),
+            DurationMinutes = 60,
+            Status = LiveSessionStatus.Scheduled,
+            MeetingUrl = "https://meet.jit.si/future-1"
+        };
+
+        context.Cohorts.Add(cohort);
+        context.LiveSessions.AddRange(liveSession, scheduledSession);
+        await context.SaveChangesAsync();
+
+        var service = new LiveSessionService(
+            context,
+            new Mock<ICurrentUserService>().Object,
+            new Mock<ICourseAccessService>().Object,
+            new Mock<ILiveRoomProvider>().Object,
+            new Mock<ILogger<LiveSessionService>>().Object);
+
+        var otherRes = await service.DeleteLiveSessionAsync(scheduledSession.Id, otherTeacherId, isAdmin: false);
+        Assert.True(otherRes.IsFailure);
+        Assert.Equal(ErrorType.Forbidden, otherRes.Error.Type);
+
+        var liveRes = await service.DeleteLiveSessionAsync(liveSession.Id, teacherId, isAdmin: false);
+        Assert.True(liveRes.IsFailure);
+        Assert.Equal("LiveSession.CannotDeleteLive", liveRes.Error.Code);
+
+        var okRes = await service.DeleteLiveSessionAsync(scheduledSession.Id, teacherId, isAdmin: false);
+        Assert.True(okRes.IsSuccess);
+        Assert.True(scheduledSession.IsDeleted);
+    }
+
+    [Fact]
+    public async Task CreateLiveSession_WithEmptyCohortId_ReturnsValidationFailure_AndEnforcesTeacherOwnership()
+    {
+        using var context = CreateInMemoryContext();
+        var teacherId = Guid.NewGuid();
+        var otherTeacherId = Guid.NewGuid();
+        var adminId = Guid.NewGuid();
+        var cohort = new Cohort { Name = "Owned Cohort", TeacherId = teacherId };
+        context.Cohorts.Add(cohort);
+        await context.SaveChangesAsync();
+
+        var providerMock = new Mock<ILiveRoomProvider>();
+        providerMock.Setup(p => p.IsEnabled).Returns(false);
+
+        var service = new LiveSessionService(
+            context,
+            new Mock<ICurrentUserService>().Object,
+            new Mock<ICourseAccessService>().Object,
+            providerMock.Object,
+            new Mock<ILogger<LiveSessionService>>().Object);
+
+        var emptyCohortRes = await service.CreateLiveSessionAsync(
+            new CreateLiveSessionDto(Guid.Empty, "No Cohort", DateTime.UtcNow.AddHours(1), 60, "https://meet.jit.si/empty-cohort"),
+            teacherId,
+            isAdmin: false);
+        Assert.True(emptyCohortRes.IsFailure);
+        Assert.Equal("LiveSession.Validation", emptyCohortRes.Error.Code);
+
+        var otherTeacherRes = await service.CreateLiveSessionAsync(
+            new CreateLiveSessionDto(cohort.Id, "Other Teacher", DateTime.UtcNow.AddHours(1), 60, "https://meet.jit.si/other-teacher"),
+            otherTeacherId,
+            isAdmin: false);
+        Assert.True(otherTeacherRes.IsFailure);
+        Assert.Equal(ErrorType.Forbidden, otherTeacherRes.Error.Type);
+
+        var adminRes = await service.CreateLiveSessionAsync(
+            new CreateLiveSessionDto(cohort.Id, "Admin Created", DateTime.UtcNow.AddHours(1), 60, "https://meet.jit.si/admin-created"),
+            adminId,
+            isAdmin: true);
+        Assert.True(adminRes.IsSuccess);
+    }
+
+    [Fact]
+    public async Task GetMyLiveSessions_ReturnsOnlyActiveNonDroppedCohortScheduledAndLiveSessions()
+    {
+        using var context = CreateInMemoryContext();
+        var studentId = Guid.NewGuid();
+        var courseId = Guid.NewGuid();
+
+        var activeCohort = new Cohort { Name = "Active Cohort", CourseId = courseId, TeacherId = Guid.NewGuid() };
+        var droppedCohort = new Cohort { Name = "Dropped Cohort", CourseId = courseId, TeacherId = Guid.NewGuid() };
+        var otherCohort = new Cohort { Name = "Other Cohort", CourseId = courseId, TeacherId = Guid.NewGuid() };
+
+        activeCohort.Enrollments.Add(new CohortEnrollment { CohortId = activeCohort.Id, StudentId = studentId, Status = CohortEnrollmentStatus.Enrolled });
+        droppedCohort.Enrollments.Add(new CohortEnrollment { CohortId = droppedCohort.Id, StudentId = studentId, Status = CohortEnrollmentStatus.Dropped });
+
+        var scheduledSession = new LiveSession
+        {
+            CohortId = activeCohort.Id,
+            Cohort = activeCohort,
+            Title = "Scheduled Session",
+            ScheduledStartUtc = DateTime.UtcNow.AddHours(2),
+            DurationMinutes = 60,
+            Status = LiveSessionStatus.Scheduled,
+            MeetingUrl = "https://meet.jit.si/active-scheduled"
+        };
+        var liveSession = new LiveSession
+        {
+            CohortId = activeCohort.Id,
+            Cohort = activeCohort,
+            Title = "Live Session",
+            ScheduledStartUtc = DateTime.UtcNow.AddMinutes(-5),
+            DurationMinutes = 60,
+            Status = LiveSessionStatus.Live,
+            MeetingUrl = "https://meet.jit.si/active-live"
+        };
+        var endedSession = new LiveSession
+        {
+            CohortId = activeCohort.Id,
+            Cohort = activeCohort,
+            Title = "Ended Session",
+            ScheduledStartUtc = DateTime.UtcNow.AddHours(-3),
+            DurationMinutes = 60,
+            Status = LiveSessionStatus.Ended,
+            MeetingUrl = "https://meet.jit.si/active-ended"
+        };
+        var cancelledSession = new LiveSession
+        {
+            CohortId = activeCohort.Id,
+            Cohort = activeCohort,
+            Title = "Cancelled Session",
+            ScheduledStartUtc = DateTime.UtcNow.AddHours(4),
+            DurationMinutes = 60,
+            Status = LiveSessionStatus.Cancelled,
+            MeetingUrl = "https://meet.jit.si/active-cancelled"
+        };
+        var droppedCohortSession = new LiveSession
+        {
+            CohortId = droppedCohort.Id,
+            Cohort = droppedCohort,
+            Title = "Dropped Cohort Session",
+            ScheduledStartUtc = DateTime.UtcNow.AddHours(1),
+            DurationMinutes = 60,
+            Status = LiveSessionStatus.Scheduled,
+            MeetingUrl = "https://meet.jit.si/dropped-cohort"
+        };
+        var otherCohortSession = new LiveSession
+        {
+            CohortId = otherCohort.Id,
+            Cohort = otherCohort,
+            Title = "Other Cohort Session",
+            ScheduledStartUtc = DateTime.UtcNow.AddHours(1),
+            DurationMinutes = 60,
+            Status = LiveSessionStatus.Scheduled,
+            MeetingUrl = "https://meet.jit.si/other-cohort"
+        };
+
+        context.Cohorts.AddRange(activeCohort, droppedCohort, otherCohort);
+        context.LiveSessions.AddRange(scheduledSession, liveSession, endedSession, cancelledSession, droppedCohortSession, otherCohortSession);
+        await context.SaveChangesAsync();
+
+        var service = new LiveSessionService(
+            context,
+            new Mock<ICurrentUserService>().Object,
+            new Mock<ICourseAccessService>().Object,
+            new Mock<ILiveRoomProvider>().Object,
+            new Mock<ILogger<LiveSessionService>>().Object);
+
+        var result = await service.GetMyLiveSessionsAsync(studentId, courseId);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(2, result.Value.Count);
+        Assert.Contains(result.Value, s => s.Id == scheduledSession.Id && s.CohortName == "Active Cohort");
+        Assert.Contains(result.Value, s => s.Id == liveSession.Id && s.CohortName == "Active Cohort");
+    }
+
+    [Fact]
+    public async Task UpdateLiveSession_AllowsTitleOnlyOrLiveOrEndedWithPastStart_AndRejectsScheduledChangedToPast()
+    {
+        using var context = CreateInMemoryContext();
+        var teacherId = Guid.NewGuid();
+        var cohort = new Cohort { Name = "Update Cohort", TeacherId = teacherId };
+
+        var liveSession = new LiveSession
+        {
+            CohortId = cohort.Id,
+            Cohort = cohort,
+            Title = "Live Old",
+            ScheduledStartUtc = DateTime.UtcNow.AddMinutes(-10),
+            DurationMinutes = 60,
+            Status = LiveSessionStatus.Live,
+            MeetingUrl = "https://meet.jit.si/live-upd"
+        };
+        var endedSession = new LiveSession
+        {
+            CohortId = cohort.Id,
+            Cohort = cohort,
+            Title = "Ended Old",
+            ScheduledStartUtc = DateTime.UtcNow.AddHours(-3),
+            DurationMinutes = 60,
+            Status = LiveSessionStatus.Ended,
+            MeetingUrl = "https://meet.jit.si/ended-upd"
+        };
+        var scheduledUnchangedPast = new LiveSession
+        {
+            CohortId = cohort.Id,
+            Cohort = cohort,
+            Title = "Scheduled Old",
+            ScheduledStartUtc = DateTime.UtcNow.AddHours(3),
+            DurationMinutes = 60,
+            Status = LiveSessionStatus.Scheduled,
+            MeetingUrl = "https://meet.jit.si/sched-upd"
+        };
+
+        context.Cohorts.Add(cohort);
+        context.LiveSessions.AddRange(liveSession, endedSession, scheduledUnchangedPast);
+        await context.SaveChangesAsync();
+
+        var service = new LiveSessionService(
+            context,
+            new Mock<ICurrentUserService>().Object,
+            new Mock<ICourseAccessService>().Object,
+            new Mock<ILiveRoomProvider>().Object,
+            new Mock<ILogger<LiveSessionService>>().Object);
+
+        var liveTitleUpdate = await service.UpdateLiveSessionAsync(
+            liveSession.Id,
+            new UpdateLiveSessionDto("Live New Title", liveSession.ScheduledStartUtc, 60, liveSession.MeetingUrl),
+            teacherId,
+            isAdmin: false);
+        Assert.True(liveTitleUpdate.IsSuccess);
+
+        var endedUpdate = await service.UpdateLiveSessionAsync(
+            endedSession.Id,
+            new UpdateLiveSessionDto("Ended New Title", DateTime.UtcNow.AddHours(-2), 60, endedSession.MeetingUrl, "https://youtube.com/watch?v=dQw4w9WgXcQ"),
+            teacherId,
+            isAdmin: false);
+        Assert.True(endedUpdate.IsSuccess);
+
+        var schedTitleOnly = await service.UpdateLiveSessionAsync(
+            scheduledUnchangedPast.Id,
+            new UpdateLiveSessionDto("Scheduled New Title", scheduledUnchangedPast.ScheduledStartUtc, 60, scheduledUnchangedPast.MeetingUrl),
+            teacherId,
+            isAdmin: false);
+        Assert.True(schedTitleOnly.IsSuccess);
+
+        var schedChangedToPast = await service.UpdateLiveSessionAsync(
+            scheduledUnchangedPast.Id,
+            new UpdateLiveSessionDto("Scheduled Past Fail", DateTime.UtcNow.AddMinutes(-15), 60, scheduledUnchangedPast.MeetingUrl),
+            teacherId,
+            isAdmin: false);
+        Assert.True(schedChangedToPast.IsFailure);
+        Assert.Equal("LiveSession.Validation", schedChangedToPast.Error.Code);
+    }
 }

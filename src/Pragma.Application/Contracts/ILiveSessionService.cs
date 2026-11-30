@@ -9,6 +9,11 @@ public interface ILiveSessionService
     Task<Result<LiveSessionDto>> GetLessonLiveSessionAsync(Guid lessonId, CancellationToken cancellationToken = default);
 
     // Kohort canlı dərsləri
+    Task<Result<IReadOnlyList<LiveSessionDetailDto>>> GetMyLiveSessionsAsync(
+        Guid currentUserId,
+        Guid? courseId = null,
+        CancellationToken ct = default);
+
     Task<Result<IReadOnlyList<LiveSessionDetailDto>>> GetCohortLiveSessionsAsync(
         Guid cohortId,
         Guid currentUserId,
@@ -35,6 +40,12 @@ public interface ILiveSessionService
         CancellationToken ct = default);
 
     Task<Result> CancelLiveSessionAsync(
+        Guid id,
+        Guid currentUserId,
+        bool isAdmin,
+        CancellationToken ct = default);
+
+    Task<Result> DeleteLiveSessionAsync(
         Guid id,
         Guid currentUserId,
         bool isAdmin,

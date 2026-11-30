@@ -15,11 +15,13 @@
     <script>
         (function() {
             const savedTheme = localStorage.getItem('pragma-theme');
-            const isSystemLight = savedTheme === 'system' && window.matchMedia && !window.matchMedia('(prefers-color-scheme: dark)').matches;
-            if (savedTheme === 'light' || isSystemLight) {
-                document.documentElement.classList.remove('dark');
-            } else {
+            const effectiveTheme = savedTheme || 'system';
+            const isSystemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+            const isDark = effectiveTheme === 'dark' || (effectiveTheme === 'system' && isSystemDark);
+            if (isDark) {
                 document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
             }
         })();
     </script>
@@ -761,6 +763,7 @@
                                         <span class="text-[11px] font-mono text-neutral-500 dark:text-neutral-400" x-text="session.durationMinutes + ' ' + t('lbl_min_unit')"></span>
                                     </div>
                                     <h3 class="text-sm font-bold text-neutral-900 dark:text-white" x-text="session.title">Dərs Başlığı</h3>
+                                    <div x-show="session.cohortName" class="text-[11px] font-mono font-semibold text-blue-600 dark:text-blue-400" x-text="session.cohortName"></div>
                                     <div class="text-xs font-mono text-neutral-600 dark:text-neutral-400 flex items-center gap-1.5">
                                         <span>📅</span>
                                         <span x-text="formatDateBaku(session.scheduledStartUtc)"></span>
@@ -1801,25 +1804,26 @@
                                                       }"
                                                       x-text="getSessionStatusText(getEffectiveSessionStatus(session))"></span>
                                             </div>
+                                            <div x-show="session.cohortName" class="text-[11px] font-mono font-semibold text-blue-600 dark:text-blue-400 mt-0.5" x-text="session.cohortName"></div>
                                             <div class="text-[11px] font-mono text-neutral-500 mt-1" x-text="formatDateBaku(session.scheduledStartUtc) + ' (' + session.durationMinutes + ' ' + t('lbl_min_unit') + ')'"></div>
                                         </div>
                                         <div class="pt-2 border-t border-neutral-200 dark:border-neutral-800/80 space-y-2">
                                             <div class="flex items-center gap-2">
-                                                <button @click="joinLiveSession(session)" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold transition cursor-pointer">
+                                                <button x-show="getEffectiveSessionStatus(session) !== 3 && getEffectiveSessionStatus(session) !== 4" @click="joinLiveSession(session)" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold transition cursor-pointer">
                                                     <span x-text="t('btn_start_session')">Dərsə Başla</span>
                                                 </button>
-                                                <button @click="syncTeacherRecording(session.id)" class="px-2.5 py-1 rounded-lg bg-neutral-200 hover:bg-neutral-300 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200 text-[11px] font-semibold transition cursor-pointer" :title="t('btn_sync_recording')">
-                                                    <span x-text="t('btn_sync_recording')">Sinxronlaşdır</span>
+                                                <button x-show="getEffectiveSessionStatus(session) === 3" @click="syncTeacherRecording(session.id)" class="px-2.5 py-1 rounded-lg bg-neutral-200 hover:bg-neutral-300 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200 text-[11px] font-semibold transition cursor-pointer" :title="t('btn_sync_recording')">
+                                                    <span x-text="t('btn_sync_recording')">Qeydi Sinxronlaşdır</span>
                                                 </button>
-                                                <button x-show="(getEffectiveSessionStatus(session) === 1 || getEffectiveSessionStatus(session) === 2) && confirmCancelLiveSessionId !== session.id" @click="confirmCancelLiveSessionId = session.id" class="px-2 py-1 rounded-lg hover:bg-red-100 dark:hover:bg-red-950/50 text-red-600 text-[11px] font-semibold transition cursor-pointer" :title="t('btn_cancel')">
+                                                <button x-show="getEffectiveSessionStatus(session) !== 2 && confirmCancelLiveSessionId !== session.id" @click="confirmCancelLiveSessionId = session.id" class="px-2 py-1 rounded-lg hover:bg-red-100 dark:hover:bg-red-950/50 text-red-600 text-[11px] font-semibold transition cursor-pointer" :title="t('btn_delete')">
                                                     ✕
                                                 </button>
                                             </div>
                                             <div x-show="confirmCancelLiveSessionId === session.id" class="p-2 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 space-y-1.5">
-                                                <p class="text-[11px] text-rose-800 dark:text-rose-200 font-medium" x-text="t('live_confirm_cancel')"></p>
+                                                <p class="text-[11px] text-rose-800 dark:text-rose-200 font-medium" x-text="t('live_confirm_delete')"></p>
                                                 <div class="flex items-center gap-1.5">
-                                                    <button type="button" @click="cancelTeacherLiveSession(session.id)" class="px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-[10.5px] font-semibold cursor-pointer" x-text="t('live_confirm_cancel_yes')"></button>
-                                                    <button type="button" @click="confirmCancelLiveSessionId = null" class="px-2.5 py-1 rounded-md border border-neutral-300 dark:border-neutral-700 text-[10.5px] font-semibold cursor-pointer" x-text="t('btn_cancel')"></button>
+                                                    <button type="button" @click="deleteTeacherLiveSession(session.id)" class="px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-[10.5px] font-semibold cursor-pointer" x-text="t('live_confirm_delete_yes')"></button>
+                                                    <button type="button" @click="confirmCancelLiveSessionId = null" class="px-2.5 py-1 rounded-md bg-neutral-200 hover:bg-neutral-300 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200 text-[10.5px] font-semibold cursor-pointer" x-text="t('btn_no')"></button>
                                                 </div>
                                             </div>
                                         </div>
@@ -3786,13 +3790,22 @@
             </div>
             <div class="space-y-3 text-xs">
                 <div>
+                    <label class="block font-semibold mb-1" x-text="t('lbl_select_group')">Qrup Seçin:</label>
+                    <select x-model="newLiveSession.cohortId" required class="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-[#111113] focus:outline-none focus:border-rose-500">
+                        <option value="" disabled x-text="t('lbl_select_group')">Qrup Seçin:</option>
+                        <template x-for="g in teacherGroups" :key="g.id">
+                            <option :value="g.id" x-text="g.name"></option>
+                        </template>
+                    </select>
+                </div>
+                <div>
                     <label class="block font-semibold mb-1" x-text="t('live_modal_session_title')">Dərs Başlığı</label>
                     <input type="text" x-model="newLiveSession.title" :placeholder="t('live_ph_session_title')" placeholder="Məs. Clean Architecture Canlı Müzakirəsi" class="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-[#111113] focus:outline-none focus:border-rose-500">
                 </div>
                 <div class="grid grid-cols-2 gap-2">
                     <div>
                         <label class="block font-semibold mb-1" x-text="t('live_modal_start_time')">Başlama Tarixi və Saatı</label>
-                        <input type="datetime-local" x-model="newLiveSession.scheduledStart" class="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-[#111113] focus:outline-none focus:border-rose-500">
+                        <input type="datetime-local" :min="toLocalDateTimeInput(new Date())" x-model="newLiveSession.scheduledStart" class="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-[#111113] focus:outline-none focus:border-rose-500">
                     </div>
                     <div>
                         <label class="block font-semibold mb-1" x-text="t('live_modal_duration')">Müddət (dəqiqə)</label>
@@ -4665,6 +4678,7 @@
                 teacherGroupLiveSessions: [],
                 showCreateLiveModal: false,
                 newLiveSession: {
+                    cohortId: '',
                     title: '',
                     scheduledStart: '',
                     durationMinutes: 90,
@@ -4778,7 +4792,7 @@
                 loginError: '',
                 loginLoading: false,
                 _refreshPromise: null,
-                themePreference: localStorage.getItem('pragma-theme') || 'dark',
+                themePreference: localStorage.getItem('pragma-theme') || 'system',
                 prefSaving: false,
 
                 // Toast Notification State
@@ -5635,8 +5649,15 @@
                         "lbl_min_later": "dəq sonra",
                         "lbl_hour_later": "saat sonra",
                         "btn_start_session": "Dərsə Başla",
+                        "btn_delete": "Sil",
+                        "btn_no": "Xeyr",
                         "live_confirm_cancel": "Bu canlı dərsi ləğv etmək istədiyinizdən əminsiniz?",
                         "live_confirm_cancel_yes": "Bəli, ləğv et",
+                        "live_confirm_delete": "Bu canlı dərsi silmək istədiyinizdən əminsiniz?",
+                        "live_confirm_delete_yes": "Bəli, sil",
+                        "live_err_delete_failed": "Canlı dərs silinə bilmədi.",
+                        "live_toast_deleted": "Canlı dərs silindi.",
+                        "live_err_past_start": "Başlama vaxtı keçmişdə ola bilməz.",
                         "live_err_join": "Dərsə qoşulmaq mümkün olmadı.",
                         "live_err_recording_not_found": "Video qeyd tapılmadı.",
                         "live_err_title_required": "Dərs başlığı daxil edilməlidir.",
@@ -6435,8 +6456,15 @@
                         "lbl_min_later": "min",
                         "lbl_hour_later": "h",
                         "btn_start_session": "Start Session",
+                        "btn_delete": "Delete",
+                        "btn_no": "No",
                         "live_confirm_cancel": "Are you sure you want to cancel this live session?",
                         "live_confirm_cancel_yes": "Yes, cancel",
+                        "live_confirm_delete": "Are you sure you want to delete this live session?",
+                        "live_confirm_delete_yes": "Yes, delete",
+                        "live_err_delete_failed": "Could not delete live session.",
+                        "live_toast_deleted": "Live session deleted.",
+                        "live_err_past_start": "Start time cannot be in the past.",
                         "live_err_join": "Unable to join the live session.",
                         "live_err_recording_not_found": "Recording not found.",
                         "live_err_title_required": "Session title is required.",
@@ -7235,8 +7263,15 @@
                         "lbl_min_later": "мин.",
                         "lbl_hour_later": "ч.",
                         "btn_start_session": "Начать урок",
+                        "btn_delete": "Удалить",
+                        "btn_no": "Нет",
                         "live_confirm_cancel": "Вы уверены, что хотите отменить этот онлайн-урок?",
                         "live_confirm_cancel_yes": "Да, отменить",
+                        "live_confirm_delete": "Вы уверены, что хотите удалить этот онлайн-урок?",
+                        "live_confirm_delete_yes": "Да, удалить",
+                        "live_err_delete_failed": "Не удалось удалить онлайн-урок.",
+                        "live_toast_deleted": "Онлайн-урок удалён.",
+                        "live_err_past_start": "Время начала не может быть в прошлом.",
                         "live_err_join": "Не удалось подключиться к онлайн-уроку.",
                         "live_err_recording_not_found": "Видеозапись не найдена.",
                         "live_err_title_required": "Введите название урока.",
@@ -7849,8 +7884,8 @@
                     else await this.setLang('az');
                 },
 
-                applyTheme(pref) {
-                    const normalized = ['light', 'dark', 'system'].includes(pref) ? pref : 'dark';
+                applyTheme(pref, persistLocal = true) {
+                    const normalized = ['light', 'dark', 'system'].includes(pref) ? pref : 'system';
                     this.themePreference = normalized;
                     const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
                     this.isDark = normalized === 'dark' || (normalized === 'system' && prefersDark);
@@ -7859,7 +7894,9 @@
                     } else {
                         document.documentElement.classList.remove('dark');
                     }
-                    localStorage.setItem('pragma-theme', normalized);
+                    if (persistLocal) {
+                        localStorage.setItem('pragma-theme', normalized);
+                    }
                 },
 
                 toggleTheme() {
@@ -8027,7 +8064,7 @@
                         lastName: (this.profileForm.lastName || '').trim(),
                         phoneNumber: (this.profileForm.phoneNumber || '').trim(),
                         bio: (this.profileForm.bio || '').trim(),
-                        themePreference: this.themePreference || 'dark',
+                        themePreference: this.themePreference || 'system',
                         preferredLanguage: this.currentLang || 'az',
                         notifyAnnouncements: !!this.settingsPrefs.notifyAnnouncements,
                         notifyGradesAndReviews: !!this.settingsPrefs.notifyGradesAndReviews,
@@ -8131,7 +8168,20 @@
                 },
 
                 setSettingsTheme(pref) {
-                    this.applyTheme(pref);
+                    this.applyTheme(pref, true);
+                    if (this.settingsOriginal) {
+                        this.settingsOriginal.themePreference = this.themePreference;
+                    }
+                    if (this.token) {
+                        fetch('/api/v1/account/preferences', {
+                            method: 'PUT',
+                            headers: {
+                                'Authorization': `Bearer ${this.token}`,
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({ themePreference: this.themePreference })
+                        }).catch(() => {});
+                    }
                 },
 
                 async setSettingsLang(lang) {
@@ -8246,8 +8296,23 @@
                             };
                             this.activePlaybackSpeed = this.settingsPrefs.defaultPlaybackSpeed;
 
-                            if (data.themePreference && ['light', 'dark', 'system'].includes(data.themePreference)) {
-                                this.applyTheme(data.themePreference);
+                            const validThemes = ['light', 'dark', 'system'];
+                            const localTheme = localStorage.getItem('pragma-theme');
+                            const accountTheme = validThemes.includes(data.themePreference) ? data.themePreference : null;
+                            if (localTheme && validThemes.includes(localTheme)) {
+                                this.applyTheme(localTheme, true);
+                                if (accountTheme !== localTheme) {
+                                    fetch('/api/v1/account/preferences', {
+                                        method: 'PUT',
+                                        headers: {
+                                            'Authorization': `Bearer ${this.token}`,
+                                            'Content-Type': 'application/json'
+                                        },
+                                        body: JSON.stringify({ themePreference: localTheme })
+                                    }).catch(() => {});
+                                }
+                            } else {
+                                this.applyTheme(accountTheme || 'system', false);
                             }
                             if (data.preferredLanguage && ['az', 'en', 'ru'].includes(data.preferredLanguage) && data.preferredLanguage !== this.currentLang) {
                                 this.currentLang = data.preferredLanguage;
@@ -8762,12 +8827,12 @@
                             this.allowDemoUpgrade = !!cfg.allowDemoUpgrade;
                         }
                     } catch { }
-                    const savedTheme = localStorage.getItem('pragma-theme') || 'dark';
-                    this.applyTheme(savedTheme);
+                    const savedTheme = localStorage.getItem('pragma-theme');
+                    this.applyTheme(savedTheme || 'system', !!savedTheme);
                     if (window.matchMedia) {
                         window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
                             if (this.themePreference === 'system') {
-                                this.applyTheme('system');
+                                this.applyTheme('system', false);
                             }
                         });
                     }
@@ -9378,17 +9443,9 @@
                     this.courseLiveSessions = [];
                     if (!this.token) return;
                     try {
-                        const myCohortsRes = await this.apiFetch('/api/cohorts?courseId=' + courseId);
-                        if (myCohortsRes.ok) {
-                            const data = await myCohortsRes.json();
-                            const cohorts = data.items || data;
-                            if (cohorts && cohorts.length > 0) {
-                                const cohortId = cohorts[0].id;
-                                const sessionsRes = await this.apiFetch(`/api/live-sessions/cohort/${cohortId}`);
-                                if (sessionsRes.ok) {
-                                    this.courseLiveSessions = await sessionsRes.json();
-                                }
-                            }
+                        const sessionsRes = await this.apiFetch(`/api/live-sessions/my?courseId=${encodeURIComponent(courseId)}`);
+                        if (sessionsRes.ok) {
+                            this.courseLiveSessions = await sessionsRes.json();
                         }
                     } catch (e) {
                         console.error('Canlı dərslər yüklənmədi', e);
@@ -9580,10 +9637,17 @@
                     }
                 },
 
+                toLocalDateTimeInput(date) {
+                    const d = date instanceof Date ? date : new Date(date);
+                    const pad = n => String(n).padStart(2, '0');
+                    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+                },
+
                 openCreateLiveSessionModal() {
                     this.newLiveSession = {
+                        cohortId: this.selectedTeacherGroupId || (this.teacherGroups[0]?.id || ''),
                         title: '',
-                        scheduledStart: new Date(Date.now() + 3600000).toISOString().slice(0, 16),
+                        scheduledStart: this.toLocalDateTimeInput(new Date(Date.now() + 3600000)),
                         durationMinutes: 90,
                         meetingUrl: '',
                         recordingUrl: ''
@@ -9592,19 +9656,25 @@
                 },
 
                 async submitCreateLiveSession() {
+                    const targetCohortId = this.newLiveSession.cohortId || this.selectedTeacherGroupId;
+                    if (!targetCohortId) {
+                        this.showToast(this.t('live_err_cohort_required'), 'error');
+                        return;
+                    }
                     if (!this.newLiveSession.title.trim()) {
                         this.showToast(this.t('live_err_title_required'), 'error');
                         return;
                     }
-                    if (!this.selectedTeacherGroupId) {
-                        this.showToast(this.t('live_err_cohort_required'), 'error');
+                    const parsedStart = this.newLiveSession.scheduledStart ? new Date(this.newLiveSession.scheduledStart) : null;
+                    if (!parsedStart || Number.isNaN(parsedStart.getTime()) || parsedStart.getTime() < Date.now() - 120000) {
+                        this.showToast(this.t('live_err_past_start'), 'error');
                         return;
                     }
                     try {
                         const payload = {
-                            cohortId: this.selectedTeacherGroupId,
+                            cohortId: targetCohortId,
                             title: this.newLiveSession.title.trim(),
-                            scheduledStartUtc: new Date(this.newLiveSession.scheduledStart).toISOString(),
+                            scheduledStartUtc: parsedStart.toISOString(),
                             durationMinutes: this.newLiveSession.durationMinutes || 90,
                             meetingUrl: this.newLiveSession.meetingUrl.trim() || null,
                             recordingUrl: this.newLiveSession.recordingUrl.trim() || null
@@ -9620,7 +9690,8 @@
                             return;
                         }
                         this.showCreateLiveModal = false;
-                        await this.loadTeacherLiveSessions(this.selectedTeacherGroupId);
+                        this.selectedTeacherGroupId = targetCohortId;
+                        await this.loadTeacherLiveSessions(targetCohortId);
                     } catch (e) {
                         this.showToast(e.message || this.t('lbl_generic_error'), 'error');
                     }
@@ -9656,6 +9727,26 @@
                         }
                         this.confirmCancelLiveSessionId = null;
                         this.showToast(this.t('live_toast_cancelled'), 'success');
+                        await this.loadTeacherLiveSessions(this.selectedTeacherGroupId);
+                    } catch (e) {
+                        this.showToast(e.message || this.t('lbl_generic_error'), 'error');
+                    }
+                },
+
+                async deleteTeacherLiveSession(sessionId) {
+                    if (this.confirmCancelLiveSessionId !== sessionId) return;
+                    try {
+                        const res = await this.apiFetch(`/api/live-sessions/${sessionId}`, {
+                            method: 'DELETE'
+                        });
+                        if (!res.ok) {
+                            const err = await res.json().catch(() => ({}));
+                            this.showToast(this.extractProblemMessage(err, this.t('live_err_delete_failed')), 'error');
+                            return;
+                        }
+                        this.confirmCancelLiveSessionId = null;
+                        this.teacherGroupLiveSessions = (this.teacherGroupLiveSessions || []).filter(s => s.id !== sessionId);
+                        this.showToast(this.t('live_toast_deleted'), 'success');
                         await this.loadTeacherLiveSessions(this.selectedTeacherGroupId);
                     } catch (e) {
                         this.showToast(e.message || this.t('lbl_generic_error'), 'error');

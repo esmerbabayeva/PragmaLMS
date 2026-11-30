@@ -245,6 +245,33 @@ public class AccountServiceAndValidatorTests
     }
 
     [Fact]
+    public async Task NewAccount_DefaultThemePreference_IsSystem()
+    {
+        var user = new ApplicationUser
+        {
+            Id = Guid.NewGuid(),
+            Email = "newstudent@pragma.edu.az",
+            IsActive = true,
+            IsDeleted = false
+        };
+
+        Assert.Equal("system", user.ThemePreference);
+
+        var userManager = CreateMockUserManager();
+        userManager.Setup(m => m.FindByIdAsync(user.Id.ToString())).ReturnsAsync(user);
+        userManager.Setup(m => m.GetRolesAsync(user)).ReturnsAsync(["Student"]);
+
+        var service = CreateAccountService(userManager);
+        var prefs = await service.GetPreferencesAsync(user.Id);
+        var profile = await service.GetProfileAsync(user.Id);
+
+        Assert.True(prefs.IsSuccess);
+        Assert.Equal("system", prefs.Value.ThemePreference);
+        Assert.True(profile.IsSuccess);
+        Assert.Equal("system", profile.Value.ThemePreference);
+    }
+
+    [Fact]
     public async Task ChangeEmailAsync_SendsConfirmationEmailWithoutImmediateMutation()
     {
         var user = new ApplicationUser

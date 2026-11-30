@@ -1,3 +1,4 @@
+using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Pragma.Application.Common;
@@ -17,6 +18,8 @@ public class LiveSessionService : ILiveSessionService
     private readonly ILiveRoomProvider _liveRoomProvider;
     private readonly ILogger<LiveSessionService> _logger;
     private readonly IUserLookupService? _userLookupService;
+    private readonly IValidator<CreateLiveSessionDto> _createValidator;
+    private readonly IValidator<UpdateLiveSessionDto> _updateValidator;
 
     public LiveSessionService(
         IAppDbContext context,
@@ -24,7 +27,9 @@ public class LiveSessionService : ILiveSessionService
         ICourseAccessService accessService,
         ILiveRoomProvider liveRoomProvider,
         ILogger<LiveSessionService> logger,
-        IUserLookupService? userLookupService = null)
+        IUserLookupService? userLookupService = null,
+        IValidator<CreateLiveSessionDto>? createValidator = null,
+        IValidator<UpdateLiveSessionDto>? updateValidator = null)
     {
         _context = context;
         _currentUserService = currentUserService;
@@ -32,6 +37,8 @@ public class LiveSessionService : ILiveSessionService
         _liveRoomProvider = liveRoomProvider;
         _logger = logger;
         _userLookupService = userLookupService;
+        _createValidator = createValidator ?? new CreateLiveSessionValidator();
+        _updateValidator = updateValidator ?? new UpdateLiveSessionValidator();
     }
 
     public async Task<Result<LiveSessionDto>> GetLessonLiveSessionAsync(Guid lessonId, CancellationToken cancellationToken = default)
@@ -68,6 +75,50 @@ public class LiveSessionService : ILiveSessionService
         ));
     }
 
+    public async Task<Result<IReadOnlyList<LiveSessionDetailDto>>> GetMyLiveSessionsAsync(
+        Guid currentUserId,
+        Guid? courseId = null,
+        CancellationToken ct = default)
+    {
+        var enrollmentQuery = _context.CohortEnrollments
+            .AsNoTracking()
+            .Where(ce => ce.StudentId == currentUserId
+                && ce.Status != CohortEnrollmentStatus.Dropped
+                && !ce.IsDeleted
+                && ce.Cohort != null
+                && !ce.Cohort.IsDeleted);
+
+        if (courseId.HasValue)
+        {
+            enrollmentQuery = enrollmentQuery.Where(ce => ce.Cohort!.CourseId == courseId.Value);
+        }
+
+        var activeCohortIds = await enrollmentQuery
+            .Select(ce => ce.CohortId)
+            .Distinct()
+            .ToListAsync(ct);
+
+        if (activeCohortIds.Count == 0)
+        {
+            return Result<IReadOnlyList<LiveSessionDetailDto>>.Success(Array.Empty<LiveSessionDetailDto>());
+        }
+
+        var sessions = await _context.LiveSessions
+            .AsNoTracking()
+            .Include(s => s.Cohort)
+            .Where(s => activeCohortIds.Contains(s.CohortId) && !s.IsDeleted)
+            .OrderBy(s => s.ScheduledStartUtc)
+            .ToListAsync(ct);
+
+        var now = DateTime.UtcNow;
+        var resultList = sessions
+            .Select(s => MapToDetailDto(s, s.Cohort?.Name ?? string.Empty, isOwner: false, now))
+            .Where(d => d.Status == LiveSessionStatus.Scheduled || d.Status == LiveSessionStatus.Live)
+            .ToList();
+
+        return Result<IReadOnlyList<LiveSessionDetailDto>>.Success(resultList);
+    }
+
     public async Task<Result<IReadOnlyList<LiveSessionDetailDto>>> GetCohortLiveSessionsAsync(
         Guid cohortId,
         Guid currentUserId,
@@ -96,47 +147,39 @@ public class LiveSessionService : ILiveSessionService
             .ToListAsync(ct);
 
         var now = DateTime.UtcNow;
-        var resultList = sessions.Select(s =>
-        {
-            var effectiveStatus = ResolveEffectiveStatus(s, now);
-            var windowStart = s.ScheduledStartUtc.AddMinutes(-10);
-            var windowEnd = s.ScheduledStartUtc.AddMinutes(s.DurationMinutes);
-            bool isJoinable;
-
-            if (effectiveStatus == LiveSessionStatus.Cancelled || effectiveStatus == LiveSessionStatus.Ended)
-            {
-                isJoinable = false;
-            }
-            else if (isAdmin || isTeacher)
-            {
-                isJoinable = true;
-            }
-            else
-            {
-                isJoinable = now >= windowStart && now <= windowEnd;
-            }
-
-            var hasRecording = !string.IsNullOrWhiteSpace(s.RecordingId) || !string.IsNullOrWhiteSpace(s.RecordingUrl);
-
-            return new LiveSessionDetailDto(
-                s.Id,
-                s.CohortId,
-                cohort.Name,
-                s.Title,
-                s.ScheduledStartUtc,
-                s.DurationMinutes,
-                effectiveStatus,
-                s.RoomName,
-                (isAdmin || isTeacher || isJoinable) ? s.MeetingUrl : null,
-                s.RecordingId,
-                s.RecordingUrl,
-                isJoinable,
-                hasRecording,
-                s.CreatedAtUtc
-            );
-        }).ToList();
+        var isOwner = isAdmin || isTeacher;
+        var resultList = sessions.Select(s => MapToDetailDto(s, cohort.Name, isOwner, now)).ToList();
 
         return Result<IReadOnlyList<LiveSessionDetailDto>>.Success(resultList);
+    }
+
+    private static LiveSessionDetailDto MapToDetailDto(LiveSession s, string cohortName, bool isOwner, DateTime now)
+    {
+        var effectiveStatus = ResolveEffectiveStatus(s, now);
+        var windowStart = s.ScheduledStartUtc.AddMinutes(-10);
+        var windowEnd = s.ScheduledStartUtc.AddMinutes(s.DurationMinutes);
+        var isJoinable = effectiveStatus != LiveSessionStatus.Cancelled
+            && effectiveStatus != LiveSessionStatus.Ended
+            && (isOwner || (now >= windowStart && now <= windowEnd));
+
+        var hasRecording = !string.IsNullOrWhiteSpace(s.RecordingId) || !string.IsNullOrWhiteSpace(s.RecordingUrl);
+
+        return new LiveSessionDetailDto(
+            s.Id,
+            s.CohortId,
+            cohortName,
+            s.Title,
+            s.ScheduledStartUtc,
+            s.DurationMinutes,
+            effectiveStatus,
+            s.RoomName,
+            (isOwner || isJoinable) ? s.MeetingUrl : null,
+            s.RecordingId,
+            s.RecordingUrl,
+            isJoinable,
+            hasRecording,
+            s.CreatedAtUtc
+        );
     }
 
     public async Task<Result<LiveSessionDetailDto>> GetLiveSessionByIdAsync(
@@ -216,6 +259,15 @@ public class LiveSessionService : ILiveSessionService
         bool isAdmin,
         CancellationToken ct = default)
     {
+        var validation = await _createValidator.ValidateAsync(dto, ct);
+        if (!validation.IsValid)
+        {
+            return Result<Guid>.Failure(Error.Validation("LiveSession.Validation", string.Join("; ", validation.Errors.Select(e => e.ErrorMessage))));
+        }
+
+        if (dto.CohortId == Guid.Empty)
+            return Result<Guid>.Failure(Error.Validation("LiveSession.CohortRequired", "Kohort mütləq seçilməlidir."));
+
         var cohort = await _context.Cohorts
             .FirstOrDefaultAsync(c => c.Id == dto.CohortId && !c.IsDeleted, ct);
 
@@ -280,7 +332,7 @@ public class LiveSessionService : ILiveSessionService
 
         var studentIds = await _context.CohortEnrollments
             .AsNoTracking()
-            .Where(ce => ce.CohortId == dto.CohortId && !ce.IsDeleted)
+            .Where(ce => ce.CohortId == dto.CohortId && ce.Status != CohortEnrollmentStatus.Dropped && !ce.IsDeleted)
             .Select(ce => ce.StudentId)
             .ToListAsync(ct);
 
@@ -306,6 +358,12 @@ public class LiveSessionService : ILiveSessionService
         bool isAdmin,
         CancellationToken ct = default)
     {
+        var validation = await _updateValidator.ValidateAsync(dto, ct);
+        if (!validation.IsValid)
+        {
+            return Result.Failure(Error.Validation("LiveSession.Validation", string.Join("; ", validation.Errors.Select(e => e.ErrorMessage))));
+        }
+
         var session = await _context.LiveSessions
             .Include(s => s.Cohort)
             .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted, ct);
@@ -315,6 +373,16 @@ public class LiveSessionService : ILiveSessionService
 
         if (!isAdmin && session.Cohort.TeacherId != currentUserId)
             return Result.Failure(Error.Forbidden("Dərs məlumatlarını yalnız qrupun müəllimi və ya admin dəyişə bilər."));
+
+        var newStartUtc = CreateLiveSessionValidator.EnsureUtc(dto.ScheduledStartUtc);
+        var existingStartUtc = CreateLiveSessionValidator.EnsureUtc(session.ScheduledStartUtc);
+        var isStartTimeChanged = Math.Abs((newStartUtc - existingStartUtc).TotalSeconds) > 1;
+        var effectiveStatus = ResolveEffectiveStatus(session, DateTime.UtcNow);
+
+        if (effectiveStatus == LiveSessionStatus.Scheduled && isStartTimeChanged && newStartUtc < DateTime.UtcNow.AddMinutes(-2))
+        {
+            return Result.Failure(Error.Validation("LiveSession.Validation", "Canlı dərs keçmiş vaxta planlaşdırıla bilməz."));
+        }
 
         if (!LiveSessionUrlValidator.IsValidUrl(dto.MeetingUrl, out var meetingUrlError))
             return Result.Failure(Error.Validation("LiveSession.InvalidMeetingUrl", meetingUrlError!));
@@ -355,6 +423,30 @@ public class LiveSessionService : ILiveSessionService
             return Result.Failure(Error.Forbidden("Dərsi yalnız qrupun müəllimi və ya admin ləğv edə bilər."));
 
         session.Status = LiveSessionStatus.Cancelled;
+        await _context.SaveChangesAsync(ct);
+        return Result.Success();
+    }
+
+    public async Task<Result> DeleteLiveSessionAsync(
+        Guid id,
+        Guid currentUserId,
+        bool isAdmin,
+        CancellationToken ct = default)
+    {
+        var session = await _context.LiveSessions
+            .Include(s => s.Cohort)
+            .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted, ct);
+
+        if (session == null || session.Cohort == null)
+            return Result.Failure(Error.NotFound("Canlı dərs tapılmadı."));
+
+        if (!isAdmin && session.Cohort.TeacherId != currentUserId)
+            return Result.Failure(Error.Forbidden("Dərsi yalnız qrupun müəllimi və ya admin silə bilər."));
+
+        if (ResolveEffectiveStatus(session, DateTime.UtcNow) == LiveSessionStatus.Live)
+            return Result.Failure(Error.Validation("LiveSession.CannotDeleteLive", "Hazırda canlı gedən dərs silinə bilməz."));
+
+        session.MarkDeleted();
         await _context.SaveChangesAsync(ct);
         return Result.Success();
     }

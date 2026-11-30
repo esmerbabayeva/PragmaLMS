@@ -272,4 +272,138 @@ public class LiveSessionsIntegrationTests : IClassFixture<CustomWebApplicationFa
         var joinRes = await _client.PostAsync($"/api/live-sessions/{sessionId}/join", null);
         joinRes.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
+
+    [Fact]
+    public async Task Teacher_CreateLiveSession_WithPastStartTime_Returns400BadRequest()
+    {
+        var teacherToken = await LoginAsync("teacher@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
+        var (cohortId, _) = await SeedCohortAndLiveSessionAsync();
+
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/live-sessions")
+        {
+            Content = JsonContent.Create(new CreateLiveSessionDto(
+                CohortId: cohortId,
+                Title: "Keçmiş Dərs",
+                ScheduledStartUtc: DateTime.UtcNow.AddMinutes(-10),
+                DurationMinutes: 60,
+                MeetingUrl: "https://meet.jit.si/past-test-api"
+            ))
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", teacherToken);
+
+        var response = await _client.SendAsync(request);
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task DeleteLiveSession_Endpoint_AllowsOwnerScheduled_BlocksLive_AndForbidsOtherTeacher()
+    {
+        var (cohortId, scheduledSessionId) = await SeedCohortAndLiveSessionAsync(DateTime.UtcNow.AddHours(3));
+        Guid liveSessionId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<IAppDbContext>();
+            var liveSession = new LiveSession
+            {
+                CohortId = cohortId,
+                Title = "Aktiv Canlı Dərs",
+                ScheduledStartUtc = DateTime.UtcNow.AddMinutes(-5),
+                DurationMinutes = 60,
+                Status = LiveSessionStatus.Live,
+                MeetingUrl = "https://meet.jit.si/live-delete-block"
+            };
+            context.LiveSessions.Add(liveSession);
+            await context.SaveChangesAsync();
+            liveSessionId = liveSession.Id;
+        }
+
+        var studentToken = await LoginAsync("student@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
+        var studentDel = new HttpRequestMessage(HttpMethod.Delete, $"/api/live-sessions/{scheduledSessionId}");
+        studentDel.Headers.Authorization = new AuthenticationHeaderValue("Bearer", studentToken);
+        (await _client.SendAsync(studentDel)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        var teacherToken = await LoginAsync("teacher@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
+        var liveDel = new HttpRequestMessage(HttpMethod.Delete, $"/api/live-sessions/{liveSessionId}");
+        liveDel.Headers.Authorization = new AuthenticationHeaderValue("Bearer", teacherToken);
+        var liveDelRes = await _client.SendAsync(liveDel);
+        liveDelRes.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await liveDelRes.Content.ReadAsStringAsync()).Should().Contain("LiveSession.CannotDeleteLive");
+
+        var okDel = new HttpRequestMessage(HttpMethod.Delete, $"/api/live-sessions/{scheduledSessionId}");
+        okDel.Headers.Authorization = new AuthenticationHeaderValue("Bearer", teacherToken);
+        var okDelRes = await _client.SendAsync(okDel);
+        okDelRes.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var getDeleted = new HttpRequestMessage(HttpMethod.Get, $"/api/live-sessions/{scheduledSessionId}");
+        getDeleted.Headers.Authorization = new AuthenticationHeaderValue("Bearer", teacherToken);
+        (await _client.SendAsync(getDeleted)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task GetMyLiveSessions_ReturnsOnlyActiveCohortScheduledAndLiveSessions_AndExcludesDroppedAndOtherCohorts()
+    {
+        var (activeCohortId, scheduledSessionId) = await SeedCohortAndLiveSessionAsync(DateTime.UtcNow.AddHours(2));
+        var (droppedCohortId, droppedSessionId) = await SeedCohortAndLiveSessionAsync(DateTime.UtcNow.AddHours(2));
+        var (_, otherCohortSessionId) = await SeedCohortAndLiveSessionAsync(DateTime.UtcNow.AddHours(2));
+
+        Guid courseId;
+        Guid endedSessionId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<IAppDbContext>();
+            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var student = await userManager.FindByEmailAsync("student@pragma.edu.az");
+            student.Should().NotBeNull();
+
+            var activeCohort = await context.Cohorts.FirstAsync(c => c.Id == activeCohortId);
+            courseId = activeCohort.CourseId;
+
+            if (!await context.CohortEnrollments.AnyAsync(ce => ce.CohortId == activeCohortId && ce.StudentId == student!.Id))
+            {
+                context.CohortEnrollments.Add(new CohortEnrollment
+                {
+                    CohortId = activeCohortId,
+                    StudentId = student!.Id,
+                    Status = CohortEnrollmentStatus.Enrolled
+                });
+            }
+
+            if (!await context.CohortEnrollments.AnyAsync(ce => ce.CohortId == droppedCohortId && ce.StudentId == student!.Id))
+            {
+                context.CohortEnrollments.Add(new CohortEnrollment
+                {
+                    CohortId = droppedCohortId,
+                    StudentId = student!.Id,
+                    Status = CohortEnrollmentStatus.Dropped
+                });
+            }
+
+            var endedSession = new LiveSession
+            {
+                CohortId = activeCohortId,
+                Title = "Bitmiş Canlı Dərs",
+                ScheduledStartUtc = DateTime.UtcNow.AddHours(-3),
+                DurationMinutes = 60,
+                Status = LiveSessionStatus.Ended,
+                MeetingUrl = "https://meet.google.com/ended-test"
+            };
+            context.LiveSessions.Add(endedSession);
+            await context.SaveChangesAsync();
+            endedSessionId = endedSession.Id;
+        }
+
+        var studentToken = await LoginAsync("student@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
+        var request = new HttpRequestMessage(HttpMethod.Get, $"/api/live-sessions/my?courseId={courseId}");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", studentToken);
+
+        var response = await _client.SendAsync(request);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var sessions = await response.Content.ReadFromJsonAsync<List<LiveSessionDetailDto>>();
+        sessions.Should().NotBeNull();
+        sessions!.Should().Contain(s => s.Id == scheduledSessionId && !string.IsNullOrWhiteSpace(s.CohortName));
+        sessions.Should().NotContain(s => s.Id == droppedSessionId);
+        sessions.Should().NotContain(s => s.Id == otherCohortSessionId);
+        sessions.Should().NotContain(s => s.Id == endedSessionId);
+    }
 }

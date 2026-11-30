@@ -653,7 +653,8 @@ public static class PragmaDbSeeder
                 LastName = lastName,
                 Email = email,
                 UserName = email,
-                EmailConfirmed = true
+                EmailConfirmed = true,
+                ThemePreference = "system"
             };
 
             var createRes = await userManager.CreateAsync(user, password);
@@ -666,10 +667,11 @@ public static class PragmaDbSeeder
         }
         else
         {
-            if (user.FirstName != firstName || user.LastName != lastName)
+            if (user.FirstName != firstName || user.LastName != lastName || !string.Equals(user.ThemePreference, "system", StringComparison.Ordinal))
             {
                 user.FirstName = firstName;
                 user.LastName = lastName;
+                user.ThemePreference = "system";
                 await userManager.UpdateAsync(user);
             }
 

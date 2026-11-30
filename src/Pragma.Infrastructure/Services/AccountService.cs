@@ -405,7 +405,7 @@ public class AccountService : IAccountService
 
         return Result<AccountPreferencesDto>.Success(new AccountPreferencesDto(
             PreferredLanguage: string.IsNullOrWhiteSpace(user.PreferredLanguage) ? "az" : user.PreferredLanguage,
-            ThemePreference: string.IsNullOrWhiteSpace(user.ThemePreference) ? "dark" : user.ThemePreference,
+            ThemePreference: string.IsNullOrWhiteSpace(user.ThemePreference) ? "system" : user.ThemePreference,
             NotifyAnnouncements: user.NotifyAnnouncements,
             NotifyGradesAndReviews: user.NotifyGradesAndReviews,
             DailyGoalMinutes: user.DailyGoalMinutes > 0 ? user.DailyGoalMinutes : 30,
@@ -687,7 +687,7 @@ public class AccountService : IAccountService
             Bio: user.Bio,
             ProfilePictureUrl: avatarUrl,
             PreferredLanguage: user.PreferredLanguage,
-            ThemePreference: user.ThemePreference,
+            ThemePreference: string.IsNullOrWhiteSpace(user.ThemePreference) ? "system" : user.ThemePreference,
             Roles: roles,
             IsActive: user.IsActive,
             IsPro: user.IsProActive,

@@ -57,6 +57,13 @@ public static class LiveSessionUrlValidator
 
 public class CreateLiveSessionValidator : AbstractValidator<CreateLiveSessionDto>
 {
+    internal static DateTime EnsureUtc(DateTime value) => value.Kind switch
+    {
+        DateTimeKind.Utc => value,
+        DateTimeKind.Local => value.ToUniversalTime(),
+        _ => DateTime.SpecifyKind(value, DateTimeKind.Utc)
+    };
+
     public CreateLiveSessionValidator()
     {
         RuleFor(x => x.CohortId)
@@ -65,6 +72,10 @@ public class CreateLiveSessionValidator : AbstractValidator<CreateLiveSessionDto
         RuleFor(x => x.Title)
             .NotEmpty().WithMessage("Dərs başlığı mütləq daxil edilməlidir.")
             .MaximumLength(200).WithMessage("Dərs başlığı 200 simvoldan çox ola bilməz.");
+
+        RuleFor(x => x.ScheduledStartUtc)
+            .Must(start => EnsureUtc(start) >= DateTime.UtcNow.AddMinutes(-2))
+            .WithMessage("Canlı dərs keçmiş vaxta planlaşdırıla bilməz.");
 
         RuleFor(x => x.DurationMinutes)
             .InclusiveBetween(15, 300).WithMessage("Dərsin müddəti 15 ilə 300 dəqiqə arasında olmalıdır.");
