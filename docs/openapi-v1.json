@@ -10150,6 +10150,136 @@
         ]
       }
     },
+    "/api/groups/my": {
+      "get": {
+        "tags": [
+          "Groups"
+        ],
+        "parameters": [
+          {
+            "name": "api-version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Version",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GroupCardDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GroupCardDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GroupCardDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autentifikasiya tələb olunur (Token daxil edilməyib, etibarsızdır və ya vaxtı bitib)."
+          },
+          "403": {
+            "description": "Giriş qadağandır (İstifadəçinin tələb olunan rolu və ya resurs mülkiyyəti hüququ çatmır)."
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/groups/{cohortId}": {
+      "get": {
+        "tags": [
+          "Groups"
+        ],
+        "parameters": [
+          {
+            "name": "cohortId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "api-version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Version",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupDetailDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupDetailDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupDetailDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autentifikasiya tələb olunur (Token daxil edilməyib, etibarsızdır və ya vaxtı bitib)."
+          },
+          "403": {
+            "description": "Giriş qadağandır (İstifadəçinin tələb olunan rolu və ya resurs mülkiyyəti hüququ çatmır)."
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/v1/lessons/{lessonId}/questions": {
       "get": {
         "tags": [
@@ -11477,6 +11607,79 @@
         ]
       }
     },
+    "/api/live-sessions/my": {
+      "get": {
+        "tags": [
+          "LiveSessions"
+        ],
+        "parameters": [
+          {
+            "name": "courseId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "api-version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Version",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LiveSessionDetailDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LiveSessionDetailDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LiveSessionDetailDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autentifikasiya tələb olunur (Token daxil edilməyib, etibarsızdır və ya vaxtı bitib)."
+          },
+          "403": {
+            "description": "Giriş qadağandır (İstifadəçinin tələb olunan rolu və ya resurs mülkiyyəti hüququ çatmır)."
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/live-sessions/cohort/{cohortId}": {
       "get": {
         "tags": [
@@ -12015,6 +12218,280 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LiveSessionPlaybackDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autentifikasiya tələb olunur (Token daxil edilməyib, etibarsızdır və ya vaxtı bitib)."
+          },
+          "403": {
+            "description": "Giriş qadağandır (İstifadəçinin tələb olunan rolu və ya resurs mülkiyyəti hüququ çatmır)."
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/live-sessions/groups/{cohortId}/start-now": {
+      "post": {
+        "tags": [
+          "LiveSessions"
+        ],
+        "parameters": [
+          {
+            "name": "cohortId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "api-version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Version",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinLiveSessionResponseDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinLiveSessionResponseDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinLiveSessionResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autentifikasiya tələb olunur (Token daxil edilməyib, etibarsızdır və ya vaxtı bitib)."
+          },
+          "403": {
+            "description": "Giriş qadağandır (İstifadəçinin tələb olunan rolu və ya resurs mülkiyyəti hüququ çatmır)."
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/live-sessions/{id}/start": {
+      "post": {
+        "tags": [
+          "LiveSessions"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "api-version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Version",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Autentifikasiya tələb olunur (Token daxil edilməyib, etibarsızdır və ya vaxtı bitib)."
+          },
+          "403": {
+            "description": "Giriş qadağandır (İstifadəçinin tələb olunan rolu və ya resurs mülkiyyəti hüququ çatmır)."
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/live-sessions/{id}/heartbeat": {
+      "post": {
+        "tags": [
+          "LiveSessions"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "api-version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Version",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Autentifikasiya tələb olunur (Token daxil edilməyib, etibarsızdır və ya vaxtı bitib)."
+          },
+          "403": {
+            "description": "Giriş qadağandır (İstifadəçinin tələb olunan rolu və ya resurs mülkiyyəti hüququ çatmır)."
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/live-sessions/{id}/end": {
+      "post": {
+        "tags": [
+          "LiveSessions"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "api-version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Version",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Autentifikasiya tələb olunur (Token daxil edilməyib, etibarsızdır və ya vaxtı bitib)."
+          },
+          "403": {
+            "description": "Giriş qadağandır (İstifadəçinin tələb olunan rolu və ya resurs mülkiyyəti hüququ çatmır)."
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/live-sessions/groups/{cohortId}/live-status": {
+      "get": {
+        "tags": [
+          "LiveSessions"
+        ],
+        "parameters": [
+          {
+            "name": "cohortId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "api-version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Version",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CohortLiveStatusDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CohortLiveStatusDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CohortLiveStatusDto"
                 }
               }
             }
@@ -16855,6 +17332,34 @@
           }
         }
       },
+      "CohortLiveStatusDto": {
+        "required": [
+          "isLive",
+          "sessionId",
+          "startedAtUtc",
+          "teacherName"
+        ],
+        "type": "object",
+        "properties": {
+          "isLive": {
+            "type": "boolean"
+          },
+          "sessionId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "startedAtUtc": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "teacherName": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
       "CohortNoteDto": {
         "required": [
           "id",
@@ -18295,6 +18800,163 @@
           }
         }
       },
+      "GroupCardDto": {
+        "required": [
+          "cohortId",
+          "name",
+          "courseName",
+          "teacherName",
+          "teacherAvatarUrl",
+          "studentCount",
+          "isLive",
+          "liveSessionId",
+          "nextSession",
+          "colorSeed"
+        ],
+        "type": "object",
+        "properties": {
+          "cohortId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "courseName": {
+            "type": "string"
+          },
+          "teacherName": {
+            "type": "string"
+          },
+          "teacherAvatarUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "studentCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isLive": {
+            "type": "boolean"
+          },
+          "liveSessionId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "nextSession": {
+            "$ref": "#/components/schemas/NextLiveSessionSummaryDto"
+          },
+          "colorSeed": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "GroupDetailDto": {
+        "required": [
+          "cohortId",
+          "name",
+          "courseName",
+          "teacherName",
+          "teacherAvatarUrl",
+          "studentCount",
+          "colorSeed",
+          "status",
+          "startDate",
+          "endDate",
+          "liveStatus",
+          "participants",
+          "upcomingSessions",
+          "pastSessions"
+        ],
+        "type": "object",
+        "properties": {
+          "cohortId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "courseName": {
+            "type": "string"
+          },
+          "teacherName": {
+            "type": "string"
+          },
+          "teacherAvatarUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "studentCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "colorSeed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CohortStatus"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "liveStatus": {
+            "$ref": "#/components/schemas/CohortLiveStatusDto"
+          },
+          "participants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroupParticipantDto"
+            }
+          },
+          "upcomingSessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LiveSessionDetailDto"
+            }
+          },
+          "pastSessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/#/properties/upcomingSessions/items"
+            }
+          }
+        }
+      },
+      "GroupParticipantDto": {
+        "required": [
+          "userId",
+          "fullName",
+          "avatarUrl",
+          "role"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "avatarUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "role": {
+            "type": "string"
+          }
+        }
+      },
       "GroupStudentDto": {
         "required": [
           "studentId",
@@ -18436,6 +19098,12 @@
           },
           "appId": {
             "type": "string",
+            "default": null,
+            "nullable": true
+          },
+          "sessionId": {
+            "type": "string",
+            "format": "uuid",
             "default": null,
             "nullable": true
           }
@@ -18940,6 +19608,28 @@
             }
           }
         }
+      },
+      "NextLiveSessionSummaryDto": {
+        "required": [
+          "sessionId",
+          "title",
+          "scheduledStartUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "scheduledStartUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "nullable": true
       },
       "NotificationDto": {
         "required": [
@@ -21850,6 +22540,9 @@
     },
     {
       "name": "Gradebook"
+    },
+    {
+      "name": "Groups"
     },
     {
       "name": "LessonQa"

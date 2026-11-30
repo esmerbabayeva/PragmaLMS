@@ -808,7 +808,32 @@ window.PragmaI18n.az = {
     public_profile_title: "İctimai Profil",
     public_profile_private_msg: "Bu istifadəçi profilini gizli saxlamağı seçib.",
     public_profile_progress_hidden: "Bu istifadəçi öyrənmə irəliləyişini gizli saxlayır.",
-    public_profile_open_hint: "Profilə baxmaq üçün klikləyin"
+    public_profile_open_hint: "Profilə baxmaq üçün klikləyin",
+    nav_groups: "Qruplarım",
+    groups_title: "Qruplarım",
+    groups_empty_student: "Hələ heç bir aktiv qrupa yazılmamısınız.",
+    groups_empty_teacher: "Sizə təyin olunmuş qrup tapılmadı.",
+    group_live_badge: "CANLI",
+    group_next_session: "Növbəti dərs",
+    group_no_session: "Planlaşdırılmış dərs yoxdur",
+    group_students_count: "tələbə",
+    group_enter: "Qrupa daxil ol",
+    group_tab_stream: "Axın",
+    group_tab_sessions: "Dərslər",
+    group_tab_people: "İştirakçılar",
+    group_live_room_title: "Canlı dərs otağı",
+    group_live_start_now: "Dərsi indi başlat",
+    group_live_return: "Zəngə qayıt",
+    group_live_join: "Canlı dərsə qoşul",
+    group_live_leave: "Otaqdan çıx",
+    group_live_end_for_all: "Hamı üçün bitir",
+    group_live_not_started: "Müəllim hələ canlı dərsi başlatmayıb.",
+    group_live_started_toast: "Canlı dərs başladı!",
+    group_live_ended_toast: "Canlı dərs başa çatdı.",
+    group_leave_confirm: "Zəngdən çıxmaq istədiyinizə əminsiniz?",
+    err_teacher_not_joined: "Müəllim hələ dərsə qoşulmayıb.",
+    err_live_ended: "Bu canlı dərs artıq başa çatıb.",
+    err_live_cancelled: "Bu canlı dərs ləğv edilib."
 };
 
 window.PragmaBadgeI18n = window.PragmaBadgeI18n || {};

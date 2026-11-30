@@ -808,7 +808,32 @@ window.PragmaI18n.ru = {
     public_profile_title: "Публичный профиль",
     public_profile_private_msg: "Этот пользователь скрыл свой профиль.",
     public_profile_progress_hidden: "Пользователь скрыл статистику обучения.",
-    public_profile_open_hint: "Нажмите для просмотра профиля"
+    public_profile_open_hint: "Нажмите для просмотра профиля",
+    nav_groups: "Мои группы",
+    groups_title: "Мои группы",
+    groups_empty_student: "Вы пока не записаны ни в одну активную группу.",
+    groups_empty_teacher: "За вами пока не закреплены группы.",
+    group_live_badge: "В ЭФИРЕ",
+    group_next_session: "Следующий урок",
+    group_no_session: "Нет запланированных уроков",
+    group_students_count: "студентов",
+    group_enter: "Открыть группу",
+    group_tab_stream: "Лента",
+    group_tab_sessions: "Уроки",
+    group_tab_people: "Участники",
+    group_live_room_title: "Комната онлайн-урока",
+    group_live_start_now: "Начать урок сейчас",
+    group_live_return: "Вернуться в звонок",
+    group_live_join: "Присоединиться к уроку",
+    group_live_leave: "Выйти из комнаты",
+    group_live_end_for_all: "Завершить для всех",
+    group_live_not_started: "Преподаватель ещё не начал онлайн-урок.",
+    group_live_started_toast: "Онлайн-урок начался!",
+    group_live_ended_toast: "Онлайн-урок завершён.",
+    group_leave_confirm: "Вы уверены, что хотите выйти из звонка?",
+    err_teacher_not_joined: "Преподаватель ещё не присоединился к уроку.",
+    err_live_ended: "Этот онлайн-урок уже завершён.",
+    err_live_cancelled: "Этот онлайн-урок отменён."
 };
 
 window.PragmaBadgeI18n = window.PragmaBadgeI18n || {};

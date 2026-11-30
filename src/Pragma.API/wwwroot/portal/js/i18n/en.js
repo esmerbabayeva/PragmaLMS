@@ -808,7 +808,32 @@ window.PragmaI18n.en = {
     public_profile_title: "Public Profile",
     public_profile_private_msg: "This user has set their profile to private.",
     public_profile_progress_hidden: "This user chose to hide their learning progress.",
-    public_profile_open_hint: "Click to view profile"
+    public_profile_open_hint: "Click to view profile",
+    nav_groups: "My groups",
+    groups_title: "My Groups",
+    groups_empty_student: "You are not enrolled in any active groups yet.",
+    groups_empty_teacher: "No groups assigned to you yet.",
+    group_live_badge: "LIVE",
+    group_next_session: "Next session",
+    group_no_session: "No scheduled session",
+    group_students_count: "students",
+    group_enter: "Open group",
+    group_tab_stream: "Stream",
+    group_tab_sessions: "Sessions",
+    group_tab_people: "People",
+    group_live_room_title: "Live classroom",
+    group_live_start_now: "Start lesson now",
+    group_live_return: "Return to call",
+    group_live_join: "Join live lesson",
+    group_live_leave: "Leave call",
+    group_live_end_for_all: "End for all",
+    group_live_not_started: "The teacher has not started the live lesson yet.",
+    group_live_started_toast: "Live lesson has started!",
+    group_live_ended_toast: "Live lesson has ended.",
+    group_leave_confirm: "Are you sure you want to leave the call?",
+    err_teacher_not_joined: "The teacher has not joined the lesson yet.",
+    err_live_ended: "This live lesson has already ended.",
+    err_live_cancelled: "This live lesson has been cancelled."
 };
 
 window.PragmaBadgeI18n = window.PragmaBadgeI18n || {};
