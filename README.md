@@ -132,6 +132,9 @@ Təhlükəsizlik baxımından sirlər koda yazılmır, `dotnet user-secrets` və
 
 - **İşə salma:** API + Portal (`http://localhost:5298`) → `dotnet run --project src/Pragma.API`; MVC Admin (`http://localhost:5089`) → `dotnet run --project src/Pragma.Admin`.
 
+### Qruplarım (Canlı Dərs Otağı)
+Portalın `#groups` və `#groups/<id>` bölməsi Google Classroom üslubunda qrup mərkəzi təqdim edir (Lent/elanlar, gələcək və keçmiş dərslər, iştirakçılar və daxili JaaS video otağı). Tələbələr yalnız aktiv üzv olduqları qrupları, Müəllim/Instructor öz tədris etdiyi qrupları, Admin isə bütün qrupları görür. Müəllim istənilən vaxt «Dərsi indi başlat» və ya planlı dərs üzərindən canlı dərsi başlada bilər (`start-now` idempotentdir); tələbə üçün qoşulma düyməsi yalnız müəllim otağa girdikdən sonra polling ilə aktivləşir. Müəllim zəngdə olduqda sistem hər 40 saniyədən bir heartbeat göndərir; müəllim otaqdan ayrılıb 120 saniyə ərzində qayıtmazsa dərs avtomatik `Ended` statusuna keçir.
+
 ---
 
 ## 🚀 Quraşdırma və İşə Salma

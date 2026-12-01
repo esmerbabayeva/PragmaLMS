@@ -847,7 +847,12 @@ window.PragmaI18n.ru = {
     err_already_live: "В этой группе уже идёт онлайн-урок",
     group_back: "Назад",
     group_not_found: "Группа не найдена или у вас нет доступа",
-    groups_retry: "Повторить попытку"
+    groups_retry: "Повторить попытку",
+    group_go_to: "Перейти в группу",
+    group_end_confirm: "Завершить онлайн-урок для всех?",
+    group_started_at: "Начало",
+    group_cohort_locked_hint: "Группа закреплена, так как вы открыли форму со страницы группы",
+    group_sessions_past_empty: "Прошедших уроков нет"
 };
 
 window.PragmaBadgeI18n = window.PragmaBadgeI18n || {};

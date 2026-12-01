@@ -847,7 +847,12 @@ window.PragmaI18n.az = {
     err_already_live: "Bu qrupda artıq canlı dərs var",
     group_back: "Geri",
     group_not_found: "Qrup tapılmadı və ya icazəniz yoxdur",
-    groups_retry: "Yenidən cəhd et"
+    groups_retry: "Yenidən cəhd et",
+    group_go_to: "Qrupa get",
+    group_end_confirm: "Canlı dərsi hamı üçün bitirmək istədiyinizə əminsiniz?",
+    group_started_at: "Başlama vaxtı",
+    group_cohort_locked_hint: "Qrup səhifəsindən açıldığı üçün seçilmiş qrup kilidlidir",
+    group_sessions_past_empty: "Keçmiş dərs yoxdur"
 };
 
 window.PragmaBadgeI18n = window.PragmaBadgeI18n || {};

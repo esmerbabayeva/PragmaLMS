@@ -847,7 +847,12 @@ window.PragmaI18n.en = {
     err_already_live: "There is already an active live session in this group",
     group_back: "Back",
     group_not_found: "Group not found or you do not have access",
-    groups_retry: "Try again"
+    groups_retry: "Try again",
+    group_go_to: "Go to group",
+    group_end_confirm: "End the live lesson for everyone?",
+    group_started_at: "Started at",
+    group_cohort_locked_hint: "Cohort is locked because you opened this from the group page",
+    group_sessions_past_empty: "No past sessions"
 };
 
 window.PragmaBadgeI18n = window.PragmaBadgeI18n || {};

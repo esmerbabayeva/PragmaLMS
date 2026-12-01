@@ -118,6 +118,20 @@ window.PragmaGroups = function () {
             }
         },
 
+        async refreshGroup() {
+            if (!this.token || !this.group || !this.group.cohortId) return;
+            try {
+                const res = await this.apiFetch('/api/groups/' + encodeURIComponent(this.group.cohortId));
+                if (res.ok) {
+                    const data = await res.json();
+                    this.group = data;
+                    if (data && data.liveStatus) {
+                        this.liveStatus = { ...data.liveStatus };
+                    }
+                }
+            } catch (_) {}
+        },
+
         async loadGroupAnnouncements() {
             if (!this.token || !this.group || !this.group.cohortId) return;
             this.groupAnnouncementsLoading = true;
@@ -180,7 +194,6 @@ window.PragmaGroups = function () {
 
         openCreateSessionForGroup() {
             if (!this.group || !this.group.cohortId) return;
-            this.selectedTeacherGroupId = this.group.cohortId;
             if (Array.isArray(this.teacherGroups) && !this.teacherGroups.some(g => g.id === this.group.cohortId)) {
                 this.teacherGroups = [...this.teacherGroups, { id: this.group.cohortId, name: this.group.name }];
             }
@@ -241,6 +254,12 @@ window.PragmaGroups = function () {
                     const msg = resolveLiveError(this, startRes, err);
                     this.callError = msg;
                     this.showToast(msg, 'error');
+                    if (startRes.status === 409 && this.group && this.group.cohortId) {
+                        const statusRes = await this.apiFetch('/api/live-sessions/groups/' + encodeURIComponent(this.group.cohortId) + '/live-status').catch(() => null);
+                        if (statusRes && statusRes.ok) {
+                            this.liveStatus = await statusRes.json();
+                        }
+                    }
                     return;
                 }
 
@@ -387,6 +406,7 @@ window.PragmaGroups = function () {
             if (!this.canStartNowGroup() || this.callBusy) return;
             const sessionId = this.callSessionId || (this.liveStatus && this.liveStatus.sessionId);
             if (!sessionId) return;
+            if (!window.confirm(this.t('group_end_confirm'))) return;
             this.callBusy = true;
             try {
                 const res = await this.apiFetch('/api/live-sessions/' + encodeURIComponent(sessionId) + '/end', {
@@ -396,6 +416,7 @@ window.PragmaGroups = function () {
                 if (res.ok) {
                     this.liveStatus = { isLive: false, sessionId: null, startedAtUtc: null, teacherName: null };
                     this.showToast(this.t('group_live_ended_toast'), 'success');
+                    await this.refreshGroup();
                 } else {
                     const err = await res.json().catch(() => ({}));
                     this.showToast(this.extractProblemMessage(err, this.t('lbl_generic_error')), 'error');
@@ -406,6 +427,18 @@ window.PragmaGroups = function () {
             } finally {
                 this.callBusy = false;
             }
+        },
+
+        toggleGroupCallFullscreen() {
+            const el = document.getElementById('group-call-wrapper') || document.getElementById('group-call-container');
+            if (!el) return;
+            try {
+                if (document.fullscreenElement) {
+                    document.exitFullscreen().catch(() => {});
+                } else if (el.requestFullscreen) {
+                    el.requestFullscreen().catch(() => {});
+                }
+            } catch (_) {}
         },
 
         startGroupPolling() {
@@ -466,7 +499,9 @@ window.PragmaGroups = function () {
             if (Array.isArray(parts) && parts[0] === 'groups' && parts[1]) {
                 return this.openGroup(parts[1]);
             }
-            this.closeGroup();
+            if (!this.closeGroup()) {
+                return false;
+            }
             return this.loadGroups();
         },
 
