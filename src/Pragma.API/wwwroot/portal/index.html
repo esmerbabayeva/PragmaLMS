@@ -3231,7 +3231,17 @@
                         <!-- 16:9 Video Sahəsi -->
                         <div class="w-full bg-black relative flex items-center justify-center aspect-video max-h-[70vh]">
                             <template x-if="activeLesson && activeLesson.videoUrl">
-                                <iframe id="pragma-video-frame" :src="getYoutubeEmbedUrl(activeLesson.videoUrl)" class="w-full h-full border-0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+                                <iframe id="pragma-video-frame" x-show="!videoUnavailable" :src="getYoutubeEmbedUrl(activeLesson.videoUrl)" class="w-full h-full border-0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+                            </template>
+                            <template x-if="activeLesson && activeLesson.videoUrl && videoUnavailable">
+                                <div role="alert" class="absolute inset-0 flex items-center justify-center p-6 bg-neutral-950">
+                                    <div class="max-w-md w-full text-center space-y-3 p-6 rounded-2xl border border-neutral-800 bg-[#161618]">
+                                        <svg class="w-10 h-10 mx-auto text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+                                        <p class="text-sm font-semibold text-neutral-100" x-text="t('video_unavailable_title')">Bu video hazırda əlçatan deyil</p>
+                                        <a :href="getYoutubeWatchUrl(activeLesson.videoUrl)" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition" x-text="t('video_open_youtube')">YouTube-da aç</a>
+                                        <p x-show="isTeacher || isInstructor || isAdmin" class="text-[11px] text-neutral-400" x-text="t('video_unavailable_staff_hint')"></p>
+                                    </div>
+                                </div>
                             </template>
                             <template x-if="!activeLesson || !activeLesson.videoUrl">
                                 <div class="text-center text-neutral-400 p-8 space-y-4 max-w-xl">
@@ -5291,6 +5301,7 @@
                 },
                 settingsOriginal: null,
                 activePlaybackSpeed: 1,
+                videoUnavailable: false,
                 confirmLogoutOthers: false,
                 showUnsavedSettingsModal: false,
                 pendingSettingsAction: null,
@@ -10148,6 +10159,7 @@
                     if (!session) return 1;
                     if (session.status === 4) return 4;
                     if (session.status === 3) return 3;
+                    if (session.status === 2) return 2;
                     if (session.scheduledStartUtc) {
                         const startMs = new Date(session.scheduledStartUtc).getTime();
                         const durationMs = ((session.durationMinutes || 90) * 60 * 1000);
@@ -10412,6 +10424,7 @@
                     this.aiChatHistory = [];
                     this.socraticHintText = '';
                     this.activePlaybackSpeed = Number(this.settingsPrefs?.defaultPlaybackSpeed) || 1;
+                    this.videoUnavailable = false;
                     await this.loadLessonNotes();
                     await this.loadLessonQuiz(lesson.id);
                     this.$nextTick(() => {
@@ -10490,6 +10503,9 @@
                                     onReady: (ev) => {
                                         try { ev.target.setPlaybackRate(rate); } catch { }
                                     },
+                                    onError: () => {
+                                        this.videoUnavailable = true;
+                                    },
                                     onStateChange: async (ev) => {
                                         if (window.YT && ev.data === window.YT.PlayerState.PLAYING) {
                                             try { ev.target.setPlaybackRate(Number(this.activePlaybackSpeed || 1)); } catch { }
@@ -10511,6 +10527,7 @@
                 setPlayerSpeed(rate) {
                     const numeric = Number(rate) || 1;
                     this.activePlaybackSpeed = numeric;
+                    if (this.videoUnavailable) return;
                     if (this._ytPlayer && typeof this._ytPlayer.setPlaybackRate === 'function') {
                         try {
                             this._ytPlayer.setPlaybackRate(numeric);
@@ -10525,6 +10542,11 @@
                             args: [numeric]
                         }), '*');
                     }
+                },
+
+                getYoutubeWatchUrl(url) {
+                    const id = this.getYoutubeEmbedUrl(url).split('/embed/')[1]?.split('?')[0] || '';
+                    return id ? 'https://www.youtube.com/watch?v=' + encodeURIComponent(id) : url;
                 },
 
                 getYoutubeEmbedUrl(url) {
