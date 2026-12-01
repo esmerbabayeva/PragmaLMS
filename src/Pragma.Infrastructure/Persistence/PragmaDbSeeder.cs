@@ -623,7 +623,7 @@ public static class PragmaDbSeeder
             }
 
             // 13. Kohortların və Dərs Cədvəllərinin Seeding-i (Stage 2)
-            await SeedCohortsAsync(context, teacherUser, studentEsmer, studentLeyla, studentAli, course2, course1);
+            await SeedCohortsAsync(context, teacherUser, instructorUser, studentEsmer, studentLeyla, studentAli, course2, course1);
 
             // 13.1 Elanların Seeding-i (Mərhələ 4 / Demo)
             await SeedAnnouncementsAsync(context, adminUser, teacherUser, course2, course1);
@@ -1025,6 +1025,7 @@ public static class PragmaDbSeeder
     private static async Task SeedCohortsAsync(
         AppDbContext context,
         ApplicationUser teacherUser,
+        ApplicationUser instructorUser,
         ApplicationUser studentEsmer,
         ApplicationUser studentLeyla,
         ApplicationUser studentAli,
@@ -1068,7 +1069,8 @@ public static class PragmaDbSeeder
             // Enrollments
             context.CohortEnrollments.AddRange(
                 new CohortEnrollment { CohortId = cohortFe.Id, StudentId = studentEsmer.Id, Status = CohortEnrollmentStatus.Enrolled, EnrolledAtUtc = DateTime.UtcNow.AddMonths(-1) },
-                new CohortEnrollment { CohortId = cohortFe.Id, StudentId = studentLeyla.Id, Status = CohortEnrollmentStatus.Enrolled, EnrolledAtUtc = DateTime.UtcNow.AddMonths(-1) }
+                new CohortEnrollment { CohortId = cohortFe.Id, StudentId = studentLeyla.Id, Status = CohortEnrollmentStatus.Enrolled, EnrolledAtUtc = DateTime.UtcNow.AddMonths(-1) },
+                new CohortEnrollment { CohortId = cohortFe.Id, StudentId = studentAli.Id, Status = CohortEnrollmentStatus.Enrolled, EnrolledAtUtc = DateTime.UtcNow.AddMonths(-1) }
             );
 
             await context.SaveChangesAsync();
@@ -1086,6 +1088,31 @@ public static class PragmaDbSeeder
             );
 
             await context.SaveChangesAsync();
+        }
+        else
+        {
+            // Mövcud bazada FE-101 tələbə qeydiyyatlarını (student@, leyla@, ali@) idempotent tamamla
+            var feStudentIds = new[] { studentEsmer.Id, studentLeyla.Id, studentAli.Id };
+            var existingFeStudents = cohortFe.Enrollments.Where(e => !e.IsDeleted).Select(e => e.StudentId).ToHashSet();
+            var addedFe = false;
+            foreach (var sid in feStudentIds)
+            {
+                if (!existingFeStudents.Contains(sid))
+                {
+                    context.CohortEnrollments.Add(new CohortEnrollment
+                    {
+                        CohortId = cohortFe.Id,
+                        StudentId = sid,
+                        Status = CohortEnrollmentStatus.Enrolled,
+                        EnrolledAtUtc = DateTime.UtcNow.AddDays(-7)
+                    });
+                    addedFe = true;
+                }
+            }
+            if (addedFe)
+            {
+                await context.SaveChangesAsync();
+            }
         }
 
         // FE-101 aktiv kohortu üçün mini layihə qiymət nümunəsi
@@ -1116,21 +1143,12 @@ public static class PragmaDbSeeder
             await context.SaveChangesAsync();
         }
 
-        // FE-101 üçün aktiv/planlaşdırılmış canlı dərs (Stage 7 - yalnız Development/demo seed)
-        if (!await context.LiveSessions.AnyAsync(ls => ls.CohortId == cohortFe.Id))
+        // FE-101, BE-102, BE-201 (Instructor) üçün gələcək planlı dərslər və köhnə dərslərin Ended edilməsi
+        await EnsureCohortSeedSessionsAsync(context, cohortFe.Id, new[]
         {
-            context.LiveSessions.Add(new LiveSession
-            {
-                CohortId = cohortFe.Id,
-                Title = "Reaktiv UI və Alpine.js praktiki seminarı",
-                ScheduledStartUtc = DateTime.UtcNow.AddDays(1),
-                DurationMinutes = 90,
-                Status = LiveSessionStatus.Scheduled,
-                RoomName = "pragma-fe101-reactive-ui",
-                MeetingUrl = "https://meet.jit.si/pragma-fe101-reactive-ui"
-            });
-            await context.SaveChangesAsync();
-        }
+            ("Reaktiv UI və Alpine.js praktiki seminarı", "pragma-fe101-reactive-ui", 1),
+            ("Tailwind CSS komponent arxitekturası və mobil uyğunluq", "pragma-fe101-tailwind-ui", 3)
+        });
 
         // 2. BE-102: .NET 10 Clean Architecture
         var cohortBe = await context.Cohorts
@@ -1174,6 +1192,55 @@ public static class PragmaDbSeeder
 
             await context.SaveChangesAsync();
         }
+
+        await EnsureCohortSeedSessionsAsync(context, cohortBe.Id, new[]
+        {
+            ("Clean Architecture və CQRS sual-cavab seminarı", "pragma-be102-clean-arch", 2),
+            ("EF Core 10 performans və indeksləmə praktikası", "pragma-be102-efcore", 4)
+        });
+
+        // 2.5 BE-201: Enterprise .NET & Mikroservislər (Instructor kohortu - student@ burada yoxdur)
+        var cohortInstructor = await context.Cohorts
+            .Include(c => c.Enrollments)
+            .FirstOrDefaultAsync(c => c.CourseId == courseBackend.Id && c.Name == "BE-201: Enterprise .NET & Mikroservislər");
+
+        if (cohortInstructor == null)
+        {
+            cohortInstructor = new Cohort
+            {
+                Name = "BE-201: Enterprise .NET & Mikroservislər",
+                CourseId = courseBackend.Id,
+                TeacherId = instructorUser.Id,
+                StartDate = DateTime.UtcNow.AddDays(-10),
+                EndDate = DateTime.UtcNow.AddMonths(3),
+                TotalHours = 90.0,
+                CompletedHours = 10.0,
+                QuizWeight = 30m,
+                MiniProjectWeight = 30m,
+                FinalWeight = 40m,
+                MaxAbsenceLimit = 6,
+                LateToAbsenceRatio = 3,
+                Status = CohortStatus.Active
+            };
+            context.Cohorts.Add(cohortInstructor);
+            await context.SaveChangesAsync();
+
+            context.CohortSchedules.AddRange(
+                new CohortSchedule { CohortId = cohortInstructor.Id, DayOfWeek = DayOfWeek.Monday, StartTime = new TimeSpan(20, 0, 0), EndTime = new TimeSpan(22, 0, 0), RoomOrMeetingUrl = "Otaq 308" },
+                new CohortSchedule { CohortId = cohortInstructor.Id, DayOfWeek = DayOfWeek.Thursday, StartTime = new TimeSpan(20, 0, 0), EndTime = new TimeSpan(22, 0, 0), RoomOrMeetingUrl = "Otaq 308" }
+            );
+
+            context.CohortEnrollments.Add(
+                new CohortEnrollment { CohortId = cohortInstructor.Id, StudentId = studentLeyla.Id, Status = CohortEnrollmentStatus.Enrolled, EnrolledAtUtc = DateTime.UtcNow.AddDays(-10) }
+            );
+            await context.SaveChangesAsync();
+        }
+
+        await EnsureCohortSeedSessionsAsync(context, cohortInstructor.Id, new[]
+        {
+            ("Mikroservis arxitekturası və API Gateway seminarı", "pragma-be201-microservices", 2),
+            ("Observability, OpenTelemetry və Docker deploy", "pragma-be201-observability", 5)
+        });
 
         // 3. CS-2026-FINAL: Code Academy Final Layihə Kohortu (Finished)
         var cohortFinal = await context.Cohorts
@@ -1421,6 +1488,63 @@ public static class PragmaDbSeeder
                 }
             );
 
+            await context.SaveChangesAsync();
+        }
+
+        await EnsureCohortSeedSessionsAsync(context, cohortFinal.Id, Array.Empty<(string Title, string RoomName, int DaysAhead)>());
+    }
+
+    private static async Task EnsureCohortSeedSessionsAsync(
+        AppDbContext context,
+        Guid cohortId,
+        IReadOnlyList<(string Title, string RoomName, int DaysAhead)> desiredFutureSessions)
+    {
+        var now = DateTime.UtcNow;
+        var existingSessions = await context.LiveSessions
+            .Where(ls => ls.CohortId == cohortId && !ls.IsDeleted)
+            .ToListAsync();
+
+        var changed = false;
+
+        // Keçmişdə qalmış köhnə Scheduled seed dərslərini Ended et
+        foreach (var s in existingSessions)
+        {
+            if (s.Status == LiveSessionStatus.Scheduled && s.ScheduledStartUtc < now)
+            {
+                s.Status = LiveSessionStatus.Ended;
+                s.EndedAtUtc ??= s.ScheduledStartUtc.AddMinutes(s.DurationMinutes > 0 ? s.DurationMinutes : 90);
+                changed = true;
+            }
+        }
+
+        // Yalnız aktiv kohortlar üçün 1-2 gələcək planlı dərs təmin et (heç vaxt Live yaratma)
+        if (desiredFutureSessions.Count > 0)
+        {
+            var futureCount = existingSessions.Count(s => s.Status == LiveSessionStatus.Scheduled && s.ScheduledStartUtc > now);
+            foreach (var (title, roomName, daysAhead) in desiredFutureSessions)
+            {
+                if (futureCount >= 2) break;
+                if (existingSessions.Any(s => s.Title == title && s.Status == LiveSessionStatus.Scheduled && s.ScheduledStartUtc > now))
+                {
+                    continue;
+                }
+                context.LiveSessions.Add(new LiveSession
+                {
+                    CohortId = cohortId,
+                    Title = title,
+                    ScheduledStartUtc = now.AddDays(daysAhead),
+                    DurationMinutes = 90,
+                    Status = LiveSessionStatus.Scheduled,
+                    RoomName = roomName,
+                    MeetingUrl = $"https://meet.jit.si/{roomName}"
+                });
+                futureCount++;
+                changed = true;
+            }
+        }
+
+        if (changed)
+        {
             await context.SaveChangesAsync();
         }
     }
