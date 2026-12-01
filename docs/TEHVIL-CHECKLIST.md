@@ -8,6 +8,8 @@
 - [ ] `scripts/verify-frontend.ps1` skripti JS sintaksis və AZ/EN/RU i18n simmetriyasını təsdiqləyir
 - [ ] `dotnet user-secrets` (`src/Pragma.API`) daxilində tələb olunan açarlar təyin olunub: `Jwt:SecretKey`, `Seed:AdminPassword`, `Seed:DefaultPassword`, `JaaS:AppId`, `JaaS:KeyId`, `JaaS:PrivateKey`, `Ai:GeminiApiKey` (istifadə olunursa)
 - [ ] JaaS (8x8.vc) canlı dərs token generasiyası və qoşulma yoxlanılıb
+- [ ] JaaS iki ayrı brauzerdə (müəllim + tələbə) real səs və görüntü ilə yoxlanılıb (headless testlər real medianı yoxlamır)
+- [ ] İstifadə olunan digər açar adları (yalnız ad, dəyər yox) yoxlanılıb: `Google:ClientId`, `Smtp:Host`, `Smtp:Port`, `Smtp:User`, `Smtp:Password`, `Smtp:FromAddress`
 - [ ] Bütün demo hesabları (`admin@`, `teacher@`, `instructor@`, `student@`, `leyla@`, `ali@pragma.edu.az`) ilə giriş işləyir
 - [ ] Təmiz qovluqdan `git clone` -> `setup-dev.ps1` -> `dotnet ef database update` -> `dotnet run` sınağı keçirilib
 - [ ] `README.md` aktual portlar, tələblər və işə salma təlimatları ilə yenilənib

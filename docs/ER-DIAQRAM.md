@@ -111,11 +111,16 @@ erDiagram
         Guid CohortId FK
         string Title
         DateTime ScheduledStartUtc
+        int DurationMinutes
         LiveSessionStatus Status
         bool IsInstant
         DateTime StartedAtUtc
         DateTime EndedAtUtc
         DateTime LastHeartbeatUtc
+        string RoomName
+        string MeetingUrl
+        string RecordingId
+        string RecordingUrl
     }
 
     Certificate {
