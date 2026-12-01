@@ -628,6 +628,15 @@ public static class PragmaDbSeeder
             // 13.1 Elanların Seeding-i (Mərhələ 4 / Demo)
             await SeedAnnouncementsAsync(context, adminUser, teacherUser, course2, course1);
 
+            // 13.2 Kurs reytinqləri və rəyləri (F7) — student@ Frontend kursuna demo zamanı özü rəy yazır
+            await SeedReviewsAsync(context, new[]
+            {
+                (course1.Id, studentEsmer.Id, 5, "Onion Architecture mövzusu çox aydın izah olunub, praktiki tapşırıqlar real layihəyə hazırlayır."),
+                (course1.Id, studentLeyla.Id, 4, "Dərslər strukturlu və ardıcıldır. QuestPDF hissəsinə bir az daha çox nümunə əlavə oluna bilər."),
+                (course1.Id, studentAli.Id, 4, "DI və qatların ayrılması bölməsi mənim üçün ən faydalı hissə oldu."),
+                (course2.Id, studentLeyla.Id, 5, "Alpine.js və Tailwind ilə qısa müddətdə tam interfeys qurmağı öyrəndim.")
+            });
+
             // 14. Çoxdilli tərcümələrin doldurulması (Kateqoriyalar və Kurslar üçün AZ, EN, RU)
             await SeedMultilingualTranslationsAsync(context);
 
@@ -1544,6 +1553,28 @@ public static class PragmaDbSeeder
         }
 
         if (changed)
+        {
+            await context.SaveChangesAsync();
+        }
+    }
+
+    private static async Task SeedReviewsAsync(
+        AppDbContext context,
+        IReadOnlyList<(Guid CourseId, Guid StudentId, int Rating, string Comment)> reviews)
+    {
+        var added = false;
+        foreach (var (courseId, studentId, rating, comment) in reviews)
+        {
+            var exists = await context.Reviews
+                .IgnoreQueryFilters()
+                .AnyAsync(r => r.CourseId == courseId && r.StudentId == studentId);
+            if (exists) continue;
+
+            context.Reviews.Add(new Review { CourseId = courseId, StudentId = studentId, Rating = rating, Comment = comment });
+            added = true;
+        }
+
+        if (added)
         {
             await context.SaveChangesAsync();
         }

@@ -241,7 +241,7 @@ public class CourseService : ICourseService
                 LanguageResolutionHelper.ResolveCategoryName(c.Category, lang),
                 c.InstructorId,
                 instructorName,
-                c.Reviews.Any() ? Math.Round(c.Reviews.Average(r => r.Rating), 1) : 5.0,
+                c.Reviews.Any() ? Math.Round(c.Reviews.Average(r => r.Rating), 1) : 0.0,
                 c.Reviews.Count,
                 c.Modules.SelectMany(m => m.Lessons).Count(),
                 c.Modules.SelectMany(m => m.Lessons).Sum(l => l.DurationSeconds) / 60,
@@ -707,7 +707,7 @@ public class CourseService : ICourseService
             )).ToList()
         )).ToList();
 
-        var avgRating = course.Reviews.Any() ? Math.Round(course.Reviews.Average(r => r.Rating), 1) : 5.0;
+        var avgRating = course.Reviews.Any() ? Math.Round(course.Reviews.Average(r => r.Rating), 1) : 0.0;
 
         return new CourseDetailDto(
             course.Id,

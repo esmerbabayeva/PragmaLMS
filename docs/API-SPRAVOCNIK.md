@@ -145,6 +145,15 @@
 | POST/GET | `api/live-sessions/{id}/join` · `sync-recording` · `recording` | `[Authorize]` / Staff | Dərsə qoşulur (token), qeydi sinxronlaşdırır / izləyir |
 | GET | `api/lessons/{id}/live-session` | `[Authorize]` | Köhnə dərs əsaslı Jitsi otaq linkini qaytarır |
 
+## ReviewsController (`/api/courses/{courseId}/reviews`)
+| Metod | Route | İcazə | Təyinat |
+| :--- | :--- | :--- | :--- |
+| GET | `api/courses/{courseId}/reviews?page&pageSize` | `[AllowAnonymous]` | Kurs rəyləri, ən yenidən (PagedResult, pageSize ≤ 100) |
+| GET | `api/courses/{courseId}/reviews/summary` | `[AllowAnonymous]` | Orta reytinq, say, 1–5 paylanması, `canReview`, `myReview` |
+| PUT | `api/courses/{courseId}/reviews/my` | `[Authorize]` (yalnız yazılmış tələbə) | Rəy yaradır/yeniləyir (1–5 ulduz, mətn ≤ 1000), bir kurs bir rəy |
+| DELETE | `api/courses/{courseId}/reviews/my` | `[Authorize]` | Öz rəyini silir (soft delete) |
+| DELETE | `api/courses/{courseId}/reviews/{reviewId}` | `Admin` | Moderasiya: rəyi silir |
+
 ## QuizzesController (`/api/quizzes`), QuizTemplatesController (`/api/quiz-templates`), QuizAssignmentsController (`/api/quiz-assignments`)
 | Metod | Route | İcazə | Təyinat |
 | :--- | :--- | :--- | :--- |

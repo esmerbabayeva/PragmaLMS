@@ -65,6 +65,7 @@
     <script src="js/i18n/ru.js"></script>
     <script src="js/i18n/i18n.js"></script>
     <script src="js/modules/groups.js"></script>
+    <script src="js/modules/reviews.js"></script>
 
     <!-- Alpine.js 3 with defer -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
@@ -1019,6 +1020,11 @@
                                         <span class="flex items-center gap-1">
                                             <span>⏱️</span>
                                             <span x-text="(course.durationHours || 4) + ' ' + (currentLang === 'az' ? 'saat' : (currentLang === 'ru' ? 'ч' : 'hrs'))"></span>
+                                        </span>
+                                        <span>•</span>
+                                        <span class="flex items-center gap-1" :aria-label="t('reviews_title')">
+                                            <span class="text-amber-400" aria-hidden="true">★</span>
+                                            <span x-text="course.reviewCount > 0 ? formatRating(course.averageRating) + ' (' + course.reviewCount + ')' : t('reviews_none_short')"></span>
                                         </span>
                                     </div>
                                 </div>
@@ -4219,6 +4225,85 @@
                             </template>
                         </div>
                     </template>
+
+                    <!-- Reytinq və Rəylər (F7) -->
+                    <section class="space-y-4 pt-4 border-t border-neutral-100 dark:border-neutral-800" aria-labelledby="course-reviews-title">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h4 id="course-reviews-title" class="text-xs font-mono font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400" x-text="t('reviews_title')">Rəylər</h4>
+                            <div x-show="reviewSummary && reviewSummary.reviewCount > 0" class="flex items-center gap-2 text-xs">
+                                <span class="text-amber-400 tracking-wider" aria-hidden="true" x-text="'★'.repeat(Math.round(reviewSummary?.averageRating || 0)) + '☆'.repeat(5 - Math.round(reviewSummary?.averageRating || 0))"></span>
+                                <span class="font-bold text-neutral-900 dark:text-white" x-text="formatRating(reviewSummary?.averageRating)"></span>
+                                <span class="font-mono text-neutral-500" x-text="'(' + (reviewSummary?.reviewCount || 0) + ' ' + t('reviews_count_unit') + ')'"></span>
+                            </div>
+                        </div>
+
+                        <div x-show="reviewsLoading && !reviewSummary" class="space-y-2 animate-pulse">
+                            <div class="h-14 rounded-xl bg-neutral-100 dark:bg-neutral-800"></div>
+                            <div class="h-14 rounded-xl bg-neutral-100 dark:bg-neutral-800"></div>
+                        </div>
+
+                        <p x-show="reviewsError" class="text-xs text-rose-600 dark:text-rose-400" x-text="reviewsError"></p>
+
+                        <template x-if="reviewSummary && reviewSummary.canReview">
+                            <form @submit.prevent="saveMyReview()" class="p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-[#111113] space-y-3">
+                                <div class="text-xs font-semibold text-neutral-800 dark:text-neutral-200" x-text="reviewSummary.myReview ? t('review_form_title_edit') : t('review_form_title_new')"></div>
+                                <div class="flex items-center gap-1" role="radiogroup" :aria-label="t('review_rating_label')" @mouseleave="reviewHover = 0">
+                                    <template x-for="star in [1, 2, 3, 4, 5]" :key="star">
+                                        <button type="button" role="radio" :aria-checked="reviewForm.rating === star ? 'true' : 'false'" :aria-label="star + ' / 5'"
+                                                @click="reviewForm.rating = star" @mouseenter="reviewHover = star"
+                                                class="text-2xl leading-none transition cursor-pointer"
+                                                :class="(reviewHover || reviewForm.rating) >= star ? 'text-amber-400' : 'text-neutral-300 dark:text-neutral-700'">★</button>
+                                    </template>
+                                </div>
+                                <textarea x-model="reviewForm.comment" maxlength="1000" rows="3" :placeholder="t('review_comment_placeholder')"
+                                          class="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#161618] text-xs focus:outline-none focus:border-blue-500"></textarea>
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <span class="text-[11px] font-mono text-neutral-400" x-text="(reviewForm.comment || '').length + ' / 1000'"></span>
+                                    <button type="submit" :disabled="reviewSaving" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold transition cursor-pointer"
+                                            x-text="reviewSummary.myReview ? t('review_btn_update') : t('review_btn_submit')"></button>
+                                </div>
+                            </form>
+                        </template>
+                        <p x-show="reviewSummary && !reviewSummary.canReview" class="text-[11px] text-neutral-500 dark:text-neutral-400" x-text="token ? t('review_enroll_hint') : t('review_login_hint')"></p>
+
+                        <div x-show="reviewSummary && reviewSummary.reviewCount === 0 && !reviewsLoading"
+                             class="p-5 rounded-xl border border-dashed border-neutral-200 dark:border-neutral-800 text-center text-xs text-neutral-500 dark:text-neutral-400"
+                             x-text="t('reviews_empty')"></div>
+
+                        <div class="space-y-2.5">
+                            <template x-for="rv in reviews" :key="rv.id">
+                                <div class="p-3.5 rounded-xl border border-neutral-200 dark:border-neutral-800 space-y-1.5">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <div class="flex items-center gap-2 min-w-0">
+                                            <div class="w-7 h-7 rounded-full bg-neutral-200 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 text-[10px] font-bold flex items-center justify-center overflow-hidden shrink-0">
+                                                <img x-show="rv.studentAvatarUrl" :src="rv.studentAvatarUrl" :alt="rv.studentName" class="w-full h-full object-cover" />
+                                                <span x-show="!rv.studentAvatarUrl" x-text="groupInitials(rv.studentName)"></span>
+                                            </div>
+                                            <span class="text-xs font-semibold text-neutral-900 dark:text-white truncate" x-text="rv.studentName"></span>
+                                            <span class="text-amber-400 text-xs tracking-wider shrink-0" :aria-label="rv.rating + ' / 5'" x-text="'★'.repeat(rv.rating) + '☆'.repeat(5 - rv.rating)"></span>
+                                        </div>
+                                        <span class="text-[10px] font-mono text-neutral-400 shrink-0" x-text="formatDateBaku(rv.updatedAtUtc || rv.createdAtUtc)"></span>
+                                    </div>
+                                    <p x-show="rv.comment" class="text-xs text-neutral-600 dark:text-neutral-300 whitespace-pre-line break-words" x-text="rv.comment"></p>
+                                    <div x-show="canDeleteReview(rv)" class="flex items-center gap-2 pt-1">
+                                        <button x-show="reviewConfirmDeleteId !== rv.id" type="button" @click="reviewConfirmDeleteId = rv.id"
+                                                class="text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer" x-text="t('btn_delete')">Sil</button>
+                                        <template x-if="reviewConfirmDeleteId === rv.id">
+                                            <div class="flex items-center gap-2">
+                                                <span class="text-[11px] text-rose-700 dark:text-rose-300" x-text="t('review_confirm_delete')"></span>
+                                                <button type="button" :disabled="reviewSaving" @click="deleteReview(rv)" class="px-2 py-0.5 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold cursor-pointer" x-text="t('live_confirm_delete_yes')"></button>
+                                                <button type="button" @click="reviewConfirmDeleteId = null" class="px-2 py-0.5 rounded-md bg-neutral-200 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-200 text-[11px] font-semibold cursor-pointer" x-text="t('btn_no')"></button>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+
+                        <button x-show="reviewsPage < reviewsTotalPages" type="button" :disabled="reviewsLoading" @click="loadMoreReviews()"
+                                class="w-full py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 text-xs font-semibold text-neutral-700 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800 transition cursor-pointer"
+                                x-text="t('reviews_load_more')"></button>
+                    </section>
                 </div>
             </div>
 
@@ -5178,6 +5263,7 @@
         function pragmaApp() {
             return {
                 ...PragmaGroups(),
+                ...PragmaReviews(),
                 activeView: 'dashboard', // 'dashboard', 'catalog', 'leaderboard', 'player'
                 playerTab: 'notes',      // 'notes', 'ai', 'quiz'
                 theaterMode: false,
@@ -9739,6 +9825,7 @@
                     this.loadingCourseDetails = true;
                     this.selectedCourseDetails = null;
                     this.showCourseDetailsModal = true;
+                    this.loadCourseReviews(course.id);
                     try {
                         const langParam = `lang=${encodeURIComponent(this.currentLang || 'az')}`;
                         const res = await fetch(`/api/courses/${course.id}?${langParam}`, {
