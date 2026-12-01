@@ -15,7 +15,7 @@ public class CreateQuizValidator : AbstractValidator<CreateQuizDto>
             .InclusiveBetween(1, 100).WithMessage("Keçid balı 1% ilə 100% arasında olmalıdır.");
 
         RuleFor(x => x.MaxAttempts)
-            .GreaterThan(0).WithMessage("Maksimum cəhd sayı ən azı 1 olmalıdır.");
+            .GreaterThanOrEqualTo(0).WithMessage("Maksimum cəhd sayı mənfi ola bilməz (0 = limitsiz).");
 
         RuleFor(x => x.Questions)
             .NotEmpty().WithMessage("Quiz üçün ən azı 1 sual daxil edilməlidir.");
@@ -95,7 +95,7 @@ public class CreateQuizAssignmentValidator : AbstractValidator<CreateQuizAssignm
         When(x => x.MaxAttempts.HasValue, () =>
         {
             RuleFor(x => x.MaxAttempts!.Value)
-                .GreaterThan(0).WithMessage("Maksimum cəhd sayı ən azı 1 olmalıdır.");
+                .GreaterThanOrEqualTo(0).WithMessage("Maksimum cəhd sayı mənfi ola bilməz (0 = limitsiz).");
         });
 
         When(x => x.StartDateUtc.HasValue && x.EndDateUtc.HasValue, () =>

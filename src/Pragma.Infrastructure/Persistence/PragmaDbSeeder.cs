@@ -563,6 +563,11 @@ public static class PragmaDbSeeder
             await EnsureEnrollmentAsync(context, course1.Id, studentLeyla.Id, 85.0, false);
             await EnsureEnrollmentAsync(context, course2.Id, studentLeyla.Id, 100.0, true);
             await EnsureEnrollmentAsync(context, course1.Id, studentAli.Id, 40.0, false);
+            await context.SaveChangesAsync();
+
+            // 8.1 Hər 2-3 dərsdən sonra bölmə quizi (keçid 60%, limitsiz cəhd) və demo tərəqqisinə uyğun keçilmiş cəhdlər
+            await SeedQuizCatalog.EnsureAsync(context);
+            await SeedQuizCatalog.EnsureDemoAttemptsAsync(context, new[] { studentEsmer.Id, studentLeyla.Id, studentAli.Id });
 
             // 9. Dərs Qeydləri (Smart Timestamp Notes)
             var firstLesson = await context.Lessons.FirstOrDefaultAsync(l => l.Module!.CourseId == course1.Id);

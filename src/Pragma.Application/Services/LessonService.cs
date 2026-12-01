@@ -12,15 +12,18 @@ public class LessonService : ILessonService
     private readonly IAppDbContext _context;
     private readonly ICourseAccessService _accessService;
     private readonly IValidator<CreateLessonDto> _createValidator;
+    private readonly ILessonGatingService? _gating;
 
     public LessonService(
         IAppDbContext context,
         ICourseAccessService accessService,
-        IValidator<CreateLessonDto> createValidator)
+        IValidator<CreateLessonDto> createValidator,
+        ILessonGatingService? gating = null)
     {
         _context = context;
         _accessService = accessService;
         _createValidator = createValidator;
+        _gating = gating;
     }
 
     public async Task<Result<Guid>> CreateLessonAsync(Guid moduleId, CreateLessonDto dto, Guid userId, bool isAdmin, CancellationToken cancellationToken = default)
@@ -85,6 +88,15 @@ public class LessonService : ILessonService
                 return Result<LessonDetailDto>.Failure(Error.Unauthorized("Lesson.Unauthorized", "Bu dərsi izləmək üçün daxil olmalısınız."));
             }
             return Result<LessonDetailDto>.Failure(Error.Forbidden("Lesson.AccessDenied", "Bu dərsi izləmək üçün kursa qeydiyyatdan keçməlisiniz."));
+        }
+
+        if (userId.HasValue && _gating != null)
+        {
+            var gate = await _gating.GetLockAsync(lessonId, userId.Value, cancellationToken);
+            if (gate != null)
+            {
+                return Result<LessonDetailDto>.Failure(Error.Forbidden("Lesson.Locked", _gating.DescribeLock(gate)));
+            }
         }
 
         var resources = lesson.Resources.Select(r => new LessonResourceDto(

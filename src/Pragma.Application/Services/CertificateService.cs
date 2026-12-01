@@ -19,6 +19,7 @@ public class CertificateService : ICertificateService
     private readonly IAuditLogService _auditLog;
     private readonly INotificationService? _notificationService;
     private readonly ICertificatePublicSettings? _publicSettings;
+    private readonly ILessonGatingService? _gating;
 
     public CertificateService(
         IAppDbContext context,
@@ -28,8 +29,10 @@ public class CertificateService : ICertificateService
         ICertificateEligibilityPolicy eligibilityPolicy,
         IAuditLogService auditLog,
         INotificationService? notificationService = null,
-        ICertificatePublicSettings? publicSettings = null)
+        ICertificatePublicSettings? publicSettings = null,
+        ILessonGatingService? gating = null)
     {
+        _gating = gating;
         _context = context;
         _currentUserService = currentUserService;
         _userLookup = userLookup;
@@ -154,6 +157,14 @@ public class CertificateService : ICertificateService
             {
                 var baseU = GetPublicBaseUrl() ?? "https://pragma.edu.az";
                 return Result<CertificateDto>.Success(MapToDto(existingSelfPacedCert, instructorName, baseU));
+            }
+
+            if (_gating != null)
+            {
+                var gate = await _gating.GetCourseStateAsync(courseId, studentId.Value, cancellationToken);
+                if (!gate.AllQuizzesPassed)
+                    return Result<CertificateDto>.Failure(Error.Validation("Certificate.QuizzesRequired",
+                        $"Sertifikat üçün kursdakı bütün quizləri keçid balı ilə keçməlisiniz ({gate.PassedQuizIds.Count}/{gate.TotalQuizzes})."));
             }
         }
 

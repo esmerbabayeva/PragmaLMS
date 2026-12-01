@@ -854,12 +854,13 @@
                                 <!-- Modula aid dərslər -->
                                 <div class="divide-y divide-neutral-100 dark:divide-neutral-800/50">
                                     <template x-for="(lesson, lIndex) in (module.lessons || [])" :key="lesson.id">
-                                        <div @click="openLessonInPlayer(lesson)" class="px-6 py-3.5 flex items-center justify-between hover:bg-neutral-50/80 dark:hover:bg-neutral-800/40 transition cursor-pointer group">
+                                        <div @click="lesson.isLocked ? showLessonLockedToast() : openLessonInPlayer(lesson)" :class="lesson.isLocked ? 'opacity-60' : ''" :title="lesson.isLocked ? courseUnlockHint : ''" class="px-6 py-3.5 flex items-center justify-between hover:bg-neutral-50/80 dark:hover:bg-neutral-800/40 transition cursor-pointer group">
                                             <div class="flex items-center gap-3">
                                                 <!-- Tamamlanma statusu (✓ və ya boş) -->
                                                 <div class="w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold"
                                                      :class="lesson.isCompleted ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : 'border border-neutral-300 dark:border-neutral-700 text-transparent'">
                                                     <span x-show="lesson.isCompleted">✓</span>
+                                                    <span x-show="lesson.isLocked && !lesson.isCompleted" class="text-[10px]" :aria-label="t('lesson_locked_label')">🔒</span>
                                                 </div>
                                                 <div>
                                                     <p class="text-xs font-semibold text-neutral-900 dark:text-neutral-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition" x-text="getLessonTitle(lesson)">Dərs Başlığı</p>
@@ -3467,7 +3468,11 @@
                         <!-- Video İdarəsi və Simulyasiyalı 90% YouTube Progress Tracker -->
                         <div class="bg-neutral-50 border-b border-neutral-200 text-neutral-800 dark:bg-[#161618] dark:border-neutral-800 dark:text-neutral-300 px-6 py-3 flex flex-wrap items-center justify-between gap-3 text-xs transition-colors">
                             <div class="flex flex-wrap items-center gap-2">
-                                <template x-if="token && activeLesson">
+                                <template x-if="token && activeLesson && activeLesson.hasQuiz && !activeLesson.isCompleted && !isStaff">
+                                    <button type="button" @click="playerTab = 'quiz'" class="px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-700/60 dark:bg-amber-500/10 dark:text-amber-300 text-xs font-semibold transition cursor-pointer"
+                                            x-text="'📝 ' + t('lesson_quiz_required_btn')"></button>
+                                </template>
+                                <template x-if="token && activeLesson && !(activeLesson.hasQuiz && !activeLesson.isCompleted && !isStaff)">
                                     <button type="button" :disabled="lessonCompleteBusy" @click="toggleActiveLessonComplete()"
                                             :aria-pressed="activeLesson?.isCompleted ? 'true' : 'false'"
                                             :title="activeLesson?.isCompleted ? t('lesson_btn_undo_hint') : ''"
@@ -3610,7 +3615,7 @@
                                                     <div class="text-[11px] text-neutral-500 mt-0.5">
                                                         <span><span x-text="t('lbl_passing_score_prefix')">Keçid balı:</span> <strong class="text-neutral-800 dark:text-neutral-200" x-text="lessonQuiz.passingScorePercentage + '%'"></strong></span>
                                                         <span class="mx-1.5">•</span>
-                                                        <span><span x-text="t('lbl_remaining_attempts')">Qalan cəhd:</span> <strong class="text-neutral-800 dark:text-neutral-200" x-text="lessonQuiz.remainingAttempts"></strong></span>
+                                                        <span><span x-text="t('lbl_remaining_attempts')">Qalan cəhd:</span> <strong class="text-neutral-800 dark:text-neutral-200" x-text="(lessonQuiz.maxAttempts > 0) ? lessonQuiz.remainingAttempts : t('quiz_attempts_unlimited')"></strong></span>
                                                     </div>
                                                 </div>
                                                 <span class="px-2 py-0.5 rounded-md bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300 font-mono text-[10px] font-bold" x-text="(lessonQuiz.questions?.length || 0) + ' ' + t('lbl_questions_unit')"></span>
@@ -3714,7 +3719,7 @@
                                         <template x-for="lesson in mod.lessons || []" :key="lesson.id">
                                             <button @click="selectLesson(lesson)" :class="activeLesson?.id === lesson.id ? 'bg-blue-50 text-blue-700 border-l-2 border-blue-600 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500 font-semibold' : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-50 dark:text-neutral-400 dark:hover:text-white dark:hover:bg-neutral-800/50'" class="w-full p-2.5 text-left text-xs flex items-center justify-between transition cursor-pointer">
                                                 <div class="flex items-center gap-2 truncate">
-                                                    <span x-text="lesson.isCompleted ? '✅' : (lesson.isPreview ? '👁️' : '▶️')">▶️</span>
+                                                    <span x-text="lesson.isCompleted ? '✅' : (lesson.isLocked ? '🔒' : (lesson.isPreview ? '👁️' : '▶️'))">▶️</span>
                                                     <span class="truncate" x-text="getLessonTitle(lesson)">Dərs Başlığı</span>
                                                 </div>
                                                 <span class="text-[10px] text-neutral-400 font-mono shrink-0" x-text="formatLessonDuration(lesson)"></span>
@@ -5034,7 +5039,7 @@
                     </div>
                     <div>
                         <label class="block font-semibold mb-1 text-neutral-700 dark:text-neutral-300" x-text="t('lbl_max_attempts_prompt')">Cəhd Sayı:</label>
-                        <input type="number" min="1" max="10" x-model.number="newQuizForm.maxAttempts" class="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-[#111113] font-mono text-center">
+                        <input type="number" min="0" max="10" :title="t('quiz_attempts_zero_hint')" :placeholder="t('quiz_attempts_zero_hint')" x-model.number="newQuizForm.maxAttempts" class="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-[#111113] font-mono text-center">
                     </div>
                 </div>
 
@@ -5613,6 +5618,8 @@
                 activePlaybackSpeed: 1,
                 videoUnavailable: false,
                 lessonCompleteBusy: false,
+                courseUnlockHint: '',
+                courseAllQuizzesPassed: true,
                 confirmLogoutOthers: false,
                 showUnsavedSettingsModal: false,
                 pendingSettingsAction: null,
@@ -10282,16 +10289,7 @@
                         try {
                             const progRes = await this.apiFetch(`/api/courses/${courseId}/progress`);
                             if (progRes.ok) {
-                                const pData = await progRes.json();
-                                if (pData.completedLessonIds) {
-                                    for (const m of (this.activeCourse.modules || [])) {
-                                        for (const l of (m.lessons || [])) {
-                                            if (pData.completedLessonIds.includes(l.id)) {
-                                                l.isCompleted = true;
-                                            }
-                                        }
-                                    }
-                                }
+                                this.applyCourseProgress(await progRes.json());
                             }
                         } catch (_) {}
 
@@ -10713,6 +10711,10 @@
 
                 async selectLesson(lesson) {
                     if (!lesson || !lesson.id) return false;
+                    if (lesson.isLocked && !this.isStaff) {
+                        this.showLessonLockedToast();
+                        return false;
+                    }
                     try {
                         const headers = {
                             'Accept-Language': this.currentLang || 'az',
@@ -11017,6 +11019,13 @@
                             this.quizResult = await res.json();
                             if (this.quizResult.isPassed) {
                                 await this.loadGamificationStats();
+                                const lockedBefore = (this.activeCourse?.modules || []).flatMap(m => m.lessons || []).filter(l => l.isLocked).length;
+                                await this.refreshCourseProgress();
+                                await this.loadEnrolledCourses();
+                                const lockedAfter = (this.activeCourse?.modules || []).flatMap(m => m.lessons || []).filter(l => l.isLocked).length;
+                                this.showToast(lockedAfter < lockedBefore ? this.t('quiz_passed_unlocked') : this.t('quiz_passed_lesson_done'), 'success');
+                            } else {
+                                this.showToast(this.t('quiz_failed_retry').replace('{0}', String(this.lessonQuiz?.passingScorePercentage ?? 60)), 'error');
                             }
                         } else {
                             const err = await res.json().catch(() => ({}));
@@ -11048,6 +11057,35 @@
 
                 seekDelta(delta) {
                     this.showToast(`Video ${delta > 0 ? '+' : ''}${delta} saniyə dəyişdirildi.`, 'success');
+                },
+
+                applyCourseProgress(pData) {
+                    const completed = new Set((pData && pData.completedLessonIds) || []);
+                    const locked = new Set((pData && pData.lockedLessonIds) || []);
+                    for (const m of (this.activeCourse?.modules || [])) {
+                        for (const l of (m.lessons || [])) {
+                            l.isCompleted = completed.has(l.id);
+                            l.isLocked = locked.has(l.id);
+                        }
+                    }
+                    this.courseUnlockHint = (pData && pData.unlockHint) || '';
+                    this.courseAllQuizzesPassed = !pData || pData.allQuizzesPassed !== false;
+                    if (this.activeLesson) {
+                        this.activeLesson.isCompleted = completed.has(this.activeLesson.id);
+                    }
+                },
+
+                async refreshCourseProgress() {
+                    const courseId = this.activeCourse?.id;
+                    if (!courseId || !this.token) return;
+                    try {
+                        const res = await this.apiFetch(`/api/courses/${courseId}/progress`);
+                        if (res.ok) this.applyCourseProgress(await res.json());
+                    } catch (_) {}
+                },
+
+                showLessonLockedToast() {
+                    this.showToast(this.courseUnlockHint || this.t('lesson_locked_default'), 'error');
                 },
 
                 hasLessonTextTab() {
@@ -12044,9 +12082,9 @@
                         courseId: defaultCourse,
                         lessonId: '',
                         title: '',
-                        passingScorePercentage: 70,
+                        passingScorePercentage: 60,
                         timeLimitMinutes: 20,
-                        maxAttempts: 3,
+                        maxAttempts: 0,
                         questions: [
                             {
                                 text: this.t('ph_question_text') || 'Sualın mətnini daxil edin...',
@@ -12204,9 +12242,9 @@
                         lessonId: this.newQuizForm.lessonId,
                         title: this.newQuizForm.title,
                         description: null,
-                        passingScorePercentage: parseInt(this.newQuizForm.passingScorePercentage) || 70,
+                        passingScorePercentage: parseInt(this.newQuizForm.passingScorePercentage) || 60,
                         timeLimitMinutes: parseInt(this.newQuizForm.timeLimitMinutes) || null,
-                        maxAttempts: parseInt(this.newQuizForm.maxAttempts) || 3,
+                        maxAttempts: Math.max(0, parseInt(this.newQuizForm.maxAttempts) || 0),
                         questions: this.newQuizForm.questions.map((q, idx) => ({
                             text: q.text,
                             orderIndex: idx + 1,

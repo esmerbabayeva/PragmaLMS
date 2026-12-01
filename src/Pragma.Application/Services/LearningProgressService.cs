@@ -11,15 +11,18 @@ public class LearningProgressService : ILearningProgressService
     private readonly IAppDbContext _context;
     private readonly ICurrentUserService _currentUserService;
     private readonly ICourseAccessService _accessService;
+    private readonly ILessonGatingService? _gating;
 
     public LearningProgressService(
         IAppDbContext context,
         ICurrentUserService currentUserService,
-        ICourseAccessService accessService)
+        ICourseAccessService accessService,
+        ILessonGatingService? gating = null)
     {
         _context = context;
         _currentUserService = currentUserService;
         _accessService = accessService;
+        _gating = gating;
     }
 
     public async Task<Result<LessonProgressDto>> UpdateVideoPositionAsync(
@@ -34,6 +37,10 @@ public class LearningProgressService : ILearningProgressService
         var canAccess = await _accessService.CanAccessLessonAsync(lessonId, studentId, ct);
         if (!canAccess)
             return Result<LessonProgressDto>.Failure(Error.Forbidden("Bu dərsə baxmaq icazəniz yoxdur."));
+
+        var lockGate = _gating == null ? null : await _gating.GetLockAsync(lessonId, studentId.Value, ct);
+        if (lockGate != null)
+            return Result<LessonProgressDto>.Failure(Error.Forbidden("Lesson.Locked", _gating!.DescribeLock(lockGate)));
 
         var lesson = await _context.Lessons
             .AsNoTracking()
@@ -68,8 +75,9 @@ public class LearningProgressService : ILearningProgressService
             progress.MarkUpdated();
         }
 
-        // 90% YouTube avto-tamamlama qaydası
-        if (dto.DurationSeconds > 0 && !progress.IsCompleted)
+        // 90% YouTube avto-tamamlama qaydası (quizi olan dərs yalnız quiz keçiləndə tamamlanır)
+        var pendingQuiz = _gating == null ? null : await _gating.GetUnpassedLessonQuizAsync(lessonId, studentId.Value, ct);
+        if (dto.DurationSeconds > 0 && !progress.IsCompleted && pendingQuiz == null)
         {
             var completionThreshold = (int)Math.Ceiling(dto.DurationSeconds * 0.90);
             if (progress.MaxPositionSeconds >= completionThreshold)
@@ -103,6 +111,10 @@ public class LearningProgressService : ILearningProgressService
         if (!canAccess)
             return Result<LessonProgressDto>.Failure(Error.Forbidden("Bu dərsə baxmaq icazəniz yoxdur."));
 
+        var lockGate = _gating == null ? null : await _gating.GetLockAsync(lessonId, studentId.Value, ct);
+        if (lockGate != null)
+            return Result<LessonProgressDto>.Failure(Error.Forbidden("Lesson.Locked", _gating!.DescribeLock(lockGate)));
+
         var lesson = await _context.Lessons
             .AsNoTracking()
             .Include(l => l.Module)
@@ -113,6 +125,15 @@ public class LearningProgressService : ILearningProgressService
 
         var progress = await _context.LessonProgresses
             .FirstOrDefaultAsync(p => p.StudentId == studentId.Value && p.LessonId == lessonId && !p.IsDeleted, ct);
+
+        var markingComplete = progress == null || !progress.IsCompleted;
+        if (markingComplete && _gating != null)
+        {
+            var quizGate = await _gating.GetUnpassedLessonQuizAsync(lessonId, studentId.Value, ct);
+            if (quizGate != null)
+                return Result<LessonProgressDto>.Failure(Error.Conflict("Lesson.QuizRequired",
+                    $"Bu dərs «{quizGate.QuizTitle}» quizini ən azı {quizGate.PassingScorePercentage}% nəticə ilə keçməklə tamamlanır."));
+        }
 
         if (progress == null)
         {
@@ -232,14 +253,50 @@ public class LearningProgressService : ILearningProgressService
             .Select(p => p.LessonId)
             .ToListAsync(ct);
 
+        var gate = _gating == null ? CourseGateState.Open : await _gating.GetCourseStateAsync(courseId, studentId.Value, ct);
+        var firstLock = gate.LockedLessons.Values.FirstOrDefault();
+
         return Result<CourseProgressSummaryDto>.Success(new CourseProgressSummaryDto(
             courseId,
             enrollment.ProgressPercentage,
             lessonIds.Count,
             completedIds.Count,
             enrollment.IsCompleted,
-            completedIds
+            completedIds,
+            gate.LockedLessons.Keys.ToList(),
+            firstLock == null ? null : _gating!.DescribeLock(firstLock),
+            gate.AllQuizzesPassed
         ));
+    }
+
+    public async Task MarkLessonCompletedAsync(Guid studentId, Guid lessonId, CancellationToken ct = default)
+    {
+        var courseId = await _context.Lessons
+            .AsNoTracking()
+            .Where(l => l.Id == lessonId && l.Module != null)
+            .Select(l => (Guid?)l.Module!.CourseId)
+            .FirstOrDefaultAsync(ct);
+        if (courseId == null) return;
+
+        var progress = await _context.LessonProgresses
+            .FirstOrDefaultAsync(p => p.StudentId == studentId && p.LessonId == lessonId && !p.IsDeleted, ct);
+        if (progress == null)
+        {
+            _context.LessonProgresses.Add(new LessonProgress { StudentId = studentId, LessonId = lessonId, IsCompleted = true, CompletedAtUtc = DateTime.UtcNow });
+        }
+        else if (!progress.IsCompleted)
+        {
+            progress.IsCompleted = true;
+            progress.CompletedAtUtc = DateTime.UtcNow;
+            progress.MarkUpdated();
+        }
+        else
+        {
+            return;
+        }
+
+        await _context.SaveChangesAsync(ct);
+        await RecalculateCourseProgressAsync(studentId, courseId.Value, ct);
     }
 
     private async Task RecalculateCourseProgressAsync(Guid studentId, Guid courseId, CancellationToken ct)

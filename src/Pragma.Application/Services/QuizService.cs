@@ -13,15 +13,27 @@ public class QuizService : IQuizService
     private readonly IAppDbContext _context;
     private readonly ICourseAccessService _accessService;
     private readonly IValidator<CreateQuizDto> _createValidator;
+    private readonly ILessonGatingService? _gating;
+    private readonly ILearningProgressService? _progress;
 
     public QuizService(
         IAppDbContext context,
         ICourseAccessService accessService,
-        IValidator<CreateQuizDto> createValidator)
+        IValidator<CreateQuizDto> createValidator,
+        ILessonGatingService? gating = null,
+        ILearningProgressService? progress = null)
     {
         _context = context;
         _accessService = accessService;
         _createValidator = createValidator;
+        _gating = gating;
+        _progress = progress;
+    }
+
+    private async Task<Error?> GetLockErrorAsync(Guid lessonId, Guid studentId, CancellationToken ct)
+    {
+        var gate = _gating == null ? null : await _gating.GetLockAsync(lessonId, studentId, ct);
+        return gate == null ? null : Error.Forbidden("Lesson.Locked", _gating!.DescribeLock(gate));
     }
 
     public async Task<Result<Guid>> CreateQuizAsync(Guid lessonId, CreateQuizDto dto, Guid userId, bool isAdmin, CancellationToken cancellationToken = default)
@@ -289,12 +301,18 @@ public class QuizService : IQuizService
             return Result<QuizTakingDto>.Failure(Error.Forbidden("Quiz.Forbidden", "Bu quiz-də iştirak etmək üçün kursa qeydiyyatdan keçməlisiniz."));
         }
 
+        var takingLock = await GetLockErrorAsync(quiz.LessonId, studentId, cancellationToken);
+        if (takingLock != null)
+        {
+            return Result<QuizTakingDto>.Failure(takingLock);
+        }
+
         // Cəhd limiti yoxlanışı
         var attemptCount = await _context.QuizAttempts
             .AsNoTracking()
             .CountAsync(a => a.QuizId == quizId && a.StudentId == studentId && a.Status == QuizAttemptStatus.Completed, cancellationToken);
 
-        if (attemptCount >= quiz.MaxAttempts)
+        if (quiz.MaxAttempts > 0 && attemptCount >= quiz.MaxAttempts)
         {
             return Result<QuizTakingDto>.Failure(Error.Forbidden("Quiz.MaxAttempts", $"Siz bu quiz üçün təyin edilmiş maksimum cəhd sayını ({quiz.MaxAttempts}) tamamlamısınız."));
         }
@@ -317,7 +335,7 @@ public class QuizService : IQuizService
             quiz.PassingScorePercentage,
             quiz.TimeLimitMinutes,
             quiz.MaxAttempts,
-            RemainingAttempts: quiz.MaxAttempts - attemptCount,
+            RemainingAttempts: quiz.MaxAttempts > 0 ? quiz.MaxAttempts - attemptCount : int.MaxValue,
             questions
         );
 
@@ -358,10 +376,16 @@ public class QuizService : IQuizService
             return Result<QuizResultDto>.Failure(Error.Forbidden("Quiz.Forbidden", "Bu quiz-i təhvil vermək üçün kursa aktiv giriş icazəniz olmalıdır."));
         }
 
+        var submitLock = await GetLockErrorAsync(quiz.LessonId, studentId, cancellationToken);
+        if (submitLock != null)
+        {
+            return Result<QuizResultDto>.Failure(submitLock);
+        }
+
         var attemptCount = await _context.QuizAttempts
             .CountAsync(a => a.QuizId == quizId && a.StudentId == studentId && a.Status == QuizAttemptStatus.Completed, cancellationToken);
 
-        if (attemptCount >= quiz.MaxAttempts)
+        if (quiz.MaxAttempts > 0 && attemptCount >= quiz.MaxAttempts)
         {
             return Result<QuizResultDto>.Failure(Error.Forbidden("Quiz.MaxAttempts", "Maksimum cəhd limitiniz bitmişdir."));
         }
@@ -430,6 +454,11 @@ public class QuizService : IQuizService
 
         _context.QuizAttempts.Add(attempt);
         await _context.SaveChangesAsync(cancellationToken);
+
+        if (isPassed && _progress != null)
+        {
+            await _progress.MarkLessonCompletedAsync(studentId, quiz.LessonId, cancellationToken);
+        }
 
         var resultDto = new QuizResultDto(
             attempt.Id,

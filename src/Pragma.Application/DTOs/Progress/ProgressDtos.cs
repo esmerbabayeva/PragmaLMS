@@ -19,7 +19,10 @@ public record CourseProgressSummaryDto(
     int TotalLessons,
     int CompletedLessons,
     bool IsCompleted,
-    List<Guid> CompletedLessonIds
+    List<Guid> CompletedLessonIds,
+    List<Guid>? LockedLessonIds = null,
+    string? UnlockHint = null,
+    bool AllQuizzesPassed = true
 );
 
 public record ResumeCourseDto(
