@@ -10,6 +10,7 @@ using Pragma.Application.DTOs.Auth;
 using Pragma.Application.DTOs.Courses;
 using Pragma.Application.DTOs.Lessons;
 using Pragma.Application.DTOs.Modules;
+using Pragma.Application.DTOs.Quizzes;
 using Pragma.Domain.Entities;
 using Pragma.Domain.Enums;
 using Pragma.Infrastructure.Identity;
@@ -145,5 +146,24 @@ public class CurriculumBuilderIntegrationTests : IClassFixture<CustomWebApplicat
 
         var detail = (await client.GetFromJsonAsync<CourseDetailDto>($"/api/courses/{courseId}"))!;
         detail.Modules.Should().NotContain(m => m.Id == moduleId);
+    }
+[Fact]
+    public async Task Owner_AttachesQuizToLesson_AndDeletesIt_NonOwnerIsForbidden()
+    {
+        var (_, _, lessons) = await SeedCourseAsync(ownedByInstructor: true);
+        var (_, _, foreignLessons) = await SeedCourseAsync(ownedByInstructor: false);
+        var client = await InstructorClientAsync();
+        var quiz = new CreateQuizDto("Bölmə testi", null, 60, 15, 3, new[]
+        {
+            new CreateQuestionDto("2 + 2 = ?", 10, 1, null, new[] { new CreateAnswerOptionDto("4", true), new CreateAnswerOptionDto("5", false) })
+        });
+
+        var created = await client.PostAsJsonAsync($"/api/lessons/{lessons[1]}/quiz", quiz);
+        var foreign = await client.PostAsJsonAsync($"/api/lessons/{foreignLessons[1]}/quiz", quiz);
+
+        created.StatusCode.Should().Be(HttpStatusCode.OK, await created.Content.ReadAsStringAsync());
+        foreign.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var quizId = await created.Content.ReadFromJsonAsync<Guid>();
+        (await client.DeleteAsync($"/api/quizzes/{quizId}")).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 }

@@ -178,11 +178,23 @@ window.PragmaCurriculum = function () {
         async confirmCurriculumDelete() {
             const c = this.curriculumConfirm;
             if (!c) return;
-            const url = c.kind === 'module'
-                ? this.curriculumCourseUrl('/modules/' + encodeURIComponent(c.id))
-                : this.curriculumCourseUrl('/modules/' + encodeURIComponent(c.moduleId) + '/lessons/' + encodeURIComponent(c.id));
-            await this.runCurriculumAction(() => this.curriculumRequest(url, 'DELETE'), c.kind === 'module' ? 'curr_module_deleted' : 'curr_lesson_deleted');
+            const urls = {
+                module: () => this.curriculumCourseUrl('/modules/' + encodeURIComponent(c.id)),
+                lesson: () => this.curriculumCourseUrl('/modules/' + encodeURIComponent(c.moduleId) + '/lessons/' + encodeURIComponent(c.id)),
+                quiz: () => '/api/quizzes/' + encodeURIComponent(c.id)
+            };
+            const toastKeys = { module: 'curr_module_deleted', lesson: 'curr_lesson_deleted', quiz: 'curr_quiz_deleted' };
+            await this.runCurriculumAction(() => this.curriculumRequest(urls[c.kind](), 'DELETE'), toastKeys[c.kind]);
             this.curriculumConfirm = null;
+        },
+
+        async openQuizForLesson(lesson) {
+            if (!lesson || typeof this.openNewQuizModal !== 'function') return;
+            await this.openNewQuizModal();
+            this.newQuizForm.courseId = this.selectedInstructorCourseId;
+            await this.onQuizCourseChange();
+            this.newQuizForm.lessonId = lesson.id;
+            this.quizLessonLocked = true;
         },
 
         async persistModuleOrder(modules) {
