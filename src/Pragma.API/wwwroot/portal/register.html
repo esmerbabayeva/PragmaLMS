@@ -89,6 +89,27 @@
 
         <!-- Registration Form -->
         <form @submit.prevent="submitRegister()" novalidate class="space-y-3.5">
+            <fieldset class="space-y-1.5">
+                <legend class="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1" x-text="t('role_label')">Hesab növü</legend>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2" role="radiogroup">
+                    <label class="flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition"
+                           :class="role === 'Student' ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/40' : 'border-neutral-300 dark:border-neutral-700 hover:border-neutral-400'">
+                        <input type="radio" name="role" value="Student" x-model="role" class="mt-0.5 accent-indigo-600">
+                        <span class="space-y-0.5">
+                            <span class="block text-xs font-semibold" x-text="t('role_student')">Tələbə</span>
+                            <span class="block text-[11px] text-neutral-500 dark:text-neutral-400" x-text="t('role_student_desc')"></span>
+                        </span>
+                    </label>
+                    <label class="flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition"
+                           :class="role === 'Instructor' ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/40' : 'border-neutral-300 dark:border-neutral-700 hover:border-neutral-400'">
+                        <input type="radio" name="role" value="Instructor" x-model="role" class="mt-0.5 accent-indigo-600">
+                        <span class="space-y-0.5">
+                            <span class="block text-xs font-semibold" x-text="t('role_instructor')">Müəllim (Instructor)</span>
+                            <span class="block text-[11px] text-neutral-500 dark:text-neutral-400" x-text="t('role_instructor_desc')"></span>
+                        </span>
+                    </label>
+                </div>
+            </fieldset>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                     <label for="regFirstName" class="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1" x-text="t('first_name')">Ad</label>
@@ -219,6 +240,7 @@
                 email: '',
                 password: '',
                 confirmPassword: '',
+                role: 'Student',
                 showPassword: false,
                 showConfirmPassword: false,
                 loading: false,
@@ -240,7 +262,7 @@
                         back_portal: 'Portal',
                         light_mode: 'İşıqlı rejim',
                         dark_mode: 'Qaranlıq rejim',
-                        subtitle: 'Yeni tələbə hesabı yaradın və öyrənməyə başlayın',
+                        subtitle: 'Yeni hesab yaradın: öyrənməyə və ya tədrisə başlayın',
                         or: 'və ya',
                         first_name: 'Ad',
                         first_name_ph: 'Adınız',
@@ -275,14 +297,20 @@
                         err_network: 'Şəbəkə xətası baş verdi. Yenidən cəhd edin.',
                         err_google: 'Google ilə qeydiyyat/giriş uğursuz oldu.',
                         msg_google_verifying: 'Google hesabı təsdiqlənir...',
-                        msg_success: 'Qeydiyyat uğurludur! Yönləndirilirsiniz...'
+                        msg_success: 'Qeydiyyat uğurludur! Yönləndirilirsiniz...',
+                        role_label: 'Hesab növü',
+                        role_student: 'Tələbə',
+                        role_student_desc: 'Kurslara yazılın və öyrənin',
+                        role_instructor: 'Müəllim (Instructor)',
+                        role_instructor_desc: 'Kurs yaradın; hesab admin təsdiqindən sonra aktivləşir',
+                        msg_success_instructor: 'Müəllim hesabı yaradıldı. Admin təsdiqindən sonra kurs yarada biləcəksiniz.'
                     },
                     en: {
                         page_title: 'Pragma LMS — Register',
                         back_portal: 'Portal',
                         light_mode: 'Light mode',
                         dark_mode: 'Dark mode',
-                        subtitle: 'Create a new student account and start learning',
+                        subtitle: 'Create an account to start learning or teaching',
                         or: 'or',
                         first_name: 'First name',
                         first_name_ph: 'Your first name',
@@ -317,14 +345,20 @@
                         err_network: 'Network error occurred. Please try again.',
                         err_google: 'Google sign-in failed.',
                         msg_google_verifying: 'Verifying Google account...',
-                        msg_success: 'Registration successful! Redirecting...'
+                        msg_success: 'Registration successful! Redirecting...',
+                        role_label: 'Account type',
+                        role_student: 'Student',
+                        role_student_desc: 'Enrol in courses and learn',
+                        role_instructor: 'Instructor',
+                        role_instructor_desc: 'Create courses; activated after admin approval',
+                        msg_success_instructor: 'Instructor account created. You can create courses after admin approval.'
                     },
                     ru: {
                         page_title: 'Pragma LMS — Регистрация',
                         back_portal: 'Портал',
                         light_mode: 'Светлая тема',
                         dark_mode: 'Тёмная тема',
-                        subtitle: 'Создайте учётную запись студента и начните обучение',
+                        subtitle: 'Создайте учётную запись, чтобы учиться или преподавать',
                         or: 'или',
                         first_name: 'Имя',
                         first_name_ph: 'Ваше имя',
@@ -359,7 +393,13 @@
                         err_network: 'Произошла ошибка сети. Попробуйте снова.',
                         err_google: 'Ошибка входа через Google.',
                         msg_google_verifying: 'Проверка аккаунта Google...',
-                        msg_success: 'Регистрация успешна! Перенаправление...'
+                        msg_success: 'Регистрация успешна! Перенаправление...',
+                        role_label: 'Тип аккаунта',
+                        role_student: 'Студент',
+                        role_student_desc: 'Записывайтесь на курсы и учитесь',
+                        role_instructor: 'Преподаватель (Instructor)',
+                        role_instructor_desc: 'Создавайте курсы; аккаунт активируется после одобрения администратора',
+                        msg_success_instructor: 'Аккаунт преподавателя создан. Создавать курсы можно после одобрения администратора.'
                     }
                 },
 
@@ -604,15 +644,17 @@
                                 lastName: this.lastName.trim(),
                                 email: this.email.trim(),
                                 password: this.password,
-                                confirmPassword: this.confirmPassword
+                                confirmPassword: this.confirmPassword,
+                                role: this.role === 'Instructor' ? 'Instructor' : 'Student'
                             })
                         });
 
                         const data = await res.json().catch(() => ({}));
                         if (res.ok && data.accessToken) {
                             this.isError = false;
-                            this.message = this.t('msg_success');
-                            setTimeout(() => this.saveAndRedirect(data), 350);
+                            const pending = Boolean(data.user && data.user.isPendingInstructorApproval);
+                            this.message = this.t(pending ? 'msg_success_instructor' : 'msg_success');
+                            setTimeout(() => this.saveAndRedirect(data), pending ? 1800 : 350);
                         } else {
                             this.isError = true;
                             this.message = this.extractServerError(data) || this.t('err_network');

@@ -90,6 +90,23 @@ public class AdminController : BaseApiController
     }
 
     /// <summary>
+    /// İctimai qeydiyyatla gələn müəllim (Instructor) hesabını təsdiqləyir; bundan sonra müəllim kurs yarada bilir. AuditLog-a yazılır.
+    /// </summary>
+    [Authorize(Policy = AuthorizationPolicies.CanManageUsers)]
+    [HttpPost("users/{id:guid}/approve-instructor")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult> ApproveInstructor(Guid id, CancellationToken cancellationToken = default)
+    {
+        var currentUserId = _currentUserService.UserId ?? Guid.Empty;
+        var currentUserEmail = _currentUserService.Email ?? "admin@pragma.edu.az";
+
+        var result = await _adminService.ApproveInstructorAsync(id, currentUserId, currentUserEmail, cancellationToken);
+        return HandleResult(result);
+    }
+
+    /// <summary>
     /// İstifadəçinin Pro abunəliyini ləğv edir.
     /// </summary>
     [Authorize(Policy = AuthorizationPolicies.CanManageUsers)]

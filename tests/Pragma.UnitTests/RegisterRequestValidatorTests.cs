@@ -46,11 +46,30 @@ public class RegisterRequestValidatorTests
     }
 
     [Theory]
-    [InlineData("Teacher")]
+    [InlineData("Student")]
     [InlineData("Instructor")]
+    [InlineData("instructor")]
+    public void Validate_PublicRegistrationRole_IsValid(string role)
+    {
+        var dto = new RegisterRequestDto(
+            FirstName: "Murad",
+            LastName: "Hüseynov",
+            Email: "murad@pragma.az",
+            Password: RuntimeValidPassword,
+            Role: role
+        );
+
+        var result = _validator.Validate(dto);
+
+        Assert.DoesNotContain(result.Errors, e => e.PropertyName == nameof(RegisterRequestDto.Role));
+    }
+
+    [Theory]
+    [InlineData("Teacher")]
     [InlineData("Admin")]
+    [InlineData("Moderator")]
     [InlineData("SuperAdmin")]
-    public void Validate_NonStudentRole_ReturnsInvalidWithClearMessage(string attemptedRole)
+    public void Validate_PrivilegedRole_ReturnsInvalidWithClearMessage(string attemptedRole)
     {
         var dto = new RegisterRequestDto(
             FirstName: "Murad",
@@ -64,7 +83,7 @@ public class RegisterRequestValidatorTests
 
         Assert.False(result.IsValid);
         var roleError = Assert.Single(result.Errors, e => e.PropertyName == nameof(RegisterRequestDto.Role));
-        Assert.Equal("İctimai qeydiyyat yalnız 'Student' rolunu qəbul edir.", roleError.ErrorMessage);
+        Assert.Equal("İctimai qeydiyyat yalnız 'Student' və ya 'Instructor' rolunu qəbul edir.", roleError.ErrorMessage);
     }
 
     [Fact]

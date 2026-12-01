@@ -483,6 +483,17 @@ public class PragmaApiClient : IPragmaApiClient
         return (false, err);
     }
 
+    public async Task<(bool Success, string? ErrorMessage)> ApproveInstructorAsync(Guid id, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var response = await _httpClient.PostAsync($"admin/users/{id}/approve-instructor", null, ct);
+        if (response.IsSuccessStatusCode)
+            return (true, null);
+
+        var err = await ExtractErrorMessageAsync(response, "Müəllim hesabı təsdiqlənə bilmədi.", ct);
+        return (false, err);
+    }
+
     public async Task<Guid?> CreateUserAsync(CreateAdminUserDto dto, CancellationToken ct = default)
     {
         AttachBearerToken();

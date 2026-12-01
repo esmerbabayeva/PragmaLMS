@@ -11,7 +11,8 @@ public record AdminUserListItemDto(
     bool IsPro = false,
     DateTime? ProExpiresAtUtc = null,
     int CohortCount = 0,
-    int CourseCount = 0
+    int CourseCount = 0,
+    bool IsPendingInstructorApproval = false
 );
 
 public record AdminUserCohortItemDto(

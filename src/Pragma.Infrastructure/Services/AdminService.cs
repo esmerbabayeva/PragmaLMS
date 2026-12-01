@@ -146,7 +146,8 @@ public class AdminService : IAdminService
                 IsPro: u.IsProActive,
                 ProExpiresAtUtc: u.ProExpiresAtUtc,
                 CohortCount: userCohorts.Count,
-                CourseCount: distinctCourseCount
+                CourseCount: distinctCourseCount,
+                IsPendingInstructorApproval: u.IsPendingInstructorApproval
             );
         }).ToList();
 
@@ -366,6 +367,43 @@ public class AdminService : IAdminService
             "User",
             user.Id.ToString(),
             $"Granted Pro for {months} month(s) to {user.Email}. Expires: {user.ProExpiresAtUtc:yyyy-MM-dd HH:mm} UTC",
+            cancellationToken: cancellationToken);
+
+        return Result.Success();
+    }
+
+    public async Task<Result> ApproveInstructorAsync(
+        Guid id,
+        Guid currentAdminId,
+        string currentAdminEmail,
+        CancellationToken cancellationToken = default)
+    {
+        var user = await _userManager.FindByIdAsync(id.ToString());
+        if (user == null || user.IsDeleted)
+        {
+            return Result.Failure(Error.NotFound("Admin.UserNotFound", "İstifadəçi tapılmadı."));
+        }
+
+        if (!user.IsPendingInstructorApproval)
+        {
+            return Result.Failure(Error.Conflict("Admin.InstructorNotPending", "Bu istifadəçi təsdiq gözləyən müəllim deyil."));
+        }
+
+        user.IsPendingInstructorApproval = false;
+        user.UpdatedAtUtc = DateTime.UtcNow;
+        var res = await _userManager.UpdateAsync(user);
+        if (!res.Succeeded)
+        {
+            return Result.Failure(Error.Failure("Admin.InstructorApproveFailed", "Müəllim təsdiqi yadda saxlanmadı."));
+        }
+
+        await _auditLogService.LogAsync(
+            currentAdminId,
+            currentAdminEmail,
+            "InstructorApproved",
+            "User",
+            user.Id.ToString(),
+            $"Approved instructor account {user.Email}.",
             cancellationToken: cancellationToken);
 
         return Result.Success();

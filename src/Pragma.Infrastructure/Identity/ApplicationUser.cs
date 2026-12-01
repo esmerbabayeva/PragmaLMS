@@ -42,5 +42,8 @@ public class ApplicationUser : IdentityUser<Guid>
     public bool IsProfilePublic { get; set; } = true;
     public bool ShowProgressOnProfile { get; set; } = true;
 
+    // İctimai qeydiyyatla gələn Instructor admin təsdiqinə qədər kurs yarada bilmir
+    public bool IsPendingInstructorApproval { get; set; }
+
     public string FullName => $"{FirstName} {LastName}".Trim();
 }

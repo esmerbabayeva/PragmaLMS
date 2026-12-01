@@ -28,6 +28,12 @@ public interface IAdminService
         string currentAdminEmail,
         CancellationToken cancellationToken = default);
 
+    Task<Result> ApproveInstructorAsync(
+        Guid id,
+        Guid currentAdminId,
+        string currentAdminEmail,
+        CancellationToken cancellationToken = default);
+
     Task<Result> GrantProAsync(
         Guid id,
         int months,

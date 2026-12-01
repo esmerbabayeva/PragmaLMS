@@ -63,6 +63,7 @@ public interface IPragmaApiClient
     Task<(CreateStaffUserResultDto? Result, string? ErrorMessage)> CreateStaffUserAsync(CreateStaffUserDto dto, CancellationToken ct = default);
     Task<(bool Success, string? ErrorMessage)> GrantUserProAsync(Guid id, int months, CancellationToken ct = default);
     Task<(bool Success, string? ErrorMessage)> RevokeUserProAsync(Guid id, CancellationToken ct = default);
+    Task<(bool Success, string? ErrorMessage)> ApproveInstructorAsync(Guid id, CancellationToken ct = default);
     Task<Guid?> CreateUserAsync(CreateAdminUserDto dto, CancellationToken ct = default);
     Task<bool> UpdateUserAsync(Guid id, UpdateAdminUserDto dto, CancellationToken ct = default);
     Task<bool> DeleteUserAsync(Guid id, CancellationToken ct = default);

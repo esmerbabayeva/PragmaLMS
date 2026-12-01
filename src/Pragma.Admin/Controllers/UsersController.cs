@@ -142,6 +142,19 @@ public class UsersController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ApproveInstructor(Guid id)
+    {
+        var (ok, errorMessage) = await _apiClient.ApproveInstructorAsync(id);
+        if (!ok)
+            TempData["Error"] = errorMessage ?? "Müəllim hesabı təsdiqlənə bilmədi.";
+        else
+            TempData["Success"] = "Müəllim hesabı təsdiqləndi. İndi kurs yarada bilər.";
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> RevokePro(Guid id, string? returnTo = null)
     {
         var (ok, errorMessage) = await _apiClient.RevokeUserProAsync(id);

@@ -701,6 +701,7 @@ public class AccountService : IAccountService
             AutoPlayNextLesson: user.AutoPlayNextLesson,
             DefaultPlaybackSpeed: user.DefaultPlaybackSpeed > 0 ? user.DefaultPlaybackSpeed : 1.0m,
             IsProfilePublic: user.IsProfilePublic,
-            ShowProgressOnProfile: user.ShowProgressOnProfile);
+            ShowProgressOnProfile: user.ShowProgressOnProfile,
+            IsPendingInstructorApproval: user.IsPendingInstructorApproval);
     }
 }

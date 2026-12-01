@@ -2203,6 +2203,16 @@
 
             <!-- 2.5.3 INSTRUCTOR KABİNETİ (INSTRUCTOR COURSE & CONTENT MANAGEMENT CONSOLE) -->
             <div x-show="activeView === 'instructor' && (isInstructor || isAdmin)" x-cloak class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+                <!-- Müəllim hesabı admin təsdiqini gözləyir (F1) -->
+                <div x-show="instructorPendingApproval && !isAdmin" role="status"
+                     class="pragma-instructor-pending flex items-start gap-3 p-4 rounded-2xl border border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+                    <span class="text-xl leading-none" aria-hidden="true">⏳</span>
+                    <div class="space-y-0.5">
+                        <p class="text-sm font-bold" x-text="t('instr_pending_title')">Hesabınız admin təsdiqini gözləyir</p>
+                        <p class="text-xs" x-text="t('instr_pending_desc')"></p>
+                    </div>
+                </div>
+
                 <!-- Instructor Başlıq Banneri -->
                 <div class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-950 via-indigo-950 to-slate-900 border border-blue-800/40 p-6 sm:p-8 text-white shadow-xl">
                     <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
@@ -5684,6 +5694,7 @@
                 instructorCourses: [],
                 instructorTab: 'courses', // 'courses', 'create', 'curriculum', 'enrollment'
                 instructorLoading: false,
+                instructorPendingApproval: false,
                 selectedInstructorCourseId: '',
                 selectedInstructorCourse: null,
                 newCourseForm: {
@@ -11427,6 +11438,13 @@
                     if (!this.isInstructor && !this.isAdmin) return;
                     this.instructorLoading = true;
                     try {
+                        if (this.isInstructor && !this.isAdmin) {
+                            const meRes = await this.apiFetch('/api/v1/account/me');
+                            if (meRes.ok) {
+                                const me = await meRes.json();
+                                this.instructorPendingApproval = Boolean(me.isPendingInstructorApproval);
+                            }
+                        }
                         const langParam = `lang=${encodeURIComponent(this.currentLang || 'az')}`;
                         const catRes = await fetch(`/api/categories?${langParam}`, {
                             headers: {
@@ -11472,6 +11490,10 @@
                 },
 
                 async submitNewCourse() {
+                    if (this.instructorPendingApproval && !this.isAdmin) {
+                        this.showToast(this.t('instr_pending_desc'), 'error');
+                        return;
+                    }
                     if (!this.newCourseForm.title.trim()) {
                         this.showToast('Kursun başlığını daxil edin', 'error');
                         return;

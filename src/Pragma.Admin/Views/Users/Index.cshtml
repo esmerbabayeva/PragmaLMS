@@ -122,6 +122,10 @@
                                         else if (r == "Instructor")
                                         {
                                             <span class="badge bg-warning bg-opacity-10 text-warning font-monospace">Instructor</span>
+                                            @if (user.IsPendingInstructorApproval)
+                                            {
+                                                <span class="badge bg-warning text-dark fw-semibold"><i class="fa-solid fa-hourglass-half"></i> Təsdiq gözləyir</span>
+                                            }
                                         }
                                         else if (r == "Teacher")
                                         {
@@ -180,6 +184,16 @@
                                     <a asp-action="Details" asp-route-id="@user.Id" class="btn btn-outline-primary btn-sm rounded-pill px-2.5" title="Detallar">
                                         <i class="fa-solid fa-eye"></i>
                                     </a>
+                                    @if (user.IsPendingInstructorApproval)
+                                    {
+                                        <form asp-action="ApproveInstructor" asp-route-id="@user.Id" method="post" class="d-inline"
+                                              onsubmit="return confirm('@user.FullName müəllim hesabı təsdiqlənsin? Təsdiqdən sonra kurs yarada biləcək.');">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-success btn-sm rounded-pill px-2.5 text-nowrap" title="Müəllimi təsdiqlə">
+                                                <i class="fa-solid fa-user-check"></i> Təsdiqlə
+                                            </button>
+                                        </form>
+                                    }
 
                                     <button type="button" class="btn btn-outline-warning btn-sm rounded-pill px-2.5" title="Pro idarəsi"
                                             data-user-id="@user.Id"

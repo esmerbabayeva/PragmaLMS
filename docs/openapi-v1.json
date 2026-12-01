@@ -3176,6 +3176,94 @@
         ]
       }
     },
+    "/api/admin/users/{id}/approve-instructor": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "api-version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Version",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autentifikasiya tələb olunur (Token daxil edilməyib, etibarsızdır və ya vaxtı bitib)."
+          },
+          "403": {
+            "description": "Giriş qadağandır (İstifadəçinin tələb olunan rolu və ya resurs mülkiyyəti hüququ çatmır)."
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/admin/users/{id}/revoke-pro": {
       "post": {
         "tags": [
@@ -16639,6 +16727,10 @@
           "showProgressOnProfile": {
             "type": "boolean",
             "default": true
+          },
+          "isPendingInstructorApproval": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -16884,6 +16976,10 @@
             "type": "integer",
             "format": "int32",
             "default": 0
+          },
+          "isPendingInstructorApproval": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -23300,6 +23396,10 @@
             }
           },
           "isPro": {
+            "type": "boolean",
+            "default": false
+          },
+          "isPendingInstructorApproval": {
             "type": "boolean",
             "default": false
           }

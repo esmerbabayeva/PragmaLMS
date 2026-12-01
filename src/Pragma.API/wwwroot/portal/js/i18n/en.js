@@ -435,6 +435,8 @@ window.PragmaI18n.en = {
     msg_grade_error: "An error occurred: ",
     msg_grade_saved: "Grade and attendance saved successfully!",
     msg_no_video_yet: "No video has been added for this lesson yet",
+    instr_pending_title: "Your account is awaiting admin approval",
+    instr_pending_desc: "Your instructor account has been created. You can create courses and build the curriculum once an admin approves it.",
     tab_lesson_text: "📄 Lesson text",
     cg_title: "Course grade book",
     cg_subtitle: "Quiz results and overall course completion",

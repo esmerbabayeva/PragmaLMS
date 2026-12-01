@@ -2144,6 +2144,9 @@ namespace Pragma.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsPendingInstructorApproval")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("IsPro")
                         .HasColumnType("bit");
 

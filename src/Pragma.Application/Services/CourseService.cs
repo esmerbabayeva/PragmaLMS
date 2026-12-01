@@ -380,6 +380,11 @@ public class CourseService : ICourseService
 
     public async Task<Result<Guid>> CreateCourseAsync(CreateCourseDto dto, Guid instructorId, CancellationToken cancellationToken = default)
     {
+        if (_userLookup != null && await _userLookup.IsPendingInstructorAsync(instructorId, cancellationToken))
+        {
+            return Result<Guid>.Failure(Error.Forbidden("Instructor.PendingApproval", "Müəllim hesabınız admin təsdiqini gözləyir. Təsdiqdən sonra kurs yarada bilərsiniz."));
+        }
+
         var validation = await _createValidator.ValidateAsync(dto, cancellationToken);
         if (!validation.IsValid)
         {

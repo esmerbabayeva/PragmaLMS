@@ -40,7 +40,7 @@ public class RegisterRequestValidator : AbstractValidator<RegisterRequestDto>
         });
 
         RuleFor(x => x.Role)
-            .Must(role => string.IsNullOrWhiteSpace(role) || string.Equals(role, UserRoles.Student, StringComparison.OrdinalIgnoreCase))
-            .WithErrorCode(PasswordPolicy.CodeInvalidRole).WithMessage("İctimai qeydiyyat yalnız 'Student' rolunu qəbul edir.");
+            .Must(UserRoles.IsPublicRegistrationRole)
+            .WithErrorCode(PasswordPolicy.CodeInvalidRole).WithMessage("İctimai qeydiyyat yalnız 'Student' və ya 'Instructor' rolunu qəbul edir.");
     }
 }

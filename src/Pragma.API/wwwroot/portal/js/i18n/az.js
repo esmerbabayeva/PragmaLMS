@@ -435,6 +435,8 @@ window.PragmaI18n.az = {
     msg_grade_error: "Xəta baş verdi: ",
     msg_grade_saved: "Qiymət və davamiyyət uğurla yadda saxlanıldı!",
     msg_no_video_yet: "Bu dərs üçün video hələ əlavə edilməyib",
+    instr_pending_title: "Hesabınız admin təsdiqini gözləyir",
+    instr_pending_desc: "Müəllim hesabınız yaradıldı. Admin təsdiqlədikdən sonra kurs yarada və kurrikulum qura biləcəksiniz.",
     tab_lesson_text: "📄 Dərs mətni",
     cg_title: "Kurslar üzrə qiymət jurnalı",
     cg_subtitle: "Quiz nəticələri və kursun ümumi tamamlanma faizi",

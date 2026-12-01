@@ -88,18 +88,18 @@ public class AuthController : BaseApiController
             return BadRequest(problemDetails);
         }
 
-        // Təhlükəsizlik qaydası: İctimai qeydiyyat yalnız Student yaradır.
-        // Role Student-dən fərqli göndərilərsə 400 Bad Request qaytarılır.
-        if (!string.IsNullOrWhiteSpace(request.Role) && !string.Equals(request.Role, UserRoles.Student, StringComparison.OrdinalIgnoreCase))
+        // Təhlükəsizlik qaydası: İctimai qeydiyyat yalnız Student və ya (admin təsdiqi gözləyən) Instructor yaradır.
+        // Teacher, Admin və digər rollar göndərilərsə 400 Bad Request qaytarılır.
+        if (!UserRoles.IsPublicRegistrationRole(request.Role))
         {
             var problemDetails = new ValidationProblemDetails(new Dictionary<string, string[]>
             {
-                ["Role"] = new[] { $"{PasswordPolicy.CodeInvalidRole}: İctimai qeydiyyat yalnız 'Student' rolunu qəbul edir." }
+                ["Role"] = new[] { $"{PasswordPolicy.CodeInvalidRole}: İctimai qeydiyyat yalnız 'Student' və ya 'Instructor' rolunu qəbul edir." }
             })
             {
                 Status = StatusCodes.Status400BadRequest,
                 Title = "Auth.InvalidRole",
-                Detail = "İctimai qeydiyyat yalnız 'Student' rolunu qəbul edir.",
+                Detail = "İctimai qeydiyyat yalnız 'Student' və ya 'Instructor' rolunu qəbul edir.",
                 Instance = HttpContext.Request.Path
             };
             problemDetails.Extensions["traceId"] = HttpContext.TraceIdentifier;
@@ -133,6 +133,9 @@ public class AuthController : BaseApiController
             IsActive = true
         };
 
+        var isInstructor = string.Equals(request.Role, UserRoles.Instructor, StringComparison.OrdinalIgnoreCase);
+        user.IsPendingInstructorApproval = isInstructor;
+
         var createResult = await _userManager.CreateAsync(user, request.Password);
         if (!createResult.Succeeded)
         {
@@ -165,8 +168,7 @@ public class AuthController : BaseApiController
             return BadRequest(problemDetails);
         }
 
-        // Təhlükəsizlik qaydası: İctimai qeydiyyat yalnız Student yarada bilər.
-        var role = UserRoles.Student;
+        var role = isInstructor ? UserRoles.Instructor : UserRoles.Student;
         if (!await _roleManager.RoleExistsAsync(role))
         {
             await _roleManager.CreateAsync(new ApplicationRole(role));
@@ -194,7 +196,7 @@ public class AuthController : BaseApiController
         var response = new AuthResponseDto(
             AccessToken: tokenResult.AccessToken,
             ExpiresInMinutes: tokenResult.ExpiresInMinutes,
-            User: new UserDto(user.Id, user.Email!, user.FirstName, user.LastName, user.FullName, user.ProfilePictureUrl, roles, user.IsPro && (user.ProExpiresAtUtc == null || user.ProExpiresAtUtc > DateTime.UtcNow)),
+            User: new UserDto(user.Id, user.Email!, user.FirstName, user.LastName, user.FullName, user.ProfilePictureUrl, roles, user.IsPro && (user.ProExpiresAtUtc == null || user.ProExpiresAtUtc > DateTime.UtcNow), user.IsPendingInstructorApproval),
             RefreshToken: tokenResult.RefreshToken
         );
 
@@ -263,7 +265,7 @@ public class AuthController : BaseApiController
         var response = new AuthResponseDto(
             AccessToken: tokenResult.AccessToken,
             ExpiresInMinutes: tokenResult.ExpiresInMinutes,
-            User: new UserDto(user.Id, user.Email!, user.FirstName, user.LastName, user.FullName, user.ProfilePictureUrl, roles, user.IsPro && (user.ProExpiresAtUtc == null || user.ProExpiresAtUtc > DateTime.UtcNow)),
+            User: new UserDto(user.Id, user.Email!, user.FirstName, user.LastName, user.FullName, user.ProfilePictureUrl, roles, user.IsPro && (user.ProExpiresAtUtc == null || user.ProExpiresAtUtc > DateTime.UtcNow), user.IsPendingInstructorApproval),
             RefreshToken: tokenResult.RefreshToken
         );
 

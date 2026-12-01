@@ -25,7 +25,8 @@ public record AccountProfileDto(
     bool AutoPlayNextLesson = false,
     decimal DefaultPlaybackSpeed = 1.0m,
     bool IsProfilePublic = true,
-    bool ShowProgressOnProfile = true
+    bool ShowProgressOnProfile = true,
+    bool IsPendingInstructorApproval = false
 );
 
 public record AvatarUpdatedDto(string AvatarUrl);

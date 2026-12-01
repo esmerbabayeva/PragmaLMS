@@ -31,6 +31,7 @@
 | GET | `users/{id}` | `CanManageUsers` (Admin) | İstifadəçi detallarını gətirir |
 | POST | `users/staff` | `CanManageUsers` (Admin) | Heyət (Müəllim/Instructor) yaradır |
 | POST | `users/{id}/grant-pro` · `revoke-pro` | `CanManageUsers` (Admin) | İstifadəçiyə Pro abunəlik verir / ləğv edir |
+| POST | `users/{id}/approve-instructor` | `CanManageUsers` (Admin) | Qeydiyyatla gələn müəllimi təsdiqləyir (AuditLog: InstructorApproved); təsdiq gözləməyən → 409 |
 | POST/PUT/DELETE | `users` · `users/{id}` | `CanManageUsers` (Admin) | İstifadəçi yaradır / yeniləyir / silir |
 | POST | `users/{id}/toggle-lock` | `CanManageUsers` (Admin) | İstifadəçi hesabını bloklayır / açır |
 | POST | `users/{id}/reset-password` | `CanManageUsers` (Admin) | İstifadəçi şifrəsini sıfırlayır |
@@ -56,7 +57,7 @@
 ## AuthController (`/api/v{version}/auth`, `/api/auth`)
 | Metod | Route | İcazə | Təyinat |
 | :--- | :--- | :--- | :--- |
-| POST | `register` | Anonim | Yeni tələbə hesabı qeydiyyatı |
+| POST | `register` | Anonim | Qeydiyyat: `role` = Student (defolt) və ya Instructor (admin təsdiqinə qədər kurs yarada bilmir); Teacher/Admin → 400 |
 | POST | `login` | Anonim | E-poçt və şifrə ilə JWT + refresh token alır |
 | POST | `google` · `google-login` | Anonim | Google Sign-In ID tokeni ilə daxil olur |
 | POST | `passwordless/request` · `verify` | Anonim | E-poçtla şifrəsiz giriş kodu göndərir / doğrulayır |

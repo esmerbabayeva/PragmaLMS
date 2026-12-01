@@ -32,6 +32,9 @@ public class UserLookupService : IUserLookupService
         return user;
     }
 
+    public Task<bool> IsPendingInstructorAsync(Guid userId, CancellationToken ct = default) =>
+        _context.Users.AsNoTracking().AnyAsync(u => u.Id == userId && u.IsPendingInstructorApproval, ct);
+
     public async Task<IReadOnlyDictionary<Guid, UserBasicInfoDto>> GetUsersByIdsAsync(IEnumerable<Guid> userIds, CancellationToken ct = default)
     {
         var idList = userIds.Distinct().ToList();

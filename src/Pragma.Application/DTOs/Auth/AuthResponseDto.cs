@@ -8,7 +8,8 @@ public record UserDto(
     string FullName,
     string? ProfilePictureUrl,
     IEnumerable<string> Roles,
-    bool IsPro = false
+    bool IsPro = false,
+    bool IsPendingInstructorApproval = false
 );
 
 public record AuthResponseDto(
