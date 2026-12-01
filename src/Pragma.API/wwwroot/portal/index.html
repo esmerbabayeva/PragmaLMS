@@ -10938,6 +10938,7 @@
                     this.quizAnswers = {};
                     this.quizResult = null;
                     if (!this.token || !this.isStudent) return;
+                    if (this.activeLesson && this.activeLesson.id === lessonId && this.activeLesson.hasQuiz === false) return;
                     try {
                         const res = await fetch(`/api/lessons/${lessonId}/quiz`, {
                             headers: { 'Authorization': `Bearer ${this.token}` }
