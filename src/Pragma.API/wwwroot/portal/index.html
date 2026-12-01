@@ -67,6 +67,7 @@
     <script src="js/modules/groups.js"></script>
     <script src="js/modules/reviews.js"></script>
     <script src="js/modules/curriculum.js"></script>
+    <script src="js/modules/course-grades.js"></script>
 
     <!-- Alpine.js 3 with defer -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
@@ -1133,12 +1134,94 @@
                             <select x-model="selectedStudentCohortId" @change="loadSelectedCohortGradeDetails()"
                                     class="w-full px-3 py-2 rounded-xl bg-neutral-900/90 border border-white/20 text-xs text-white focus:outline-none focus:border-indigo-400 cursor-pointer">
                                 <template x-for="c in studentCohorts" :key="c.cohortId">
-                                    <option :value="c.cohortId" x-text="c.cohortCode + ' — ' + (getCourseTitle(c) || c.courseTitle || 'Kurs')"></option>
+                                    <option :value="c.cohortId" x-text="(c.cohortName || c.cohortCode || '') + ' — ' + (c.courseTitle || getCourseTitle(c) || '')"></option>
                                 </template>
                             </select>
                         </div>
                     </div>
                 </div>
+
+                <!-- Kurslar üzrə qiymət jurnalı (F6): quiz balları + ümumi tamamlanma faizi -->
+                <section class="space-y-3" aria-labelledby="course-grades-title">
+                    <div class="flex flex-wrap items-end justify-between gap-2">
+                        <h2 id="course-grades-title" class="text-sm font-bold text-neutral-900 dark:text-white" x-text="t('cg_title')">Kurslar üzrə qiymət jurnalı</h2>
+                        <span class="text-[11px] text-neutral-500 dark:text-neutral-400" x-text="t('cg_subtitle')"></span>
+                    </div>
+
+                    <div x-show="courseGradesLoading && courseGrades.length === 0" class="grid grid-cols-1 lg:grid-cols-2 gap-4 animate-pulse">
+                        <div class="h-40 rounded-2xl bg-neutral-200 dark:bg-neutral-800"></div>
+                        <div class="h-40 rounded-2xl bg-neutral-200 dark:bg-neutral-800"></div>
+                    </div>
+
+                    <div x-show="!courseGradesLoading && courseGradesError" class="p-4 rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-[#161618] flex flex-wrap items-center justify-between gap-3">
+                        <p class="text-xs font-semibold text-rose-600 dark:text-rose-400" x-text="courseGradesError"></p>
+                        <button type="button" @click="loadCourseGrades()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer" x-text="t('groups_retry')"></button>
+                    </div>
+
+                    <div x-show="!courseGradesLoading && !courseGradesError && courseGrades.length === 0"
+                         class="p-6 rounded-2xl border border-dashed border-neutral-300 dark:border-neutral-700 text-center text-xs text-neutral-500 dark:text-neutral-400"
+                         x-text="t('cg_empty')"></div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        <template x-for="cg in courseGrades" :key="cg.courseId">
+                            <article class="pragma-course-grade bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-2xl p-5 shadow-xs space-y-4 min-w-0">
+                                <div class="flex items-start justify-between gap-3">
+                                    <h3 class="text-sm font-bold text-neutral-900 dark:text-white leading-snug break-words" x-text="cg.courseTitle"></h3>
+                                    <span x-show="cg.isCompleted" class="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300" x-text="'✓ ' + t('cg_completed_badge')"></span>
+                                </div>
+
+                                <div class="space-y-1.5">
+                                    <div class="flex items-center justify-between text-[11px] font-mono">
+                                        <span class="text-neutral-500 dark:text-neutral-400" x-text="t('cg_progress_label') + ': ' + cg.completedLessons + '/' + cg.totalLessons + ' ' + t('cg_lessons_unit')"></span>
+                                        <span class="font-bold text-indigo-600 dark:text-indigo-400" x-text="formatPercent(cg.progressPercentage)"></span>
+                                    </div>
+                                    <div class="h-2 rounded-full bg-neutral-100 dark:bg-neutral-800 overflow-hidden" role="progressbar" :aria-valuenow="cg.progressPercentage" aria-valuemin="0" aria-valuemax="100" :aria-label="t('cg_progress_label')">
+                                        <div class="h-full rounded-full bg-indigo-600 dark:bg-indigo-500 transition-all" :style="'width: ' + Math.min(100, cg.progressPercentage) + '%'"></div>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-2 gap-3 text-xs">
+                                    <div class="p-3 rounded-xl bg-neutral-50 dark:bg-[#111113] border border-neutral-200 dark:border-neutral-800">
+                                        <div class="text-[10px] font-mono uppercase text-neutral-500" x-text="t('cg_quiz_avg')"></div>
+                                        <div class="text-base font-extrabold text-neutral-900 dark:text-white" x-text="formatPercent(cg.averageQuizScore)"></div>
+                                    </div>
+                                    <div class="p-3 rounded-xl bg-neutral-50 dark:bg-[#111113] border border-neutral-200 dark:border-neutral-800">
+                                        <div class="text-[10px] font-mono uppercase text-neutral-500" x-text="t('cg_quizzes_done')"></div>
+                                        <div class="text-base font-extrabold text-neutral-900 dark:text-white" x-text="cg.quizzesAttempted + ' / ' + cg.totalQuizzes"></div>
+                                    </div>
+                                </div>
+
+                                <p x-show="cg.quizzes.length === 0" class="text-[11px] text-neutral-400" x-text="t('cg_no_quizzes')"></p>
+                                <div x-show="cg.quizzes.length > 0" class="overflow-x-auto -mx-1">
+                                    <table class="w-full text-xs min-w-[420px]">
+                                        <thead>
+                                            <tr class="text-left text-[10px] font-mono uppercase text-neutral-500 border-b border-neutral-100 dark:border-neutral-800">
+                                                <th scope="col" class="py-2 px-1" x-text="t('cg_col_quiz')"></th>
+                                                <th scope="col" class="py-2 px-1" x-text="t('cg_col_lesson')"></th>
+                                                <th scope="col" class="py-2 px-1 text-right" x-text="t('cg_col_best')"></th>
+                                                <th scope="col" class="py-2 px-1 text-center" x-text="t('cg_col_attempts')"></th>
+                                                <th scope="col" class="py-2 px-1 text-right" x-text="t('cg_col_status')"></th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <template x-for="q in cg.quizzes" :key="q.quizId">
+                                                <tr class="border-b border-neutral-50 dark:border-neutral-800/60 last:border-0">
+                                                    <td class="py-2 px-1 font-semibold text-neutral-900 dark:text-white" x-text="q.quizTitle"></td>
+                                                    <td class="py-2 px-1 text-neutral-500 dark:text-neutral-400" x-text="q.lessonTitle"></td>
+                                                    <td class="py-2 px-1 text-right font-mono font-bold" x-text="formatPercent(q.bestScorePercentage)"></td>
+                                                    <td class="py-2 px-1 text-center font-mono text-neutral-500" x-text="q.attemptCount + '/' + q.maxAttempts"></td>
+                                                    <td class="py-2 px-1 text-right">
+                                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold" :class="quizStatusClass(q)" x-text="t(quizStatusKey(q))"></span>
+                                                    </td>
+                                                </tr>
+                                            </template>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </article>
+                        </template>
+                    </div>
+                </section>
 
                 <!-- Empty State (No enrolled cohorts) -->
                 <div x-show="!studentGradesLoading && studentCohorts.length === 0" class="bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-3xl p-12 text-center space-y-4 shadow-xs">
@@ -3403,7 +3486,10 @@
 
                         <!-- Video Altı İnteraktiv Tablar (Qeydlər, AI Mentor, Test) -->
                         <div class="p-6 bg-white dark:bg-[#0d0d0e] flex-1 space-y-4 transition-colors">
-                            <div class="flex items-center gap-2 border-b border-neutral-200 dark:border-neutral-800 pb-2">
+                            <div class="flex items-center gap-2 border-b border-neutral-200 dark:border-neutral-800 pb-2 overflow-x-auto">
+                                <button type="button" x-show="hasLessonTextTab()" @click="playerTab = 'text'" :class="playerTab === 'text' ? 'text-blue-600 border-b-2 border-blue-600 dark:text-blue-400 dark:border-blue-500 font-bold' : 'text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white'" class="px-3 py-1.5 text-xs whitespace-nowrap transition cursor-pointer">
+                                    <span x-text="t('tab_lesson_text')">📄 Dərs mətni</span>
+                                </button>
                                 <button @click="playerTab = 'notes'" :class="playerTab === 'notes' ? 'text-blue-600 border-b-2 border-blue-600 dark:text-blue-400 dark:border-blue-500 font-bold' : 'text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white'" class="px-3 py-1.5 text-xs transition cursor-pointer">
                                     <span x-text="t('tab_notes')">📝 Ağıllı Zaman Qeydləri</span>
                                 </button>
@@ -3413,6 +3499,12 @@
                                 <button @click="playerTab = 'quiz'" :class="playerTab === 'quiz' ? 'text-blue-600 border-b-2 border-blue-600 dark:text-blue-400 dark:border-blue-500 font-bold' : 'text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white'" class="px-3 py-1.5 text-xs transition cursor-pointer">
                                     <span x-text="t('tab_quiz')">💡 Test & Sokratik İpucu</span>
                                 </button>
+                            </div>
+
+                            <!-- Tab 0: Dərs mətni (video ilə birlikdə yazılı izah, D1) -->
+                            <div x-show="playerTab === 'text' && hasLessonTextTab()" class="space-y-2">
+                                <h3 class="text-sm font-bold text-neutral-900 dark:text-white" x-text="activeLesson?.title"></h3>
+                                <div class="p-4 rounded-xl bg-neutral-50 dark:bg-[#111113] border border-neutral-200 dark:border-neutral-800 text-sm text-neutral-700 dark:text-neutral-200 whitespace-pre-wrap leading-relaxed break-words" x-text="activeLesson?.content"></div>
                             </div>
 
                             <!-- Tab 1: In-Video Timestamp Notes -->
@@ -5375,6 +5467,7 @@
                 ...PragmaGroups(),
                 ...PragmaReviews(),
                 ...PragmaCurriculum(),
+                ...PragmaCourseGrades(),
                 activeView: 'dashboard', // 'dashboard', 'catalog', 'leaderboard', 'player'
                 playerTab: 'notes',      // 'notes', 'ai', 'quiz'
                 theaterMode: false,
@@ -10624,6 +10717,7 @@
                     this.socraticHintText = '';
                     this.activePlaybackSpeed = Number(this.settingsPrefs?.defaultPlaybackSpeed) || 1;
                     this.videoUnavailable = false;
+                    this.playerTab = this.hasLessonTextTab() ? 'text' : (this.playerTab === 'text' ? 'notes' : this.playerTab);
                     await this.loadLessonNotes();
                     await this.loadLessonQuiz(lesson.id);
                     this.$nextTick(() => {
@@ -10931,6 +11025,10 @@
 
                 seekDelta(delta) {
                     this.showToast(`Video ${delta > 0 ? '+' : ''}${delta} saniyə dəyişdirildi.`, 'success');
+                },
+
+                hasLessonTextTab() {
+                    return Boolean(this.activeLesson && this.activeLesson.videoUrl && (this.activeLesson.content || '').trim());
                 },
 
                 setLessonCompletedLocally(lessonId, isCompleted) {
@@ -12722,6 +12820,7 @@
                 // TƏLƏBƏ: QİYMƏTLƏRİM (STUDENT MY GRADES)
                 // ==========================================
                 async loadStudentGradesData() {
+                    this.loadCourseGrades();
                     this.studentGradesLoading = true;
                     this.studentCohorts = [];
                     this.studentGradeDetails = null;

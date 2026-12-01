@@ -22,6 +22,7 @@ public static class DependencyInjection
         services.AddScoped<ILearningProgressService, LearningProgressService>();
         services.AddScoped<ILessonNoteService, LessonNoteService>();
         services.AddScoped<IReviewService, ReviewService>();
+        services.AddScoped<IStudentCourseGradeService, StudentCourseGradeService>();
         services.AddScoped<ICertificateService, CertificateService>();
         services.AddScoped<IGamificationService, GamificationService>();
         services.AddScoped<IAiMentorService, AiMentorService>();

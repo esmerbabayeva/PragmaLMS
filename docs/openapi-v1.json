@@ -15534,6 +15534,105 @@
         ]
       }
     },
+    "/api/student/my-grades/courses": {
+      "get": {
+        "tags": [
+          "StudentGrades"
+        ],
+        "parameters": [
+          {
+            "name": "api-version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Version",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StudentCourseGradeDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StudentCourseGradeDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StudentCourseGradeDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/student/my-grades/cohorts": {
       "get": {
         "tags": [
@@ -21911,6 +22010,68 @@
           }
         }
       },
+      "StudentCourseGradeDto": {
+        "required": [
+          "courseId",
+          "courseTitle",
+          "courseSlug",
+          "progressPercentage",
+          "completedLessons",
+          "totalLessons",
+          "isCompleted",
+          "averageQuizScore",
+          "quizzesAttempted",
+          "totalQuizzes",
+          "quizzes"
+        ],
+        "type": "object",
+        "properties": {
+          "courseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "courseTitle": {
+            "type": "string"
+          },
+          "courseSlug": {
+            "type": "string"
+          },
+          "progressPercentage": {
+            "type": "number",
+            "format": "double"
+          },
+          "completedLessons": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalLessons": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isCompleted": {
+            "type": "boolean"
+          },
+          "averageQuizScore": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "quizzesAttempted": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalQuizzes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "quizzes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudentQuizScoreDto"
+            }
+          }
+        }
+      },
       "StudentEnrolledCohortDto": {
         "required": [
           "cohortId",
@@ -22263,6 +22424,62 @@
           },
           "isPassed": {
             "type": "boolean"
+          }
+        }
+      },
+      "StudentQuizScoreDto": {
+        "required": [
+          "quizId",
+          "quizTitle",
+          "lessonId",
+          "lessonTitle",
+          "bestScorePercentage",
+          "isPassed",
+          "attemptCount",
+          "maxAttempts",
+          "passingScorePercentage",
+          "lastAttemptAtUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "quizId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quizTitle": {
+            "type": "string"
+          },
+          "lessonId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lessonTitle": {
+            "type": "string"
+          },
+          "bestScorePercentage": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "isPassed": {
+            "type": "boolean"
+          },
+          "attemptCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxAttempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "passingScorePercentage": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lastAttemptAtUtc": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
           }
         }
       },

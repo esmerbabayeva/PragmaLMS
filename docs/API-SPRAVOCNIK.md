@@ -166,4 +166,5 @@
 | :--- | :--- | :--- | :--- |
 | GET | `api/courses/{id}/gradebook` · `export-excel` | `CanViewResults` | Kurs üzrə qiymət cədvəli və Excel ixracı |
 | GET | `api/student/my-grades/cohorts` · `cohorts/{cohortId}` | `CanViewOwnGrades` | Tələbənin öz kohortları və yekun bal detalları |
+| GET | `api/student/my-grades/courses` | `CanViewOwnGrades` | Qiymət jurnalı: hər kurs üzrə tamamlanma faizi və hər quiz üzrə ən yaxşı nəticə, cəhd sayı, status |
 | GET/POST | `api/teacher/groups` · `students` · `grades` · `quizzes` · `gradebook` · `export-excel` | `CanViewGroups` / `CanGradeStudents` / `CanViewResults` | Müəllimin qrup idarəetməsi, qiymət və Excel ixracı |

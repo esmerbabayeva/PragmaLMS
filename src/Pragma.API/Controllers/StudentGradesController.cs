@@ -16,13 +16,32 @@ public class StudentGradesController : BaseApiController
 {
     private readonly IStudentGradeService _studentGradeService;
     private readonly ICurrentUserService _currentUserService;
+    private readonly IStudentCourseGradeService _courseGradeService;
 
     public StudentGradesController(
         IStudentGradeService studentGradeService,
-        ICurrentUserService currentUserService)
+        ICurrentUserService currentUserService,
+        IStudentCourseGradeService courseGradeService)
     {
         _studentGradeService = studentGradeService;
         _currentUserService = currentUserService;
+        _courseGradeService = courseGradeService;
+    }
+
+    /// <summary>
+    /// Qiymət jurnalı (F6): tələbənin yazıldığı hər kurs üzrə ümumi tamamlanma faizi və hər quiz üzrə ən yaxşı nəticə, cəhd sayı, keçid statusu.
+    /// Self-paced və kohort kurslarını əhatə edir.
+    /// </summary>
+    [HttpGet("courses")]
+    [ProducesResponseType(typeof(IReadOnlyList<StudentCourseGradeDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<IReadOnlyList<StudentCourseGradeDto>>> GetMyCourseGrades(CancellationToken ct)
+    {
+        var currentUserId = _currentUserService.UserId;
+        if (!currentUserId.HasValue) return Unauthorized();
+
+        return HandleResult(await _courseGradeService.GetMyCourseGradesAsync(currentUserId.Value, ct));
     }
 
     /// <summary>
