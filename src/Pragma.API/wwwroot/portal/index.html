@@ -11285,6 +11285,9 @@
                     const hash = rawOriginal.toLowerCase().replace(/^#\/?/, '#');
 
                     const isSameGroup = rawHead === 'groups' && rawParts[1] && this.activeView === 'groups' && this.group && String(this.group.cohortId).toLowerCase() === rawParts[1].toLowerCase();
+                    if (isSameGroup) {
+                        return true;
+                    }
                     if (this.activeView === 'groups' && this.group && !isSameGroup) {
                         const prevGroupId = this.group.cohortId;
                         if (!this.closeGroup()) {

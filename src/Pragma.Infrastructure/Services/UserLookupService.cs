@@ -6,6 +6,8 @@ namespace Pragma.Infrastructure.Services;
 
 public class UserLookupService : IUserLookupService
 {
+    private const string AvatarUrlPrefix = "/media/avatars/";
+
     private readonly AppDbContext _context;
 
     public UserLookupService(AppDbContext context)
@@ -24,7 +26,7 @@ public class UserLookupService : IUserLookupService
                 u.FullName,
                 u.Email ?? string.Empty,
                 u.IsPro && (u.ProExpiresAtUtc == null || u.ProExpiresAtUtc > now),
-                u.AvatarPath))
+                u.AvatarPath == null ? null : AvatarUrlPrefix + u.AvatarPath))
             .FirstOrDefaultAsync(ct);
 
         return user;
@@ -45,7 +47,7 @@ public class UserLookupService : IUserLookupService
                 u.FullName,
                 u.Email ?? string.Empty,
                 u.IsPro && (u.ProExpiresAtUtc == null || u.ProExpiresAtUtc > now),
-                u.AvatarPath))
+                u.AvatarPath == null ? null : AvatarUrlPrefix + u.AvatarPath))
             .ToDictionaryAsync(u => u.Id, u => u, ct);
 
         return users;
