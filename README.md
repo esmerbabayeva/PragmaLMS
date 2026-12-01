@@ -173,6 +173,11 @@ dotnet ef database update --project src/Pragma.Infrastructure --startup-project 
 
 *(Qeyd: Əgər mövcud lokal bazanı sıfırdan yeniləmək istəyirsinizsə, əvvəlcə `dotnet ef database drop --project src/Pragma.Infrastructure --startup-project src/Pragma.API -f`, sonra isə yuxarıdakı update əmrini icra edin).*
 
+- `dotnet ef` aləti yoxdursa: `dotnet tool install --global dotnet-ef`.
+- Bu addım ixtiyaridir: API Development rejimində işə düşəndə miqrasiyaları avtomatik tətbiq edir və demo seed-i yazır.
+- Miqrasiya və API defolt olaraq `PragmaLMS_Db` (LocalDB) bazasını istifadə edir. Başqa baza üçün `ConnectionStrings__DefaultConnection` mühit dəyişənini təyin edin (həm `dotnet ef`, həm də `dotnet run` bunu nəzərə alır).
+- Admin MVC API ünvanını `ApiSettings:BaseUrl` açarından oxuyur (defolt `http://localhost:5298/api/`).
+
 ### 4. Testləri İcra Edin
 Bütün vahid və inteqrasiya testlərini yoxlayın:
 
