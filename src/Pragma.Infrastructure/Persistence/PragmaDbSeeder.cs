@@ -797,20 +797,56 @@ public static class PragmaDbSeeder
         var enrollment = await context.Enrollments.FirstOrDefaultAsync(e => e.CourseId == courseId && e.StudentId == studentId);
         if (enrollment == null)
         {
-            context.Enrollments.Add(new Enrollment
+            enrollment = new Enrollment
             {
                 CourseId = courseId,
                 StudentId = studentId,
-                ProgressPercentage = progressPercentage,
-                IsCompleted = isCompleted,
                 EnrolledAtUtc = DateTime.UtcNow.AddDays(-3)
-            });
+            };
+            context.Enrollments.Add(enrollment);
         }
-        else
+
+        var lessonIds = await context.Lessons
+            .Where(l => l.Module!.CourseId == courseId)
+            .OrderBy(l => l.Module!.OrderIndex)
+            .ThenBy(l => l.OrderIndex)
+            .Select(l => l.Id)
+            .ToListAsync();
+
+        if (lessonIds.Count == 0)
         {
             enrollment.ProgressPercentage = progressPercentage;
             enrollment.IsCompleted = isCompleted;
+            return;
         }
+
+        // Real tərəqqi (LessonProgress) varsa toxunmuruq: faiz LearningProgressService tərəfindən idarə olunur
+        var hasLessonProgress = await context.LessonProgresses
+            .IgnoreQueryFilters()
+            .AnyAsync(p => p.StudentId == studentId && lessonIds.Contains(p.LessonId));
+        if (hasLessonProgress)
+        {
+            return;
+        }
+
+        // Demo faizini real tamamlanmış dərs sətirləri ilə təmsil edirik ki, "Dərsi tamamla" faizi sıfırlamasın
+        var completedCount = isCompleted
+            ? lessonIds.Count
+            : Math.Min(lessonIds.Count - 1, (int)Math.Round(lessonIds.Count * progressPercentage / 100.0, MidpointRounding.AwayFromZero));
+        foreach (var lessonId in lessonIds.Take(Math.Max(0, completedCount)))
+        {
+            context.LessonProgresses.Add(new LessonProgress
+            {
+                StudentId = studentId,
+                LessonId = lessonId,
+                IsCompleted = true,
+                CompletedAtUtc = DateTime.UtcNow.AddDays(-1)
+            });
+        }
+
+        enrollment.ProgressPercentage = Math.Round((double)Math.Max(0, completedCount) / lessonIds.Count * 100.0, 1);
+        enrollment.IsCompleted = enrollment.ProgressPercentage >= 100.0;
+        enrollment.CompletedAtUtc = enrollment.IsCompleted ? enrollment.CompletedAtUtc ?? DateTime.UtcNow : null;
     }
 
     private static async Task EnsureUserStreakAsync(

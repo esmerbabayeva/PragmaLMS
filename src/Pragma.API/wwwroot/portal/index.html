@@ -3261,8 +3261,17 @@
                         </div>
 
                         <!-- Video İdarəsi və Simulyasiyalı 90% YouTube Progress Tracker -->
-                        <div class="bg-neutral-50 border-b border-neutral-200 text-neutral-800 dark:bg-[#161618] dark:border-neutral-800 dark:text-neutral-300 px-6 py-3 flex items-center justify-between text-xs transition-colors">
-                            <div class="flex items-center gap-2">
+                        <div class="bg-neutral-50 border-b border-neutral-200 text-neutral-800 dark:bg-[#161618] dark:border-neutral-800 dark:text-neutral-300 px-6 py-3 flex flex-wrap items-center justify-between gap-3 text-xs transition-colors">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <template x-if="token && activeLesson">
+                                    <button type="button" :disabled="lessonCompleteBusy" @click="toggleActiveLessonComplete()"
+                                            :aria-pressed="activeLesson?.isCompleted ? 'true' : 'false'"
+                                            :title="activeLesson?.isCompleted ? t('lesson_btn_undo_hint') : ''"
+                                            :class="activeLesson?.isCompleted ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/30 dark:hover:bg-emerald-500/20' : 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700'"
+                                            class="px-3 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+                                        <span x-text="activeLesson?.isCompleted ? '✓ ' + t('lesson_btn_completed') : t('lesson_btn_mark_complete')"></span>
+                                    </button>
+                                </template>
                                 <template x-if="isDevelopment">
                                     <button @click="simulateVideoProgress(95)" class="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 dark:bg-blue-500/10 dark:text-blue-400 dark:hover:bg-blue-500/20 dark:border-blue-500/30 font-mono text-xs font-semibold transition cursor-pointer">
                                         <span x-text="t('simulate_watch_90')">⚡ 90% İzləməni Simulyasiya Et (Dev)</span>
@@ -5388,6 +5397,7 @@
                 settingsOriginal: null,
                 activePlaybackSpeed: 1,
                 videoUnavailable: false,
+                lessonCompleteBusy: false,
                 confirmLogoutOthers: false,
                 showUnsavedSettingsModal: false,
                 pendingSettingsAction: null,
@@ -10053,7 +10063,7 @@
 
                         // Tərəqqi və tamamlanmış dərslərin yüklənməsi
                         try {
-                            const progRes = await this.apiFetch(`/api/courses/${courseId}/resume`);
+                            const progRes = await this.apiFetch(`/api/courses/${courseId}/progress`);
                             if (progRes.ok) {
                                 const pData = await progRes.json();
                                 if (pData.completedLessonIds) {
@@ -10821,6 +10831,44 @@
                     this.showToast(`Video ${delta > 0 ? '+' : ''}${delta} saniyə dəyişdirildi.`, 'success');
                 },
 
+                setLessonCompletedLocally(lessonId, isCompleted) {
+                    if (this.activeLesson && this.activeLesson.id === lessonId) {
+                        this.activeLesson.isCompleted = isCompleted;
+                    }
+                    for (const m of (this.activeCourse?.modules || [])) {
+                        for (const l of (m.lessons || [])) {
+                            if (l.id === lessonId) l.isCompleted = isCompleted;
+                        }
+                    }
+                },
+
+                async toggleActiveLessonComplete() {
+                    if (!this.activeLesson || !this.token || this.lessonCompleteBusy) return;
+                    const lessonId = this.activeLesson.id;
+                    this.lessonCompleteBusy = true;
+                    try {
+                        const res = await this.apiFetch(`/api/lessons/${lessonId}/toggle-complete`, { method: 'POST' });
+                        if (!res.ok) {
+                            const err = await res.json().catch(() => ({}));
+                            this.showToast(this.extractProblemMessage(err, this.t('lesson_complete_error')), 'error');
+                            return;
+                        }
+                        const data = await res.json();
+                        const done = Boolean(data && data.isCompleted);
+                        this.setLessonCompletedLocally(lessonId, done);
+                        this.showToast(done ? this.t('lesson_marked_complete_toast') : this.t('lesson_marked_incomplete_toast'), done ? 'success' : 'info');
+                        if (done && typeof confetti === 'function') {
+                            confetti({ particleCount: 70, spread: 60, origin: { y: 0.8 } });
+                        }
+                        await this.loadEnrolledCourses();
+                        await this.loadGamificationStats();
+                    } catch (_) {
+                        this.showToast(this.t('lesson_complete_error'), 'error');
+                    } finally {
+                        this.lessonCompleteBusy = false;
+                    }
+                },
+
                 async simulateVideoProgress(percentage, fromEndedEvent = false) {
                     if (!this.activeLesson || !this.token) return;
                     try {
@@ -10835,7 +10883,7 @@
                             })
                         });
                         if (res.ok) {
-                            this.activeLesson.isCompleted = true;
+                            this.setLessonCompletedLocally(this.activeLesson.id, true);
                             if (typeof confetti === 'function') {
                                 confetti({ particleCount: 70, spread: 60, origin: { y: 0.8 } });
                             }
