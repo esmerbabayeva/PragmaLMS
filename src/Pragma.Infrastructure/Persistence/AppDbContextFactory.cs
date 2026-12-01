@@ -11,7 +11,9 @@ public class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbContext>
     public AppDbContext CreateDbContext(string[] args)
     {
         var optionsBuilder = new DbContextOptionsBuilder<AppDbContext>();
-        optionsBuilder.UseSqlServer("Server=(localdb)\\mssqllocaldb;Database=PragmaLmsDb;Trusted_Connection=True;MultipleActiveResultSets=true;Encrypt=False");
+        var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection")
+            ?? "Server=(localdb)\\mssqllocaldb;Database=PragmaLMS_Db;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True";
+        optionsBuilder.UseSqlServer(connectionString);
         return new AppDbContext(optionsBuilder.Options);
     }
 }
