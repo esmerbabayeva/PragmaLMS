@@ -66,6 +66,7 @@
     <script src="js/i18n/i18n.js"></script>
     <script src="js/modules/groups.js"></script>
     <script src="js/modules/reviews.js"></script>
+    <script src="js/modules/curriculum.js"></script>
 
     <!-- Alpine.js 3 with defer -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
@@ -2272,25 +2273,125 @@
                         </div>
                     </div>
 
-                    <!-- Modul və Dərs Siyahısı -->
+                    <!-- Modul və Dərs Siyahısı (kurrikulum qurucusu: yaratma, redaktə, silmə, drag-and-drop sıralama) -->
+                    <div x-show="selectedInstructorCourse" class="flex flex-wrap items-center justify-between gap-2">
+                        <p class="text-[11px] text-neutral-500 dark:text-neutral-400" x-text="t('curr_drag_hint')"></p>
+                        <button type="button" @click="openModuleForm()" :disabled="curriculumBusy" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold transition cursor-pointer" x-text="'+ ' + t('curr_add_module')"></button>
+                    </div>
+
+                    <template x-if="moduleForm.open">
+                        <form @submit.prevent="saveModule()" novalidate class="bg-white dark:bg-[#161618] border border-blue-200 dark:border-blue-900/60 rounded-2xl p-4 space-y-3 shadow-xs">
+                            <div class="text-xs font-bold text-neutral-900 dark:text-white" x-text="moduleForm.id ? t('curr_edit_module') : t('curr_add_module')"></div>
+                            <input type="text" x-model="moduleForm.title" maxlength="200" :placeholder="t('curr_module_title_ph')" :aria-label="t('curr_module_title_ph')" class="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#111113] text-xs focus:outline-none focus:border-blue-500">
+                            <textarea x-model="moduleForm.description" rows="2" maxlength="1000" :placeholder="t('curr_module_desc_ph')" :aria-label="t('curr_module_desc_ph')" class="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#111113] text-xs focus:outline-none focus:border-blue-500"></textarea>
+                            <div class="flex justify-end gap-2">
+                                <button type="button" @click="closeModuleForm()" class="px-4 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 text-xs font-semibold cursor-pointer" x-text="t('btn_cancel')"></button>
+                                <button type="submit" :disabled="curriculumBusy" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer" x-text="t('curr_btn_save')"></button>
+                            </div>
+                        </form>
+                    </template>
+
+                    <div x-show="selectedInstructorCourse && curriculumModules().length === 0"
+                         class="p-8 rounded-2xl border border-dashed border-neutral-300 dark:border-neutral-700 text-center text-xs text-neutral-500 dark:text-neutral-400"
+                         x-text="t('curr_empty')"></div>
+
                     <div class="space-y-4">
-                        <template x-for="(mod, mIdx) in (selectedInstructorCourse?.modules || [])" :key="mod.id">
-                            <div class="bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-2xl p-5 shadow-xs space-y-3">
-                                <div class="flex items-center justify-between border-b border-neutral-100 dark:border-neutral-800 pb-2">
-                                    <div class="flex items-center gap-2">
-                                        <span class="font-mono font-bold text-xs text-blue-600 dark:text-blue-400" x-text="'Modul ' + (mIdx + 1) + ':'"></span>
-                                        <h4 class="font-bold text-neutral-900 dark:text-white text-sm" x-text="getModuleTitle(mod)">Modul Başlığı</h4>
+                        <template x-for="(mod, mIdx) in curriculumModules()" :key="mod.id">
+                            <div class="pragma-curr-module bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-2xl p-5 shadow-xs space-y-3 transition"
+                                 :class="curriculumDragOver === mod.id && curriculumDrag && curriculumDrag.kind === 'module' ? 'ring-2 ring-blue-500' : ''"
+                                 @dragover="onCurriculumDragOver($event, 'module', mod.id)"
+                                 @drop="onCurriculumDrop($event, 'module', mod.id)">
+                                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 dark:border-neutral-800 pb-2">
+                                    <div class="flex items-center gap-2 min-w-0">
+                                        <span draggable="true" @dragstart="onCurriculumDragStart($event, 'module', mod.id)" @dragend="onCurriculumDragEnd()"
+                                              class="pragma-curr-module-handle cursor-grab active:cursor-grabbing select-none text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 px-1 text-base leading-none"
+                                              :title="t('curr_drag_title')" aria-hidden="true">⠿</span>
+                                        <span class="font-mono font-bold text-xs text-blue-600 dark:text-blue-400 shrink-0" x-text="t('curr_module_label') + ' ' + (mIdx + 1) + ':'"></span>
+                                        <h4 class="font-bold text-neutral-900 dark:text-white text-sm truncate" x-text="getModuleTitle(mod)"></h4>
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-1">
+                                        <button type="button" @click="moveModule(mIdx, -1)" :disabled="curriculumBusy || mIdx === 0" :aria-label="t('curr_move_up')" :title="t('curr_move_up')" class="px-2 py-1 rounded-lg text-[11px] font-semibold text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer">↑</button>
+                                        <button type="button" @click="moveModule(mIdx, 1)" :disabled="curriculumBusy || mIdx === curriculumModules().length - 1" :aria-label="t('curr_move_down')" :title="t('curr_move_down')" class="px-2 py-1 rounded-lg text-[11px] font-semibold text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer">↓</button>
+                                        <button type="button" @click="openLessonForm(mod)" :disabled="curriculumBusy" class="px-2 py-1 rounded-lg text-[11px] font-semibold text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer" x-text="'+ ' + t('curr_add_lesson')"></button>
+                                        <button type="button" @click="openModuleForm(mod)" :disabled="curriculumBusy" class="px-2 py-1 rounded-lg text-[11px] font-semibold text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer" x-text="t('curr_btn_edit')"></button>
+                                        <button type="button" x-show="!isCurriculumConfirm('module', mod.id)" @click="askCurriculumDelete('module', mod.id)" class="px-2 py-1 rounded-lg text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer" x-text="t('btn_delete')"></button>
                                     </div>
                                 </div>
+                                    <template x-if="isCurriculumConfirm('module', mod.id)">
+                                        <div class="p-2.5 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 flex flex-wrap items-center gap-2">
+                                            <span class="text-[11px] text-rose-800 dark:text-rose-200 font-medium" x-text="t('curr_confirm_delete_module')"></span>
+                                            <button type="button" :disabled="curriculumBusy" @click="confirmCurriculumDelete()" class="px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold cursor-pointer" x-text="t('live_confirm_delete_yes')"></button>
+                                            <button type="button" @click="curriculumConfirm = null" class="px-2.5 py-1 rounded-md bg-neutral-200 hover:bg-neutral-300 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200 text-[11px] font-semibold cursor-pointer" x-text="t('btn_no')"></button>
+                                        </div>
+                                    </template>
+
+                                <template x-if="lessonForm.open && lessonForm.moduleId === mod.id">
+                                    <form @submit.prevent="saveLesson()" novalidate class="p-4 rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/40 dark:bg-blue-950/20 space-y-3">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <div class="text-xs font-bold text-neutral-900 dark:text-white" x-text="lessonForm.id ? t('curr_edit_lesson') : t('curr_add_lesson')"></div>
+                                            <span x-show="lessonForm.loading" class="w-3.5 h-3.5 border-2 border-blue-300 border-t-blue-600 rounded-full animate-spin"></span>
+                                        </div>
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                            <input type="text" x-model="lessonForm.title" maxlength="200" :placeholder="t('curr_lesson_title_ph')" :aria-label="t('curr_lesson_title_ph')" class="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#111113] text-xs focus:outline-none focus:border-blue-500 sm:col-span-2">
+                                            <label class="space-y-1">
+                                                <span class="block text-[11px] font-semibold text-neutral-600 dark:text-neutral-400" x-text="t('curr_lesson_type')"></span>
+                                                <select x-model.number="lessonForm.type" class="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#111113] text-xs focus:outline-none focus:border-blue-500">
+                                                    <option value="1" x-text="t('curr_type_video')"></option>
+                                                    <option value="2" x-text="t('curr_type_text')"></option>
+                                                </select>
+                                            </label>
+                                            <label class="space-y-1">
+                                                <span class="block text-[11px] font-semibold text-neutral-600 dark:text-neutral-400" x-text="t('curr_lesson_duration')"></span>
+                                                <input type="number" min="0" max="600" x-model.number="lessonForm.durationMinutes" class="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#111113] text-xs focus:outline-none focus:border-blue-500">
+                                            </label>
+                                            <input x-show="lessonForm.type === 1" type="url" x-model="lessonForm.videoUrl" :placeholder="t('curr_video_url_ph')" :aria-label="t('curr_video_url_ph')" class="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#111113] text-xs focus:outline-none focus:border-blue-500 sm:col-span-2">
+                                            <textarea x-model="lessonForm.content" rows="4" :placeholder="lessonForm.type === 2 ? t('curr_content_ph_required') : t('curr_content_ph')" :aria-label="t('curr_content_ph')" class="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#111113] text-xs focus:outline-none focus:border-blue-500 sm:col-span-2"></textarea>
+                                        </div>
+                                        <label class="inline-flex items-center gap-2 text-xs text-neutral-700 dark:text-neutral-300 cursor-pointer">
+                                            <input type="checkbox" x-model="lessonForm.isPreview" class="rounded">
+                                            <span x-text="t('curr_lesson_preview')"></span>
+                                        </label>
+                                        <div class="flex justify-end gap-2">
+                                            <button type="button" @click="closeLessonForm()" class="px-4 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 text-xs font-semibold cursor-pointer" x-text="t('btn_cancel')"></button>
+                                            <button type="submit" :disabled="curriculumBusy || lessonForm.loading" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer" x-text="t('curr_btn_save')"></button>
+                                        </div>
+                                    </form>
+                                </template>
+
                                 <div class="space-y-2">
+                                    <p x-show="!(mod.lessons || []).length" class="text-[11px] text-neutral-400" x-text="t('curr_module_empty')"></p>
                                     <template x-for="(l, lIdx) in (mod.lessons || [])" :key="l.id">
-                                        <div class="flex items-center justify-between p-2.5 rounded-xl bg-neutral-50 dark:bg-[#111113] border border-neutral-200 dark:border-neutral-800 text-xs">
-                                            <div class="flex items-center gap-2">
-                                                <span class="font-mono text-neutral-400" x-text="(lIdx + 1) + '.'"></span>
-                                                <span class="font-medium text-neutral-900 dark:text-white" x-text="getLessonTitle(l)">Dərs Adı</span>
-                                                <span x-show="l.youtubeUrl" class="text-[10px] font-mono text-red-500 bg-red-50 dark:bg-red-950/40 px-1.5 py-0.5 rounded">YouTube</span>
+                                        <div class="space-y-2">
+                                            <div class="pragma-curr-lesson flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-neutral-50 dark:bg-[#111113] border border-neutral-200 dark:border-neutral-800 text-xs transition"
+                                                 :class="curriculumDragOver === l.id ? 'ring-2 ring-blue-500' : ''"
+                                                 draggable="true"
+                                                 @dragstart="onCurriculumDragStart($event, 'lesson', l.id, mod.id)" @dragend="onCurriculumDragEnd()"
+                                                 @dragover="onCurriculumDragOver($event, 'lesson', l.id, mod.id)"
+                                                 @drop="onCurriculumDrop($event, 'lesson', l.id, mod)">
+                                                <div class="flex items-center gap-2 min-w-0">
+                                                    <span class="cursor-grab active:cursor-grabbing select-none text-neutral-400 px-1" :title="t('curr_drag_title')" aria-hidden="true">⠿</span>
+                                                    <span class="font-mono text-neutral-400" x-text="(lIdx + 1) + '.'"></span>
+                                                    <span class="font-medium text-neutral-900 dark:text-white truncate" x-text="getLessonTitle(l)"></span>
+                                                    <span class="text-[10px] font-mono px-1.5 py-0.5 rounded shrink-0"
+                                                          :class="(l.type === 2 || l.type === 'Markdown') ? 'text-emerald-700 bg-emerald-50 dark:text-emerald-300 dark:bg-emerald-950/40' : 'text-red-600 bg-red-50 dark:text-red-400 dark:bg-red-950/40'"
+                                                          x-text="(l.type === 2 || l.type === 'Markdown') ? t('curr_type_text') : t('curr_type_video')"></span>
+                                                    <span x-show="l.isPreview" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 shrink-0" x-text="t('lbl_preview_badge')"></span>
+                                                </div>
+                                                <div class="flex flex-wrap items-center gap-1">
+                                                    <span class="font-mono text-[11px] text-neutral-500 mr-1" x-text="formatLessonDuration(l)"></span>
+                                                    <button type="button" @click="moveLesson(mod, lIdx, -1)" :disabled="curriculumBusy || lIdx === 0" :aria-label="t('curr_move_up')" :title="t('curr_move_up')" class="px-2 py-1 rounded-lg text-[11px] font-semibold text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer">↑</button>
+                                                    <button type="button" @click="moveLesson(mod, lIdx, 1)" :disabled="curriculumBusy || lIdx === (mod.lessons || []).length - 1" :aria-label="t('curr_move_down')" :title="t('curr_move_down')" class="px-2 py-1 rounded-lg text-[11px] font-semibold text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer">↓</button>
+                                                    <button type="button" @click="openLessonForm(mod, l)" :disabled="curriculumBusy" class="px-2 py-1 rounded-lg text-[11px] font-semibold text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer" x-text="t('curr_btn_edit')"></button>
+                                                    <button type="button" x-show="!isCurriculumConfirm('lesson', l.id)" @click="askCurriculumDelete('lesson', l.id, mod.id)" class="px-2 py-1 rounded-lg text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer" x-text="t('btn_delete')"></button>
+                                                </div>
                                             </div>
-                                            <span class="font-mono text-[11px] text-neutral-500" x-text="formatLessonDuration(l)"></span>
+                                            <template x-if="isCurriculumConfirm('lesson', l.id)">
+                                        <div class="p-2.5 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 flex flex-wrap items-center gap-2">
+                                            <span class="text-[11px] text-rose-800 dark:text-rose-200 font-medium" x-text="t('curr_confirm_delete_lesson')"></span>
+                                            <button type="button" :disabled="curriculumBusy" @click="confirmCurriculumDelete()" class="px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold cursor-pointer" x-text="t('live_confirm_delete_yes')"></button>
+                                            <button type="button" @click="curriculumConfirm = null" class="px-2.5 py-1 rounded-md bg-neutral-200 hover:bg-neutral-300 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200 text-[11px] font-semibold cursor-pointer" x-text="t('btn_no')"></button>
+                                        </div>
+                                    </template>
                                         </div>
                                     </template>
                                 </div>
@@ -5273,6 +5374,7 @@
             return {
                 ...PragmaGroups(),
                 ...PragmaReviews(),
+                ...PragmaCurriculum(),
                 activeView: 'dashboard', // 'dashboard', 'catalog', 'leaderboard', 'player'
                 playerTab: 'notes',      // 'notes', 'ai', 'quiz'
                 theaterMode: false,
