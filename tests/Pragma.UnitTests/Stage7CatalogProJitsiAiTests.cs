@@ -14,6 +14,7 @@ using Pragma.Application.Common;
 using Pragma.Application.Contracts;
 using Pragma.Application.DTOs.Courses;
 using Pragma.Application.DTOs.Enrollments;
+using Pragma.Application.DTOs.Subscription;
 using Pragma.Application.Services;
 using Pragma.Application.Validators.Courses;
 using Pragma.Application.Validators.LiveSessions;
@@ -434,14 +435,13 @@ public class Stage7CatalogProJitsiAiTests
         Assert.Equal("Free", initialStatus.Value.PlanName);
         Assert.Equal(0, initialStatus.Value.DaysRemaining);
 
-        // Upgrade to Pro (30 days fixed)
-        var upgradeResult = await subscriptionService.UpgradeToProAsync(userId);
+        // Paid Pro (30 days, granted by the checkout flow)
+        user.ExtendPro(30, DateTime.UtcNow);
+        var upgradeResult = await subscriptionService.GetStatusAsync(userId);
         Assert.True(upgradeResult.IsSuccess);
         Assert.True(upgradeResult.Value.IsPro);
         Assert.Equal("Pragma LMS Pro", upgradeResult.Value.PlanName);
         Assert.InRange(upgradeResult.Value.DaysRemaining, 29, 31);
-        Assert.True(user.IsPro);
-        Assert.NotNull(user.ProExpiresAtUtc);
 
         // Cancel Pro
         var cancelResult = await subscriptionService.CancelSubscriptionAsync(userId);
@@ -644,9 +644,10 @@ public class Stage7CatalogProJitsiAiTests
     }
 
     [Fact]
-    public async Task SubscriptionController_Upgrade_InDevelopmentWithoutConfig_DefaultsToTrueAndUpgrades()
+    public async Task SubscriptionController_Checkout_InDevelopmentWithoutConfig_DefaultsToTrueAndOpensCheckout()
     {
         var mockSub = new Mock<ISubscriptionService>();
+        var mockCheckout = new Mock<IProCheckoutService>();
         var mockCurrent = new Mock<ICurrentUserService>();
         var mockEnv = new Mock<IWebHostEnvironment>();
 
@@ -656,29 +657,27 @@ public class Stage7CatalogProJitsiAiTests
 
         var emptyConfig = new ConfigurationBuilder().Build();
 
-        var expectedDto = new SubscriptionStatusDto(
-            IsPro: true,
-            ExpiresAtUtc: DateTime.UtcNow.AddDays(30),
-            DaysRemaining: 30,
-            PlanName: "Pragma LMS Pro"
-        );
-        mockSub.Setup(s => s.UpgradeToProAsync(userId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result<SubscriptionStatusDto>.Success(expectedDto));
+        var request = new CreateCheckoutRequest("monthly");
+        var expectedDto = new CheckoutDto(Guid.NewGuid(), "monthly", 19.90m, "AZN", 30, "Pending",
+            DateTime.UtcNow.AddMinutes(30), null, null, null, null, 5, null, null, null);
+        mockCheckout.Setup(s => s.CreateCheckoutAsync(userId, request, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<CheckoutDto>.Success(expectedDto));
 
-        var controller = new SubscriptionController(mockSub.Object, mockCurrent.Object, emptyConfig, mockEnv.Object)
+        var controller = new SubscriptionController(mockSub.Object, mockCheckout.Object, mockCurrent.Object, emptyConfig, mockEnv.Object)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
         };
-        var actionResult = await controller.Upgrade(CancellationToken.None);
+        var actionResult = await controller.CreateCheckout(request, CancellationToken.None);
 
         var okResult = Assert.IsType<OkObjectResult>(actionResult.Result);
-        var val = Assert.IsType<SubscriptionStatusDto>(okResult.Value);
-        Assert.True(val.IsPro);
-        Assert.Equal(30, val.DaysRemaining);
+        var val = Assert.IsType<CheckoutDto>(okResult.Value);
+        Assert.Equal("Pending", val.Status);
+        Assert.Equal(19.90m, val.Amount);
+        mockSub.VerifyNoOtherCalls();
     }
 
     [Fact]
-    public async Task SubscriptionController_Upgrade_InProductionWithoutConfig_DefaultsToFalseAndReturns403Forbidden()
+    public async Task SubscriptionController_Checkout_InProductionWithoutConfig_DefaultsToFalseAndReturns403Forbidden()
     {
         var mockSub = new Mock<ISubscriptionService>();
         var mockCurrent = new Mock<ICurrentUserService>();
@@ -690,20 +689,20 @@ public class Stage7CatalogProJitsiAiTests
 
         var emptyConfig = new ConfigurationBuilder().Build();
 
-        var controller = new SubscriptionController(mockSub.Object, mockCurrent.Object, emptyConfig, mockEnv.Object)
+        var controller = new SubscriptionController(mockSub.Object, new Mock<IProCheckoutService>(MockBehavior.Strict).Object, mockCurrent.Object, emptyConfig, mockEnv.Object)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
         };
-        var actionResult = await controller.Upgrade(CancellationToken.None);
+        var actionResult = await controller.CreateCheckout(new CreateCheckoutRequest("monthly"), CancellationToken.None);
 
         var objResult = Assert.IsType<ObjectResult>(actionResult.Result);
         Assert.Equal(StatusCodes.Status403Forbidden, objResult.StatusCode);
         var problem = Assert.IsType<ProblemDetails>(objResult.Value);
-        Assert.Equal("Subscription.DemoUpgradeDisabled", problem.Title);
+        Assert.Equal("Subscription.PaymentsDisabled", problem.Title);
     }
 
     [Fact]
-    public async Task SubscriptionController_Upgrade_InDevelopmentWithExplicitFalse_Returns403Forbidden()
+    public async Task SubscriptionController_Checkout_InDevelopmentWithExplicitFalse_Returns403Forbidden()
     {
         var mockSub = new Mock<ISubscriptionService>();
         var mockCurrent = new Mock<ICurrentUserService>();
@@ -720,16 +719,16 @@ public class Stage7CatalogProJitsiAiTests
             })
             .Build();
 
-        var controller = new SubscriptionController(mockSub.Object, mockCurrent.Object, config, mockEnv.Object)
+        var controller = new SubscriptionController(mockSub.Object, new Mock<IProCheckoutService>(MockBehavior.Strict).Object, mockCurrent.Object, config, mockEnv.Object)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
         };
-        var actionResult = await controller.Upgrade(CancellationToken.None);
+        var actionResult = await controller.CreateCheckout(new CreateCheckoutRequest("monthly"), CancellationToken.None);
 
         var objResult = Assert.IsType<ObjectResult>(actionResult.Result);
         Assert.Equal(StatusCodes.Status403Forbidden, objResult.StatusCode);
         var problem = Assert.IsType<ProblemDetails>(objResult.Value);
-        Assert.Equal("Subscription.DemoUpgradeDisabled", problem.Title);
+        Assert.Equal("Subscription.PaymentsDisabled", problem.Title);
     }
 
     [Fact]

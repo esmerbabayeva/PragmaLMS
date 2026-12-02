@@ -195,10 +195,9 @@ public class Stage7IntegrationTests : IClassFixture<CustomWebApplicationFactory>
         status!.IsPro.Should().BeFalse();
         status.PlanName.Should().Be("Free");
 
-        // 2. Upgrade to Pro -> Server fixed 30 days
-        var upgradeResponse = await _client.PostAsync("/api/subscription/upgrade", null);
-        upgradeResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-        var upgradedStatus = await upgradeResponse.Content.ReadFromJsonAsync<SubscriptionStatusDto>();
+        // 2. Pay for the monthly plan -> 30 days of Pro
+        var paid = await ProCheckoutTestHelper.PurchaseProAsync(_client);
+        var upgradedStatus = paid.Subscription;
         upgradedStatus.Should().NotBeNull();
         upgradedStatus!.IsPro.Should().BeTrue();
         upgradedStatus.PlanName.Should().Be("Pragma LMS Pro");
@@ -225,9 +224,8 @@ public class Stage7IntegrationTests : IClassFixture<CustomWebApplicationFactory>
         var enrollForbiddenResponse = await _client.PostAsync($"/api/courses/{proCourseId}/enroll", null);
         enrollForbiddenResponse.StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
-        // 2. Student upgrades to Pro -> Enrolling now succeeds
-        var upgradeResponse = await _client.PostAsync("/api/subscription/upgrade", null);
-        upgradeResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        // 2. Student pays for Pro -> Enrolling now succeeds
+        await ProCheckoutTestHelper.PurchaseProAsync(_client);
 
         var enrollSuccessResponse = await _client.PostAsync($"/api/courses/{proCourseId}/enroll", null);
         enrollSuccessResponse.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -526,7 +524,7 @@ public class Stage7IntegrationTests : IClassFixture<CustomWebApplicationFactory>
         problemText.Should().Contain("Enrollment.ActiveLimitReached");
 
         // Upgrade to Pro -> unlimited courses + Cohort course auto-joins Qruplarım
-        (await _client.PostAsync("/api/subscription/upgrade", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        await ProCheckoutTestHelper.PurchaseProAsync(_client);
         var limitsPro = await _client.GetFromJsonAsync<EnrollmentLimitsDto>("/api/enrollments/limits");
         limitsPro!.IsPro.Should().BeTrue();
         limitsPro.MaxActiveCourses.Should().BeNull();
@@ -558,7 +556,7 @@ public class Stage7IntegrationTests : IClassFixture<CustomWebApplicationFactory>
         (await exceededRes.Content.ReadAsStringAsync()).Should().Contain("Ai.DailyQuotaExceeded");
 
         // Upgrade to Pro -> unlimited daily AI quota
-        (await _client.PostAsync("/api/subscription/upgrade", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        await ProCheckoutTestHelper.PurchaseProAsync(_client);
         var proQuota = await _client.GetFromJsonAsync<AiQuotaDto>("/api/ai/quota");
         proQuota!.IsUnlimited.Should().BeTrue();
         proQuota.DailyLimit.Should().BeNull();

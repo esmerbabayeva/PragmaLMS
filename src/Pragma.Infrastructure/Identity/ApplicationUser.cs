@@ -22,6 +22,15 @@ public class ApplicationUser : IdentityUser<Guid>
 
     public bool IsProActive => IsPro && (!ProExpiresAtUtc.HasValue || ProExpiresAtUtc.Value > DateTime.UtcNow);
 
+    public DateTime ExtendPro(int days, DateTime nowUtc)
+    {
+        var start = IsPro && ProExpiresAtUtc.HasValue && ProExpiresAtUtc.Value > nowUtc ? ProExpiresAtUtc.Value : nowUtc;
+        IsPro = true;
+        ProExpiresAtUtc = start.AddDays(days);
+        UpdatedAtUtc = nowUtc;
+        return ProExpiresAtUtc.Value;
+    }
+
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
     public DateTime? UpdatedAtUtc { get; set; }
     public bool IsDeleted { get; set; } = false;

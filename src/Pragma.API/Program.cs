@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Asp.Versioning;
 using Microsoft.AspNetCore.Identity;
@@ -5,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
+using Pragma.API.Configuration;
 using Pragma.API.Filters;
 using Pragma.API.Middlewares;
 using Pragma.Application;
@@ -103,6 +105,14 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("verify", httpContext =>
         RateLimitPartition.GetFixedWindowLimiter(
             partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = builder.Environment.IsEnvironment("Testing") ? 10_000 : 20,
+                Window = TimeSpan.FromMinutes(1)
+            }));
+    options.AddPolicy("payments", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             factory: _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = builder.Environment.IsEnvironment("Testing") ? 10_000 : 20,
@@ -352,10 +362,7 @@ app.MapGet("/api/config", (IConfiguration configuration, IWebHostEnvironment env
 {
     var adminUrl = configuration["AdminPanel:Url"] ?? "http://localhost:5089";
     var isDev = environment.IsDevelopment();
-    var allowDemoConfig = configuration["Subscription:AllowDemoUpgrade"];
-    var allowDemoUpgrade = !string.IsNullOrWhiteSpace(allowDemoConfig)
-        ? bool.TryParse(allowDemoConfig, out var parsed) && parsed
-        : isDev;
+    var allowDemoUpgrade = SandboxPayments.IsEnabled(configuration, environment);
 
     return Results.Ok(new
     {

@@ -1,31 +1,35 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Hosting;
+using Microsoft.AspNetCore.RateLimiting;
+using Pragma.API.Configuration;
 using Pragma.Application.Common;
 using Pragma.Application.Contracts;
+using Pragma.Application.DTOs.Subscription;
 
 namespace Pragma.API.Controllers;
 
 /// <summary>
-/// Tələbə və istifadəçilər üçün Pro abunəlik, status yoxlanışı və abunəliyin idarəsi.
+/// Pro abunəlik: planlar, sandbox ödəniş (checkout → kart → 3D Secure), ödəniş tarixçəsi, status və ləğv.
 /// </summary>
 [Authorize]
 [Route("api/subscription")]
 public class SubscriptionController : BaseApiController
 {
     private readonly ISubscriptionService _subscriptionService;
+    private readonly IProCheckoutService _checkoutService;
     private readonly ICurrentUserService _currentUserService;
     private readonly IConfiguration _configuration;
     private readonly IWebHostEnvironment _environment;
 
     public SubscriptionController(
         ISubscriptionService subscriptionService,
+        IProCheckoutService checkoutService,
         ICurrentUserService currentUserService,
         IConfiguration configuration,
         IWebHostEnvironment environment)
     {
         _subscriptionService = subscriptionService;
+        _checkoutService = checkoutService;
         _currentUserService = currentUserService;
         _configuration = configuration;
         _environment = environment;
@@ -35,54 +39,149 @@ public class SubscriptionController : BaseApiController
     /// Cari istifadəçinin Pro abunəlik statusunu, qalan günləri və plan məlumatını qaytarır.
     /// </summary>
     [HttpGet("status")]
+    [ProducesResponseType(typeof(SubscriptionStatusDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<SubscriptionStatusDto>> GetStatus(CancellationToken ct)
     {
-        var userId = _currentUserService.UserId;
-        if (!userId.HasValue)
-            return HandleResult(Result<SubscriptionStatusDto>.Failure(Error.Unauthorized("İstifadəçi təsdiqlənməyib.")));
+        if (_currentUserService.UserId is not { } userId)
+            return Unauthenticated<SubscriptionStatusDto>();
 
-        var result = await _subscriptionService.GetStatusAsync(userId.Value, ct);
-        return HandleResult(result);
+        return HandleResult(await _subscriptionService.GetStatusAsync(userId, ct));
     }
 
     /// <summary>
-    /// Cari istifadəçini Pro abunəliyə yüksəldir (Server sabit 30 gün təyin edir).
-    /// Yalnız Subscription:AllowDemoUpgrade=true olduqda işləyir (Development-də default true, digər mühitlərdə false).
+    /// Pro planlarını (aylıq 19.90 AZN, illik 179 AZN) qiymət, müddət və qənaət faizi ilə qaytarır.
     /// </summary>
-    [HttpPost("upgrade")]
-    public async Task<ActionResult<SubscriptionStatusDto>> Upgrade(CancellationToken ct)
+    [AllowAnonymous]
+    [HttpGet("plans")]
+    [ProducesResponseType(typeof(IReadOnlyList<ProPlanDto>), StatusCodes.Status200OK)]
+    public ActionResult<IReadOnlyList<ProPlanDto>> GetPlans() => Ok(_checkoutService.GetPlans());
+
+    /// <summary>
+    /// Seçilmiş plan üçün 30 dəqiqəlik ödəniş sessiyası açır. Pro hələ verilmir.
+    /// Nümunə: <c>{ "plan": "yearly" }</c>. Sandbox ödəniş söndürülübsə 403 (Subscription.PaymentsDisabled).
+    /// </summary>
+    [HttpPost("checkout")]
+    [EnableRateLimiting("payments")]
+    [ProducesResponseType(typeof(CheckoutDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<CheckoutDto>> CreateCheckout([FromBody] CreateCheckoutRequest request, CancellationToken ct)
     {
-        var userId = _currentUserService.UserId;
-        if (!userId.HasValue)
-            return HandleResult(Result<SubscriptionStatusDto>.Failure(Error.Unauthorized("İstifadəçi təsdiqlənməyib.")));
+        if (_currentUserService.UserId is not { } userId)
+            return Unauthenticated<CheckoutDto>();
+        if (!SandboxPayments.IsEnabled(_configuration, _environment))
+            return PaymentsDisabled();
 
-        // Yalnız Subscription:AllowDemoUpgrade=true olduqda işləyir (Development default true, Production default false)
-        var allowDemoConfig = _configuration["Subscription:AllowDemoUpgrade"];
-        bool isAllowed = !string.IsNullOrWhiteSpace(allowDemoConfig)
-            ? bool.TryParse(allowDemoConfig, out var parsed) && parsed
-            : _environment.IsDevelopment();
+        return HandleResult(await _checkoutService.CreateCheckoutAsync(userId, request, ct));
+    }
 
-        if (!isAllowed)
-        {
-            return HandleResult(Result<SubscriptionStatusDto>.Failure(
-                Error.Forbidden("Subscription.DemoUpgradeDisabled", "Demo Pro yüksəldilməsi bu mühitdə söndürülüb.")));
-        }
+    /// <summary>
+    /// Ödəniş sessiyasının cari vəziyyətini qaytarır (yalnız sahibi üçün).
+    /// </summary>
+    [HttpGet("checkout/{paymentId:guid}")]
+    [ProducesResponseType(typeof(CheckoutDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<CheckoutDto>> GetCheckout(Guid paymentId, CancellationToken ct)
+    {
+        if (_currentUserService.UserId is not { } userId)
+            return Unauthenticated<CheckoutDto>();
 
-        var result = await _subscriptionService.UpgradeToProAsync(userId.Value, ct);
-        return HandleResult(result);
+        return HandleResult(await _checkoutService.GetCheckoutAsync(userId, paymentId, ct));
+    }
+
+    /// <summary>
+    /// Test kartı ilə ödəyir. Uğurlu: status Succeeded + qəbz + Pro aktiv. 3DS kartı: status RequiresAction.
+    /// Rədd: 402 (declineCode, remainingAttempts). Test kartları: 4242 4242 4242 4242 (uğurlu),
+    /// 4000 0000 0000 3220 (3DS, kod 123456), 4000 0000 0000 0002 (rədd), 4000 0000 0000 9995 (vəsait yoxdur).
+    /// Kart nömrəsi və CVC saxlanmır və loga yazılmır; yalnız brend və son 4 rəqəm saxlanır.
+    /// </summary>
+    [HttpPost("checkout/{paymentId:guid}/pay")]
+    [EnableRateLimiting("payments")]
+    [ProducesResponseType(typeof(CheckoutDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status402PaymentRequired)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    public async Task<ActionResult<CheckoutDto>> Pay(Guid paymentId, [FromBody] PayWithCardRequest request, CancellationToken ct)
+    {
+        if (_currentUserService.UserId is not { } userId)
+            return Unauthenticated<CheckoutDto>();
+        if (!SandboxPayments.IsEnabled(_configuration, _environment))
+            return PaymentsDisabled();
+
+        return HandleResult(await _checkoutService.PayAsync(userId, paymentId, request, ct));
+    }
+
+    /// <summary>
+    /// Bankın 3D Secure (SMS) kodunu təsdiqləyir. Sandbox kodu: 123456. 3 yanlış cəhddən sonra ödəniş rədd olunur.
+    /// </summary>
+    [HttpPost("checkout/{paymentId:guid}/confirm-3ds")]
+    [EnableRateLimiting("payments")]
+    [ProducesResponseType(typeof(CheckoutDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status402PaymentRequired)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<CheckoutDto>> ConfirmThreeDs(Guid paymentId, [FromBody] ConfirmThreeDsRequest request, CancellationToken ct)
+    {
+        if (_currentUserService.UserId is not { } userId)
+            return Unauthenticated<CheckoutDto>();
+        if (!SandboxPayments.IsEnabled(_configuration, _environment))
+            return PaymentsDisabled();
+
+        return HandleResult(await _checkoutService.ConfirmThreeDsAsync(userId, paymentId, request, ct));
+    }
+
+    /// <summary>
+    /// Cari istifadəçinin ödəniş tarixçəsi (uğurlu və rədd edilmiş), ən yenisi birinci. pageSize ≤ 100.
+    /// </summary>
+    [HttpGet("payments")]
+    [ProducesResponseType(typeof(PagedResult<PaymentHistoryItemDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<PagedResult<PaymentHistoryItemDto>>> GetPayments([FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 10, CancellationToken ct = default)
+    {
+        if (_currentUserService.UserId is not { } userId)
+            return Unauthenticated<PagedResult<PaymentHistoryItemDto>>();
+
+        return Ok(await _checkoutService.GetHistoryAsync(userId, new PagedQuery(pageNumber, pageSize), ct));
+    }
+
+    /// <summary>
+    /// Uğurlu ödənişin PDF qəbzini (AZ/EN, Bakı vaxtı) endirir. Yalnız qəbzin sahibi; rədd edilmiş ödəniş üçün 404.
+    /// </summary>
+    [HttpGet("payments/{paymentId:guid}/receipt")]
+    [Produces("application/pdf")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DownloadReceipt(Guid paymentId, CancellationToken ct)
+    {
+        if (_currentUserService.UserId is not { } userId)
+            return Unauthenticated<ReceiptFileResult>().Result!;
+
+        var result = await _checkoutService.GetReceiptPdfAsync(userId, paymentId, ct);
+        if (result.IsFailure)
+            return HandleResult(result);
+
+        return File(result.Value.Content, result.Value.ContentType, result.Value.FileName);
     }
 
     /// <summary>
     /// Cari istifadəçinin Pro abunəliyini ləğv edir və Free plana qaytarır.
     /// </summary>
     [HttpPost("cancel")]
+    [ProducesResponseType(typeof(SubscriptionStatusDto), StatusCodes.Status200OK)]
     public async Task<ActionResult<SubscriptionStatusDto>> Cancel(CancellationToken ct)
     {
-        var userId = _currentUserService.UserId;
-        if (!userId.HasValue)
-            return HandleResult(Result<SubscriptionStatusDto>.Failure(Error.Unauthorized("İstifadəçi təsdiqlənməyib.")));
+        if (_currentUserService.UserId is not { } userId)
+            return Unauthenticated<SubscriptionStatusDto>();
 
-        var result = await _subscriptionService.CancelSubscriptionAsync(userId.Value, ct);
-        return HandleResult(result);
+        return HandleResult(await _subscriptionService.CancelSubscriptionAsync(userId, ct));
     }
+
+    private ActionResult<T> Unauthenticated<T>() =>
+        HandleResult(Result<T>.Failure(Error.Unauthorized("İstifadəçi təsdiqlənməyib.")));
+
+    private ActionResult PaymentsDisabled() =>
+        HandleResult(Result.Failure(Error.Forbidden("Subscription.PaymentsDisabled", "Sandbox ödəniş bu mühitdə söndürülüb.")));
 }

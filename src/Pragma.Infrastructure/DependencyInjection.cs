@@ -156,6 +156,10 @@ public static class DependencyInjection
         services.AddScoped<IAuditLogService, AuditLogService>();
         services.AddScoped<IAdminService, AdminService>();
         services.AddScoped<ISubscriptionService, SubscriptionService>();
+        services.AddScoped<IPaymentGateway, Pragma.Infrastructure.Payments.SandboxPaymentGateway>();
+        services.AddScoped<IProCheckoutService, ProCheckoutService>();
+        services.AddSingleton<IReceiptPdfGenerator, QuestPdfReceiptGenerator>();
+        services.AddScoped<IProExpiryReminder, ProExpiryReminder>();
         services.AddScoped<IAccountService, AccountService>();
 
         services.AddScoped<JitsiLiveRoomProvider>();

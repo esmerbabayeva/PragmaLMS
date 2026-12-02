@@ -51,6 +51,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public DbSet<FinalSubmission> FinalSubmissions => Set<FinalSubmission>();
     public DbSet<LiveSession> LiveSessions => Set<LiveSession>();
     public DbSet<QuizSession> QuizSessions => Set<QuizSession>();
+    public DbSet<ProPayment> ProPayments => Set<ProPayment>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -467,6 +468,21 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
         builder.Entity<FinalSubmission>().HasQueryFilter(e => !e.IsDeleted);
         builder.Entity<LiveSession>().HasQueryFilter(e => !e.IsDeleted);
         builder.Entity<QuizSession>().HasQueryFilter(e => !e.IsDeleted);
+        builder.Entity<ProPayment>().HasQueryFilter(e => !e.IsDeleted);
+
+        builder.Entity<ProPayment>(entity =>
+        {
+            entity.Property(p => p.Amount).HasPrecision(18, 2);
+            entity.Property(p => p.Currency).HasMaxLength(3).IsRequired();
+            entity.Property(p => p.Provider).HasMaxLength(50).IsRequired();
+            entity.Property(p => p.CardBrand).HasMaxLength(20);
+            entity.Property(p => p.CardLast4).HasMaxLength(4);
+            entity.Property(p => p.FailureCode).HasMaxLength(50);
+            entity.Property(p => p.FailureMessage).HasMaxLength(300);
+            entity.Property(p => p.ReceiptNumber).HasMaxLength(32);
+            entity.HasIndex(p => p.ReceiptNumber).IsUnique().HasFilter("[ReceiptNumber] IS NOT NULL");
+            entity.HasIndex(p => new { p.UserId, p.Status, p.CreatedAtUtc });
+        });
 
         builder.Entity<QuizAttemptAnswer>(entity =>
         {

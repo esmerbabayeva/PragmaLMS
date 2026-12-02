@@ -52,6 +52,7 @@ public abstract class BaseApiController : ControllerBase
             ErrorType.Unauthorized => Unauthorized(problemDetails),
             ErrorType.Forbidden => StatusCode(StatusCodes.Status403Forbidden, problemDetails),
             ErrorType.TooManyRequests => StatusCode(StatusCodes.Status429TooManyRequests, problemDetails),
+            ErrorType.PaymentRequired => StatusCode(StatusCodes.Status402PaymentRequired, problemDetails),
             _ => BadRequest(problemDetails)
         };
     }

@@ -12,6 +12,5 @@ public record SubscriptionStatusDto(
 public interface ISubscriptionService
 {
     Task<Result<SubscriptionStatusDto>> GetStatusAsync(Guid userId, CancellationToken ct = default);
-    Task<Result<SubscriptionStatusDto>> UpgradeToProAsync(Guid userId, CancellationToken ct = default);
     Task<Result<SubscriptionStatusDto>> CancelSubscriptionAsync(Guid userId, CancellationToken ct = default);
 }
