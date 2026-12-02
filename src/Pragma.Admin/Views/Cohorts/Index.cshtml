@@ -51,7 +51,7 @@
 <!-- Kohortlar Cədvəli -->
 <div class="card shadow-sm overflow-hidden">
     <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0 text-nowrap">
+        <table class="table table-hover align-middle mb-0">
             <thead class="table-light text-uppercase font-monospace" style="font-size: 11px;">
                 <tr>
                     <th class="ps-4">Kohort Adı</th>
@@ -78,7 +78,7 @@
                     @foreach (var cohort in Model.Cohorts.Items)
                     {
                         <tr>
-                            <td class="ps-4">
+                            <td class="ps-4 cell-wrap">
                                 <a asp-action="Details" asp-route-id="@cohort.Id" class="fw-bold text-decoration-none text-dark">
                                     @cohort.Name
                                 </a>
@@ -86,13 +86,13 @@
                                     Saat: @cohort.CompletedHours / @cohort.TotalHours saat
                                 </div>
                             </td>
-                            <td>
+                            <td class="cell-wrap">
                                 <span class="fw-semibold text-secondary">@cohort.CourseTitle</span>
                             </td>
                             <td>
                                 <span>@(string.IsNullOrEmpty(cohort.TeacherFullName) ? "Təyin edilməyib" : cohort.TeacherFullName)</span>
                             </td>
-                            <td class="small font-monospace">
+                            <td class="small font-monospace text-nowrap">
                                 @cohort.StartDate.ToString("dd.MM.yyyy")
                             </td>
                             <td class="text-center">

@@ -25,14 +25,18 @@
             color: #1e293b;
         }
         .sidebar {
+            --bs-offcanvas-width: 260px;
             width: 260px;
-            min-height: 100vh;
+            height: 100vh;
+            overflow-y: auto;
             background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
             color: #e2e8f0;
             position: fixed;
             top: 0;
             left: 0;
-            z-index: 100;
+            z-index: 1045;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(148, 163, 184, 0.3) transparent;
         }
         .sidebar .nav-link {
             color: #94a3b8;
@@ -65,20 +69,67 @@
             flex-direction: column;
         }
         @@media (max-width: 991.98px) {
-            .sidebar {
-                position: static;
-                width: 100%;
-                min-height: auto;
-            }
             .main-content {
                 margin-left: 0;
                 max-width: 100%;
+            }
+            main.p-4 {
+                padding: 1rem !important;
             }
         }
         .table-responsive {
             overflow-x: auto;
             -webkit-overflow-scrolling: touch;
             width: 100%;
+        }
+        .table > :not(caption) > * > * {
+            padding: 0.7rem 0.6rem;
+        }
+        .table thead th {
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.03em;
+            text-transform: uppercase;
+            color: #64748b;
+            white-space: nowrap;
+        }
+        @@media (min-width: 768px) {
+            .table-responsive .table:not(.no-sticky-actions) > thead > tr > th:last-child,
+            .table-responsive .table:not(.no-sticky-actions) > tbody > tr > td:last-child:not([colspan]) {
+                position: sticky;
+                right: 0;
+                z-index: 1;
+                background-color: #ffffff;
+                box-shadow: -8px 0 12px -10px rgba(15, 23, 42, 0.25);
+                white-space: nowrap;
+            }
+            .table-responsive .table:not(.no-sticky-actions) > thead > tr > th:last-child {
+                background-color: var(--bs-table-bg, #f8f9fa);
+            }
+            .table-responsive .table-hover:not(.no-sticky-actions) > tbody > tr:hover > td:last-child {
+                background-color: #f5f7fa;
+            }
+        }
+        .cell-wrap {
+            white-space: normal !important;
+            min-width: 180px;
+            max-width: 320px;
+        }
+        .min-w-0 {
+            min-width: 0;
+        }
+        @@media (min-width: 576px) {
+            .w-sm-auto {
+                width: auto !important;
+            }
+        }
+        .page-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: #0f172a;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
         .table .badge {
             white-space: nowrap;
@@ -125,8 +176,8 @@
     @if (User.Identity?.IsAuthenticated == true)
     {
         <!-- SOL MENYU (SIDEBAR) -->
-        <aside class="sidebar">
-            <div class="p-3 border-bottom border-secondary border-opacity-25 d-flex align-items-center gap-2.5">
+        <aside class="sidebar offcanvas-lg offcanvas-start" id="adminSidebar" tabindex="-1" aria-label="Admin menyusu">
+            <div class="p-3 border-bottom border-secondary border-opacity-25 d-flex align-items-center gap-2">
                 <div class="rounded-3 p-1 d-flex align-items-center justify-content-center shadow-sm" style="width: 40px; height: 40px; background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.3);">
                     <img src="/images/logo-small.png" alt="Pragma LMS" style="width: 100%; height: 100%; object-fit: contain;" />
                 </div>
@@ -137,6 +188,7 @@
                     </div>
                     <small class="text-secondary" style="font-size: 11px;">Admin İdarəetmə Paneli</small>
                 </div>
+                <button type="button" class="btn-close btn-close-white ms-auto d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#adminSidebar" aria-label="Menyunu bağla"></button>
             </div>
 
             <div class="py-3">
@@ -187,10 +239,11 @@
         <div class="main-content">
             <!-- ÜST PANEL (TOPBAR) -->
             <header class="topbar">
-                <div class="d-flex align-items-center gap-2">
-                    <span class="badge bg-primary bg-opacity-10 text-primary fw-semibold px-2.5 py-1.5 rounded-pill font-monospace" style="font-size: 11px;">
-                        .NET 10 Onion Architecture
-                    </span>
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                    <button type="button" class="btn btn-light border btn-sm d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#adminSidebar" aria-controls="adminSidebar" aria-label="Menyunu aç">
+                        <i class="fa-solid fa-bars"></i>
+                    </button>
+                    <span class="page-title">@ViewData["Title"]</span>
                 </div>
 
                 <div class="d-flex align-items-center gap-3">

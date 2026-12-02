@@ -69,7 +69,6 @@
             <thead class="table-light text-uppercase font-monospace" style="font-size: 11px;">
                 <tr>
                     <th class="ps-4">İstifadəçi</th>
-                    <th>Email</th>
                     <th>Rollar</th>
                     <th>Pro</th>
                     @if (isTeacherView)
@@ -79,9 +78,9 @@
                     }
                     else
                     {
-                        <th class="text-center">Müəllim yükü</th>
+                        <th class="text-center d-none d-xl-table-cell">Müəllim yükü</th>
                     }
-                    <th>Qeydiyyat</th>
+                    <th class="d-none d-xxl-table-cell">Qeydiyyat</th>
                     <th class="text-center">Status</th>
                     <th class="text-end pe-4">Əməliyyatlar</th>
                 </tr>
@@ -90,7 +89,7 @@
                 @if (Model.Users.Items.Count == 0)
                 {
                     <tr>
-                        <td colspan="@(isTeacherView ? 9 : 8)" class="text-center py-5 text-muted">
+                        <td colspan="@(isTeacherView ? 8 : 7)" class="text-center py-5 text-muted">
                             <i class="fa-solid fa-users fa-2xl mb-3 opacity-50"></i>
                             <p class="small mb-0">Heç bir istifadəçi tapılmadı.</p>
                         </td>
@@ -107,10 +106,12 @@
                                     <div class="bg-primary bg-opacity-10 text-primary rounded-circle d-flex align-items-center justify-content-center fw-bold font-monospace flex-shrink-0" style="width: 32px; height: 32px; font-size: 12px;">
                                         @(user.FullName.Length > 0 ? user.FullName.Substring(0, 1).ToUpper() : "U")
                                     </div>
-                                    <span class="fw-bold text-nowrap">@user.FullName</span>
+                                    <span class="d-flex flex-column min-w-0">
+                                        <span class="fw-bold text-nowrap">@user.FullName</span>
+                                        <span class="text-muted font-monospace text-nowrap" style="font-size: 11px;">@user.Email</span>
+                                    </span>
                                 </a>
                             </td>
-                            <td class="font-monospace small text-nowrap">@user.Email</td>
                             <td>
                                 <div class="d-flex flex-wrap gap-1">
                                     @foreach (var r in user.Roles)
@@ -157,7 +158,7 @@
                             }
                             else
                             {
-                                <td class="text-center small text-nowrap">
+                                <td class="text-center small text-nowrap d-none d-xl-table-cell">
                                     @if (isStaff)
                                     {
                                         <span class="badge bg-light text-dark border font-monospace">@user.CohortCount kohort · @user.CourseCount kurs</span>
@@ -168,7 +169,7 @@
                                     }
                                 </td>
                             }
-                            <td class="small font-monospace text-nowrap">@user.CreatedAtUtc.ToString("dd.MM.yyyy")</td>
+                            <td class="small font-monospace text-nowrap d-none d-xxl-table-cell">@user.CreatedAtUtc.ToString("dd.MM.yyyy")</td>
                             <td class="text-center">
                                 @if (user.IsLockedOut)
                                 {
