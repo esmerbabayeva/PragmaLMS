@@ -1230,6 +1230,7 @@
                                             <div class="min-w-0">
                                                 <div class="font-semibold text-neutral-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition inline-flex items-center gap-1.5">
                                                     <span class="truncate" x-text="entry.fullName || 'Tələbə'">Ad Soyad</span>
+                                                    <span x-show="entry.isPro" class="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 inline-flex items-center gap-1 shrink-0"><svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-crown"></use></svg><span>PRO</span></span>
                                                     <span class="text-[10px] opacity-0 group-hover:opacity-100 transition">↗</span>
                                                 </div>
                                             </div>
@@ -3459,26 +3460,79 @@
                                     <p class="text-xs text-neutral-600 dark:text-neutral-400" x-text="t('pro_short_desc')"></p>
                                 </template>
 
-                                <ul class="space-y-2 text-xs text-neutral-700 dark:text-neutral-300">
-                                    <li class="flex items-center gap-2"><span class="text-emerald-500 inline-flex shrink-0" aria-hidden="true"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-check"></use></svg></span><span x-text="t('set_pro_benefit_1')"></span></li>
-                                    <li class="flex items-center gap-2"><span class="text-emerald-500 inline-flex shrink-0" aria-hidden="true"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-check"></use></svg></span><span x-text="t('set_pro_benefit_2')"></span></li>
-                                    <li class="flex items-center gap-2"><span class="text-emerald-500 inline-flex shrink-0" aria-hidden="true"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-check"></use></svg></span><span x-text="t('set_pro_benefit_3')"></span></li>
+                                <ul class="grid sm:grid-cols-2 gap-x-4 gap-y-2 text-xs text-neutral-700 dark:text-neutral-300">
+                                    <template x-for="key in proBenefitKeys" :key="key">
+                                        <li class="flex items-start gap-2"><span class="text-emerald-500 inline-flex shrink-0 mt-0.5" aria-hidden="true"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-check"></use></svg></span><span x-text="t(key)"></span></li>
+                                    </template>
                                 </ul>
 
-                                <div class="pt-2">
-                                    <template x-if="!isPro && allowDemoUpgrade">
-                                        <button type="button" @click="upgradeToPro()" :disabled="proLoading" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs transition cursor-pointer">
-                                            <span x-show="!proLoading" x-text="t('btn_activate_pro')">Pro-nu Aktivləşdir</span>
-                                            <span x-show="proLoading" x-text="t('lbl_activating')">Aktivləşdirilir...</span>
-                                        </button>
+                                <template x-if="allowDemoUpgrade">
+                                    <div class="grid sm:grid-cols-2 gap-3">
+                                        <template x-for="plan in proPlans" :key="plan.code">
+                                            <div class="relative rounded-xl border p-4 flex flex-col gap-3"
+                                                 :class="plan.code === 'yearly' ? 'border-amber-400 dark:border-amber-600 bg-amber-50/50 dark:bg-amber-950/20' : 'border-neutral-200 dark:border-neutral-800'">
+                                                <span x-show="plan.savingsPercent > 0" class="absolute -top-2.5 right-3 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-slate-950" x-text="t('pay_save_percent').replace('{0}', plan.savingsPercent)"></span>
+                                                <div>
+                                                    <p class="text-xs font-semibold text-neutral-500 dark:text-neutral-400" x-text="t('pay_plan_' + plan.code)"></p>
+                                                    <p class="mt-1 text-2xl font-bold text-neutral-900 dark:text-white tabular-nums">
+                                                        <span x-text="formatMoney(plan.price, plan.currency)"></span>
+                                                        <span class="text-xs font-medium text-neutral-500" x-text="t('pay_per_' + plan.code)"></span>
+                                                    </p>
+                                                    <p x-show="plan.code === 'yearly'" class="text-[11px] text-neutral-500 dark:text-neutral-400 tabular-nums" x-text="t('pay_monthly_equivalent').replace('{0}', formatMoney(plan.monthlyEquivalent, plan.currency))"></p>
+                                                </div>
+                                                <button type="button" @click="openProCheckout(plan.code)"
+                                                        class="mt-auto w-full py-2.5 rounded-xl font-bold text-xs transition cursor-pointer"
+                                                        :class="plan.code === 'yearly' ? 'bg-amber-500 hover:bg-amber-600 text-slate-950' : 'bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200'"
+                                                        x-text="isPro ? t('pay_btn_extend') : t('pay_btn_choose')"></button>
+                                            </div>
+                                        </template>
+                                        <template x-if="!proPlans.length">
+                                            <div class="sm:col-span-2 h-28 rounded-xl bg-neutral-100 dark:bg-neutral-800/60 animate-pulse"></div>
+                                        </template>
+                                    </div>
+                                </template>
+                                <template x-if="!isPro && !allowDemoUpgrade">
+                                    <div class="p-3.5 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/60 dark:bg-amber-950/20 text-xs font-medium text-amber-800 dark:text-amber-300" x-text="t('pro_contact_admin')"></div>
+                                </template>
+                                <template x-if="isPro">
+                                    <div class="pt-1">
+                                        <button type="button" @click="cancelProSubscription()" :disabled="proLoading" class="px-4 py-2 rounded-xl border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-semibold transition cursor-pointer" x-text="t('btn_cancel_pro')"></button>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <div class="bg-white dark:bg-[#161618] border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-xs space-y-4">
+                                <h3 class="text-sm font-bold text-neutral-900 dark:text-white" x-text="t('pay_history_title')"></h3>
+                                <template x-if="proHistoryLoading && !proPaymentHistory.length">
+                                    <div class="space-y-2"><div class="h-10 rounded-lg bg-neutral-100 dark:bg-neutral-800/60 animate-pulse"></div><div class="h-10 rounded-lg bg-neutral-100 dark:bg-neutral-800/60 animate-pulse"></div></div>
+                                </template>
+                                <template x-if="!proHistoryLoading && !proPaymentHistory.length">
+                                    <p class="text-xs text-neutral-500 dark:text-neutral-400" x-text="t('pay_history_empty')"></p>
+                                </template>
+                                <ul x-show="proPaymentHistory.length" class="divide-y divide-neutral-100 dark:divide-neutral-800 text-xs">
+                                    <template x-for="p in proPaymentHistory" :key="p.paymentId">
+                                        <li class="py-2.5 flex flex-wrap items-center justify-between gap-2">
+                                            <div class="min-w-0">
+                                                <p class="font-semibold text-neutral-900 dark:text-white">
+                                                    <span x-text="'Pro · ' + t('pay_plan_' + p.plan)"></span>
+                                                    <span class="ml-1 font-normal text-neutral-500 dark:text-neutral-400" x-text="formatProfileMemberDate(p.paidAtUtc || p.createdAtUtc)"></span>
+                                                </p>
+                                                <p class="text-neutral-500 dark:text-neutral-400 font-code text-[11px]">
+                                                    <span x-text="(p.cardBrand || '') + ' •••• ' + (p.cardLast4 || '----')"></span>
+                                                    <span x-show="p.receiptNumber" x-text="' · ' + p.receiptNumber"></span>
+                                                </p>
+                                            </div>
+                                            <div class="flex items-center gap-2">
+                                                <span class="font-semibold tabular-nums text-neutral-900 dark:text-white" x-text="formatMoney(p.amount, p.currency)"></span>
+                                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                                                      :class="p.status === 'Succeeded' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'"
+                                                      x-text="p.status === 'Succeeded' ? t('pay_status_paid') : t('pay_status_failed')"></span>
+                                                <button x-show="p.status === 'Succeeded'" type="button" @click="downloadProReceipt(p)" :aria-label="t('pay_btn_receipt')" :title="t('pay_btn_receipt')"
+                                                        class="px-2 py-1 rounded-lg border border-neutral-200 dark:border-neutral-700 text-[11px] font-semibold text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer">PDF</button>
+                                            </div>
+                                        </li>
                                     </template>
-                                    <template x-if="!isPro && !allowDemoUpgrade">
-                                        <div class="p-3.5 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/60 dark:bg-amber-950/20 text-xs font-medium text-amber-800 dark:text-amber-300" x-text="t('pro_contact_admin')"></div>
-                                    </template>
-                                    <template x-if="isPro">
-                                        <button type="button" @click="cancelProSubscription()" :disabled="proLoading" class="px-5 py-2.5 rounded-xl border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-semibold transition cursor-pointer" x-text="t('btn_cancel_pro')"></button>
-                                    </template>
-                                </div>
+                                </ul>
                             </div>
                         </div>
 
@@ -4947,6 +5001,163 @@
         </div>
     </div>
 
+    <!-- PRO ÖDƏNİŞ MODALI (SANDBOX CHECKOUT) -->
+    <div x-show="checkout.open" x-cloak class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 dark:bg-black/80 backdrop-blur-sm"
+         @keydown.escape.window="checkout.open && closeProCheckout()">
+        <div role="dialog" aria-modal="true" aria-labelledby="proCheckoutTitle" @click.outside="closeProCheckout()"
+             class="bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-2xl max-w-md w-full max-h-[92vh] overflow-y-auto shadow-2xl text-neutral-900 dark:text-white">
+            <div class="flex items-center justify-between px-5 pt-5">
+                <h3 id="proCheckoutTitle" class="text-base font-bold flex items-center gap-2">
+                    <span class="text-amber-500 inline-flex" aria-hidden="true"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><use href="#icon-crown"></use></svg></span>
+                    <span x-text="checkout.step === 'success' ? t('pay_success_title') : t('pay_title')"></span>
+                </h3>
+                <button type="button" @click="closeProCheckout()" :disabled="checkout.loading" :aria-label="t('title_close')" class="p-1.5 rounded-lg text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
+                </button>
+            </div>
+
+            <ol x-show="checkout.step !== 'success'" class="flex items-center gap-2 px-5 pt-3 text-[11px] font-semibold text-neutral-400" aria-label="Checkout steps">
+                <template x-for="(s, i) in ['plan', 'card', '3ds']" :key="s">
+                    <li class="flex items-center gap-2">
+                        <span class="w-5 h-5 rounded-full flex items-center justify-center text-[10px]"
+                              :class="checkoutStepIndex() >= i ? 'bg-amber-500 text-slate-950' : 'bg-neutral-200 dark:bg-neutral-800'" x-text="i + 1"></span>
+                        <span :class="checkoutStepIndex() === i ? 'text-neutral-900 dark:text-white' : ''" x-text="t('pay_step_' + s)"></span>
+                        <span x-show="i < 2" class="w-4 h-px bg-neutral-300 dark:bg-neutral-700"></span>
+                    </li>
+                </template>
+            </ol>
+
+            <div class="p-5 space-y-4">
+                <div x-show="checkout.error" x-cloak role="alert" class="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 text-rose-700 dark:text-rose-300 text-xs font-semibold flex items-start gap-2">
+                    <span class="inline-flex shrink-0 mt-0.5" aria-hidden="true"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><use href="#icon-alert"></use></svg></span>
+                    <span x-text="checkout.error"></span>
+                </div>
+
+                <!-- Addım 1: plan -->
+                <template x-if="checkout.step === 'plan'">
+                    <div class="space-y-3">
+                        <template x-for="plan in proPlans" :key="plan.code">
+                            <label class="flex items-center gap-3 p-3.5 rounded-xl border cursor-pointer transition"
+                                   :class="checkout.plan === plan.code ? 'border-amber-500 ring-1 ring-amber-500 bg-amber-50/60 dark:bg-amber-950/20' : 'border-neutral-200 dark:border-neutral-800 hover:border-neutral-300 dark:hover:border-neutral-700'">
+                                <input type="radio" name="proPlan" class="accent-amber-500" :value="plan.code" x-model="checkout.plan">
+                                <span class="flex-1">
+                                    <span class="block text-sm font-semibold" x-text="t('pay_plan_' + plan.code)"></span>
+                                    <span class="block text-[11px] text-neutral-500 dark:text-neutral-400" x-text="plan.code === 'yearly' ? t('pay_monthly_equivalent').replace('{0}', formatMoney(plan.monthlyEquivalent, plan.currency)) : t('pay_billed_monthly')"></span>
+                                </span>
+                                <span class="text-right">
+                                    <span class="block text-sm font-bold tabular-nums" x-text="formatMoney(plan.price, plan.currency)"></span>
+                                    <span x-show="plan.savingsPercent > 0" class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400" x-text="t('pay_save_percent').replace('{0}', plan.savingsPercent)"></span>
+                                </span>
+                            </label>
+                        </template>
+                        <div class="rounded-xl bg-neutral-50 dark:bg-[#0d0d0e] border border-neutral-200 dark:border-neutral-800 p-3.5 text-xs space-y-1.5">
+                            <div class="flex justify-between"><span class="text-neutral-500" x-text="t('pay_summary_plan')"></span><span class="font-semibold" x-text="'Pragma LMS Pro · ' + t('pay_plan_' + checkout.plan)"></span></div>
+                            <div class="flex justify-between"><span class="text-neutral-500" x-text="t('pay_summary_access')"></span><span class="font-semibold" x-text="(selectedProPlan()?.durationDays || 0) + ' ' + t('lbl_days_unit')"></span></div>
+                            <div class="flex justify-between pt-1.5 border-t border-neutral-200 dark:border-neutral-800 text-sm"><span class="font-semibold" x-text="t('pay_summary_total')"></span><span class="font-bold tabular-nums" x-text="formatMoney(selectedProPlan()?.price, 'AZN')"></span></div>
+                            <p x-show="isPro" class="text-[11px] text-amber-700 dark:text-amber-400" x-text="t('pay_extend_note')"></p>
+                        </div>
+                        <button type="button" @click="startProCheckout()" :disabled="checkout.loading || !selectedProPlan()" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-slate-950 font-bold text-xs transition cursor-pointer"
+                                x-text="checkout.loading ? t('lbl_loading') : t('pay_btn_continue')"></button>
+                    </div>
+                </template>
+
+                <!-- Addım 2: kart -->
+                <template x-if="checkout.step === 'card'">
+                    <form @submit.prevent="submitProCardPayment()" class="space-y-3" autocomplete="off">
+                        <div class="p-3 rounded-xl border border-sky-200 dark:border-sky-800/60 bg-sky-50/70 dark:bg-sky-950/20 text-[11px] text-sky-800 dark:text-sky-300 space-y-1.5">
+                            <p class="font-semibold" x-text="t('pay_sandbox_notice')"></p>
+                            <div class="flex flex-wrap gap-1.5">
+                                <template x-for="tc in proTestCards" :key="tc.number">
+                                    <button type="button" @click="fillProTestCard(tc.number)" class="px-2 py-1 rounded-lg bg-white dark:bg-neutral-900 border border-sky-200 dark:border-sky-800 hover:border-sky-400 cursor-pointer whitespace-normal text-left">
+                                        <span class="font-code" x-text="tc.number"></span>
+                                        <span class="block text-[10px] text-neutral-500 dark:text-neutral-400" x-text="t(tc.labelKey)"></span>
+                                    </button>
+                                </template>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="proCardHolder" class="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1" x-text="t('pay_card_holder')"></label>
+                            <input id="proCardHolder" type="text" x-model="checkout.card.holder" maxlength="100" autocomplete="off" required
+                                   class="w-full px-3 py-2 text-xs rounded-xl border border-neutral-300 bg-neutral-50 dark:border-neutral-800 dark:bg-[#0d0d0e] focus:outline-none focus:border-amber-500 uppercase">
+                        </div>
+                        <div>
+                            <label for="proCardNumber" class="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1" x-text="t('pay_card_number')"></label>
+                            <div class="relative">
+                                <input id="proCardNumber" type="text" inputmode="numeric" autocomplete="off" required placeholder="0000 0000 0000 0000"
+                                       :value="checkout.card.number" @input="checkout.card.number = formatCardNumber($event.target.value); $event.target.value = checkout.card.number"
+                                       class="w-full px-3 py-2 pr-24 text-xs rounded-xl border border-neutral-300 bg-neutral-50 dark:border-neutral-800 dark:bg-[#0d0d0e] focus:outline-none focus:border-amber-500 font-code tabular-nums">
+                                <span x-show="proCardBrand()" class="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-bold px-2 py-0.5 rounded bg-neutral-200 dark:bg-neutral-800" x-text="proCardBrand()"></span>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label for="proCardExp" class="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1" x-text="t('pay_card_expiry')"></label>
+                                <input id="proCardExp" type="text" inputmode="numeric" autocomplete="off" required placeholder="MM/YY" maxlength="5"
+                                       :value="checkout.card.exp" @input="checkout.card.exp = formatCardExpiry($event.target.value); $event.target.value = checkout.card.exp"
+                                       class="w-full px-3 py-2 text-xs rounded-xl border border-neutral-300 bg-neutral-50 dark:border-neutral-800 dark:bg-[#0d0d0e] focus:outline-none focus:border-amber-500 font-code tabular-nums">
+                            </div>
+                            <div>
+                                <label for="proCardCvc" class="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">CVC</label>
+                                <input id="proCardCvc" type="password" inputmode="numeric" autocomplete="off" required placeholder="•••" maxlength="4"
+                                       :value="checkout.card.cvc" @input="checkout.card.cvc = $event.target.value.replace(/\D/g, '').slice(0, 4); $event.target.value = checkout.card.cvc"
+                                       class="w-full px-3 py-2 text-xs rounded-xl border border-neutral-300 bg-neutral-50 dark:border-neutral-800 dark:bg-[#0d0d0e] focus:outline-none focus:border-amber-500 font-code">
+                            </div>
+                        </div>
+                        <button type="submit" :disabled="checkout.loading" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-slate-950 font-bold text-xs transition cursor-pointer flex items-center justify-center gap-2">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-lock"></use></svg>
+                            <span x-text="checkout.loading ? t('pay_processing') : t('pay_btn_pay').replace('{0}', formatMoney(checkout.payment?.amount, checkout.payment?.currency))"></span>
+                        </button>
+                        <div class="flex items-center justify-between text-[11px] text-neutral-500 dark:text-neutral-400">
+                            <button type="button" @click="checkout.step = 'plan'; checkout.error = ''" :disabled="checkout.loading" class="hover:underline cursor-pointer" x-text="'← ' + t('pay_btn_change_plan')"></button>
+                            <span class="flex items-center gap-1"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-shield"></use></svg><span x-text="t('pay_secure_note')"></span></span>
+                        </div>
+                    </form>
+                </template>
+
+                <!-- Addım 3: 3D Secure -->
+                <template x-if="checkout.step === '3ds'">
+                    <form @submit.prevent="confirmProThreeDs()" class="space-y-3">
+                        <div class="rounded-xl border border-neutral-200 dark:border-neutral-800 p-4 text-center space-y-1">
+                            <p class="text-[11px] font-semibold uppercase tracking-wider text-neutral-500" x-text="t('pay_3ds_bank')"></p>
+                            <p class="text-sm font-semibold" x-text="t('pay_3ds_title')"></p>
+                            <p class="text-xs text-neutral-500 dark:text-neutral-400" x-text="t('pay_3ds_desc').replace('{0}', formatMoney(checkout.payment?.amount, checkout.payment?.currency)).replace('{1}', (checkout.payment?.cardBrand || '') + ' •••• ' + (checkout.payment?.cardLast4 || ''))"></p>
+                        </div>
+                        <div>
+                            <label for="proOtp" class="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1" x-text="t('pay_3ds_code')"></label>
+                            <input id="proOtp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required
+                                   :value="checkout.otp" @input="checkout.otp = $event.target.value.replace(/\D/g, '').slice(0, 6); $event.target.value = checkout.otp"
+                                   class="w-full px-3 py-2.5 text-center text-lg tracking-[0.5em] rounded-xl border border-neutral-300 bg-neutral-50 dark:border-neutral-800 dark:bg-[#0d0d0e] focus:outline-none focus:border-amber-500 font-code">
+                            <p class="mt-1 text-[11px] text-sky-700 dark:text-sky-400" x-text="t('pay_3ds_hint')"></p>
+                        </div>
+                        <button type="submit" :disabled="checkout.loading || checkout.otp.length !== 6" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-slate-950 font-bold text-xs transition cursor-pointer"
+                                x-text="checkout.loading ? t('pay_processing') : t('pay_3ds_confirm')"></button>
+                    </form>
+                </template>
+
+                <!-- Addım 4: qəbz -->
+                <template x-if="checkout.step === 'success'">
+                    <div class="space-y-4 text-center">
+                        <div class="w-14 h-14 mx-auto rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                            <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-check"></use></svg>
+                        </div>
+                        <p class="text-xs text-neutral-600 dark:text-neutral-400" x-text="t('pay_success_desc').replace('{0}', formatProfileMemberDate(checkout.payment?.subscription?.expiresAtUtc))"></p>
+                        <dl class="rounded-xl bg-neutral-50 dark:bg-[#0d0d0e] border border-neutral-200 dark:border-neutral-800 p-3.5 text-xs text-left space-y-1.5">
+                            <div class="flex justify-between"><dt class="text-neutral-500" x-text="t('pay_receipt_number')"></dt><dd class="font-code font-semibold" x-text="checkout.payment?.receiptNumber"></dd></div>
+                            <div class="flex justify-between"><dt class="text-neutral-500" x-text="t('pay_summary_plan')"></dt><dd class="font-semibold" x-text="'Pro · ' + t('pay_plan_' + (checkout.payment?.plan || 'monthly'))"></dd></div>
+                            <div class="flex justify-between"><dt class="text-neutral-500" x-text="t('pay_receipt_card')"></dt><dd class="font-code" x-text="(checkout.payment?.cardBrand || '') + ' •••• ' + (checkout.payment?.cardLast4 || '')"></dd></div>
+                            <div class="flex justify-between pt-1.5 border-t border-neutral-200 dark:border-neutral-800"><dt class="font-semibold" x-text="t('pay_receipt_paid')"></dt><dd class="font-bold tabular-nums" x-text="formatMoney(checkout.payment?.amount, checkout.payment?.currency)"></dd></div>
+                        </dl>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" @click="downloadProReceipt(checkout.payment)" class="py-2.5 rounded-xl border border-neutral-300 dark:border-neutral-700 font-semibold text-xs hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer" x-text="t('pay_btn_receipt')"></button>
+                            <button type="button" @click="closeProCheckout()" class="py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:text-neutral-900 font-bold text-xs transition cursor-pointer" x-text="t('pay_btn_done')"></button>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </div>
+    </div>
+
     <!-- ========================================================= -->
     <!-- 4. DAXİL OL MODALI (LOGIN MODAL) -->
     <!-- ========================================================= -->
@@ -5868,6 +6079,17 @@
                 proDaysRemaining: 0,
                 showProModal: false,
                 proLoading: false,
+                proPlans: [],
+                proPaymentHistory: [],
+                proHistoryLoading: false,
+                proBenefitKeys: ['pay_benefit_courses', 'pay_benefit_active', 'pay_benefit_ai', 'pay_benefit_qa', 'pay_benefit_badge', 'pay_benefit_receipts', 'pay_benefit_reminder'],
+                proTestCards: [
+                    { number: '4242 4242 4242 4242', labelKey: 'pay_tc_success' },
+                    { number: '4000 0000 0000 3220', labelKey: 'pay_tc_3ds' },
+                    { number: '4000 0000 0000 0002', labelKey: 'pay_tc_declined' },
+                    { number: '4000 0000 0000 9995', labelKey: 'pay_tc_funds' }
+                ],
+                checkout: { open: false, step: 'plan', plan: 'yearly', payment: null, loading: false, error: '', otp: '', card: { holder: '', number: '', exp: '', cvc: '' } },
                 enrollmentLimits: { isPro: false, activeCourseCount: 0, maxActiveCourses: 2, remainingActiveSlots: 2 },
                 aiQuota: { isUnlimited: false, dailyLimit: 10, usedToday: 0, remainingToday: 10 },
                 notificationsOpen: false,
@@ -9438,6 +9660,7 @@
                     const validTabs = this.visibleSettingsTabs.map(t => t.id);
                     const normalized = validTabs.includes(tab) ? tab : 'profile';
                     this.accountTab = normalized;
+                    if (normalized === 'membership') this.loadMembershipData();
                     if (!skipHash) {
                         const targetHash = `#settings/${normalized}`;
                         if (window.location.hash !== targetHash) {
@@ -10741,47 +10964,203 @@
                     } catch (_) {}
                 },
 
-                async upgradeToPro() {
+                formatMoney(amount, currency = 'AZN') {
+                    const value = Number(amount || 0).toFixed(2);
+                    return currency === 'AZN' ? `${value} ₼` : `${value} ${currency}`;
+                },
+
+                selectedProPlan() {
+                    return this.proPlans.find(p => p.code === this.checkout.plan) || null;
+                },
+
+                checkoutStepIndex() {
+                    return { plan: 0, card: 1, '3ds': 2 }[this.checkout.step] ?? 3;
+                },
+
+                async loadProPlans() {
+                    if (this.proPlans.length) return;
+                    try {
+                        const res = await fetch('/api/subscription/plans');
+                        if (res.ok) this.proPlans = await res.json();
+                    } catch (_) {}
+                },
+
+                async loadProPaymentHistory() {
+                    if (!this.token) return;
+                    this.proHistoryLoading = true;
+                    try {
+                        const res = await this.apiFetch('/api/subscription/payments?pageSize=20');
+                        if (res.ok) this.proPaymentHistory = (await res.json()).items || [];
+                    } catch (_) {
+                    } finally {
+                        this.proHistoryLoading = false;
+                    }
+                },
+
+                async loadMembershipData() {
+                    await Promise.all([this.loadProPlans(), this.loadProPaymentHistory()]);
+                },
+
+                async openProCheckout(plan = 'yearly') {
                     if (!this.token) {
                         this.showLoginModal = true;
                         return;
                     }
-                    this.proLoading = true;
+                    if (!this.allowDemoUpgrade) {
+                        this.showToast(this.t('pro_contact_admin'), 'error');
+                        return;
+                    }
+                    this.checkout = {
+                        open: true, step: 'plan', plan, payment: null, loading: false, error: '', otp: '',
+                        card: { holder: '', number: '', exp: '', cvc: '' }
+                    };
+                    await this.loadProPlans();
+                },
+
+                closeProCheckout() {
+                    if (this.checkout.loading) return;
+                    this.checkout.open = false;
+                    this.checkout.card = { holder: '', number: '', exp: '', cvc: '' };
+                    this.checkout.otp = '';
+                },
+
+                formatCardNumber(value) {
+                    return String(value || '').replace(/\D/g, '').slice(0, 19).replace(/(\d{4})(?=\d)/g, '$1 ');
+                },
+
+                formatCardExpiry(value) {
+                    const digits = String(value || '').replace(/\D/g, '').slice(0, 4);
+                    return digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits;
+                },
+
+                proCardBrand() {
+                    const d = this.checkout.card.number.replace(/\D/g, '');
+                    if (d.startsWith('4')) return 'Visa';
+                    if (/^5[1-5]/.test(d) || /^2(2[2-9]|[3-6]\d|7[01]|720)/.test(d)) return 'Mastercard';
+                    return '';
+                },
+
+                fillProTestCard(number) {
+                    const nextYear = String((new Date().getFullYear() + 2) % 100).padStart(2, '0');
+                    this.checkout.card = {
+                        holder: this.checkout.card.holder || `${this.profileForm?.firstName || ''} ${this.profileForm?.lastName || ''}`.trim().toUpperCase() || 'TEST STUDENT',
+                        number,
+                        exp: `12/${nextYear}`,
+                        cvc: '123'
+                    };
+                    this.checkout.error = '';
+                },
+
+                async readCheckoutError(res) {
+                    const err = await res.json().catch(() => ({}));
+                    if (res.status === 402) {
+                        if (this.checkout.step === '3ds') this.checkout.step = 'card';
+                        const left = typeof err.remainingAttempts === 'number' ? ' ' + this.t('pay_attempts_left').replace('{0}', err.remainingAttempts) : '';
+                        return (err.detail || this.t('pay_declined')) + left;
+                    }
+                    if (res.status === 409 && err.title === 'Payment.Expired') {
+                        this.checkout.step = 'plan';
+                        this.checkout.payment = null;
+                    }
+                    return err.detail || err.title || `HTTP ${res.status}`;
+                },
+
+                async postCheckout(url, body) {
+                    this.checkout.loading = true;
+                    this.checkout.error = '';
                     try {
-                        const res = await fetch('/api/subscription/upgrade', {
+                        const res = await this.apiFetch(url, {
                             method: 'POST',
-                            headers: {
-                                'Authorization': `Bearer ${this.token}`,
-                                'Content-Type': 'application/json'
-                            }
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(body)
                         });
-                        if (res.ok) {
-                            const data = await res.json();
-                            this.isPro = data.isPro || true;
-                            this.proExpiresAt = data.expiresAtUtc;
-                            this.proDaysRemaining = data.daysRemaining;
-                            localStorage.setItem('pragma-is-pro', 'true');
-                            if (typeof confetti === 'function') {
-                                confetti({ particleCount: 150, spread: 100, origin: { y: 0.6 } });
-                            }
-                            this.showToast(this.t('toast_pro_success'), 'success');
-                            this.showProModal = false;
-                            await this.checkSubscriptionStatus();
-                            await this.loadCourses();
-                        } else if (res.status === 401) {
-                            this.showProModal = false;
+                        if (res.ok) return await res.json();
+                        if (res.status === 401) {
+                            this.checkout.open = false;
                             this.showLoginModal = true;
-                            this.showToast('Sessiya bitib, zəhmət olmasa yenidən daxil olun.', 'error');
-                        } else {
-                            const err = await res.json().catch(() => ({}));
-                            this.showToast(err.detail || err.title || `Pro abunəlik aktivləşdirilə bilmədi (HTTP ${res.status}).`, 'error');
+                            return null;
                         }
+                        this.checkout.error = await this.readCheckoutError(res);
                     } catch (e) {
                         console.error(e);
-                        this.showToast('Şəbəkə xətası.', 'error');
+                        this.checkout.error = this.t('pay_network_error');
                     } finally {
-                        this.proLoading = false;
+                        this.checkout.loading = false;
                     }
+                    return null;
+                },
+
+                async startProCheckout() {
+                    const data = await this.postCheckout('/api/subscription/checkout', { plan: this.checkout.plan });
+                    if (!data) return;
+                    this.checkout.payment = data;
+                    this.checkout.step = 'card';
+                },
+
+                async submitProCardPayment() {
+                    const [mm, yy] = this.checkout.card.exp.split('/');
+                    const data = await this.postCheckout(`/api/subscription/checkout/${this.checkout.payment.paymentId}/pay`, {
+                        cardNumber: this.checkout.card.number,
+                        expMonth: parseInt(mm, 10) || 0,
+                        expYear: 2000 + (parseInt(yy, 10) || 0),
+                        cvc: this.checkout.card.cvc,
+                        holderName: this.checkout.card.holder.trim()
+                    });
+                    if (!data) return;
+                    this.checkout.card.cvc = '';
+                    this.checkout.payment = data;
+                    if (data.status === 'RequiresAction') {
+                        this.checkout.otp = '';
+                        this.checkout.step = '3ds';
+                        return;
+                    }
+                    await this.finishProCheckout(data);
+                },
+
+                async confirmProThreeDs() {
+                    const data = await this.postCheckout(`/api/subscription/checkout/${this.checkout.payment.paymentId}/confirm-3ds`, { code: this.checkout.otp });
+                    if (data) {
+                        await this.finishProCheckout(data);
+                        return;
+                    }
+                    this.checkout.otp = '';
+                },
+
+                async downloadProReceipt(payment) {
+                    if (!payment?.paymentId) return;
+                    try {
+                        const res = await this.apiFetch(`/api/subscription/payments/${payment.paymentId}/receipt`);
+                        if (!res.ok) {
+                            this.showToast(this.t('pay_receipt_error'), 'error');
+                            return;
+                        }
+                        const url = window.URL.createObjectURL(await res.blob());
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = `Pragma_Qebz_${payment.receiptNumber || payment.paymentId}.pdf`;
+                        document.body.appendChild(a);
+                        a.click();
+                        a.remove();
+                        window.URL.revokeObjectURL(url);
+                    } catch (_) {
+                        this.showToast(this.t('pay_receipt_error'), 'error');
+                    }
+                },
+
+                async finishProCheckout(data) {
+                    this.checkout.card = { holder: '', number: '', exp: '', cvc: '' };
+                    this.checkout.step = 'success';
+                    if (data.subscription) {
+                        this.isPro = true;
+                        this.proExpiresAt = data.subscription.expiresAtUtc;
+                        this.proDaysRemaining = data.subscription.daysRemaining;
+                        localStorage.setItem('pragma-is-pro', 'true');
+                    }
+                    if (typeof confetti === 'function') {
+                        confetti({ particleCount: 150, spread: 100, origin: { y: 0.6 } });
+                    }
+                    this.showToast(this.t('toast_pro_success'), 'success');
+                    await Promise.all([this.checkSubscriptionStatus(), this.loadCourses(), this.loadProPaymentHistory()]);
                 },
 
                 async cancelProSubscription() {
