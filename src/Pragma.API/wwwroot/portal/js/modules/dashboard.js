@@ -30,7 +30,7 @@
 
         async loadNotifications(pageNumber = 1, pageSize = 20) {
             try {
-                return await window.PragmaApi.get(`notifications?pageNumber=${pageNumber}&pageSize=${pageSize}`);
+                return await window.PragmaApi.get(`v1/notifications?page=${pageNumber}&pageSize=${pageSize}`);
             } catch (err) {
                 console.error('[Dashboard] Error loading notifications:', err);
                 return { items: [], totalCount: 0 };
@@ -39,7 +39,7 @@
 
         async getUnreadNotificationCount() {
             try {
-                const res = await window.PragmaApi.get('notifications/unread-count');
+                const res = await window.PragmaApi.get('v1/notifications/unread-count');
                 return typeof res === 'number' ? res : (res && res.count !== undefined ? res.count : 0);
             } catch (err) {
                 return 0;
@@ -48,7 +48,7 @@
 
         async markNotificationRead(id) {
             try {
-                return await window.PragmaApi.put(`notifications/${id}/read`, {});
+                return await window.PragmaApi.post(`v1/notifications/${id}/read`, {});
             } catch (err) {
                 console.error('[Dashboard] Error marking notification read:', err);
                 return false;
@@ -57,7 +57,7 @@
 
         async markAllNotificationsRead() {
             try {
-                return await window.PragmaApi.put('notifications/read-all', {});
+                return await window.PragmaApi.post('v1/notifications/read-all', {});
             } catch (err) {
                 console.error('[Dashboard] Error marking all notifications read:', err);
                 return false;

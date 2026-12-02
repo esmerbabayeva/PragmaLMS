@@ -1516,6 +1516,256 @@
         ]
       }
     },
+    "/api/v1/account/set-password": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetInitialPasswordRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetInitialPasswordRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetInitialPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangePasswordResultDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangePasswordResultDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangePasswordResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Giriş qadağandır (İstifadəçinin tələb olunan rolu və ya resurs mülkiyyəti hüququ çatmır)."
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/account/set-password": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "parameters": [
+          {
+            "name": "api-version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Version",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetInitialPasswordRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetInitialPasswordRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetInitialPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangePasswordResultDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangePasswordResultDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangePasswordResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Giriş qadağandır (İstifadəçinin tələb olunan rolu və ya resurs mülkiyyəti hüququ çatmır)."
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/v1/account/preferences": {
       "get": {
         "tags": [
@@ -3757,6 +4007,62 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PagedResultOfAuditLogDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autentifikasiya tələb olunur (Token daxil edilməyib, etibarsızdır və ya vaxtı bitib)."
+          },
+          "403": {
+            "description": "Giriş qadağandır (İstifadəçinin tələb olunan rolu və ya resurs mülkiyyəti hüququ çatmır)."
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/ai/quota": {
+      "get": {
+        "tags": [
+          "AiMentor"
+        ],
+        "parameters": [
+          {
+            "name": "api-version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Version",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiQuotaDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiQuotaDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiQuotaDto"
                 }
               }
             }
@@ -9789,6 +10095,62 @@
                   "items": {
                     "$ref": "#/components/schemas/EnrollmentDto"
                   }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autentifikasiya tələb olunur (Token daxil edilməyib, etibarsızdır və ya vaxtı bitib)."
+          },
+          "403": {
+            "description": "Giriş qadağandır (İstifadəçinin tələb olunan rolu və ya resurs mülkiyyəti hüququ çatmır)."
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/enrollments/limits": {
+      "get": {
+        "tags": [
+          "Enrollments"
+        ],
+        "parameters": [
+          {
+            "name": "api-version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Version",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentLimitsDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentLimitsDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentLimitsDto"
                 }
               }
             }
@@ -16731,6 +17093,10 @@
           "isPendingInstructorApproval": {
             "type": "boolean",
             "default": false
+          },
+          "hasPassword": {
+            "type": "boolean",
+            "default": true
           }
         }
       },
@@ -17024,6 +17390,34 @@
           },
           "socraticHint": {
             "type": "string"
+          }
+        }
+      },
+      "AiQuotaDto": {
+        "required": [
+          "isUnlimited",
+          "dailyLimit",
+          "usedToday",
+          "remainingToday"
+        ],
+        "type": "object",
+        "properties": {
+          "isUnlimited": {
+            "type": "boolean"
+          },
+          "dailyLimit": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "usedToday": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "remainingToday": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
           }
         }
       },
@@ -19419,6 +19813,49 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "joinedCohortId": {
+            "type": "string",
+            "format": "uuid",
+            "default": null,
+            "nullable": true
+          },
+          "joinedCohortName": {
+            "type": "string",
+            "default": null,
+            "nullable": true
+          },
+          "noOpenCohort": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "EnrollmentLimitsDto": {
+        "required": [
+          "isPro",
+          "activeCourseCount",
+          "maxActiveCourses",
+          "remainingActiveSlots"
+        ],
+        "type": "object",
+        "properties": {
+          "isPro": {
+            "type": "boolean"
+          },
+          "activeCourseCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxActiveCourses": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "remainingActiveSlots": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
           }
         }
       },
@@ -19843,6 +20280,11 @@
           "badgesCount": {
             "type": "integer",
             "format": "int32"
+          },
+          "avatarUrl": {
+            "type": "string",
+            "default": null,
+            "nullable": true
           }
         }
       },
@@ -19958,6 +20400,11 @@
             "items": {
               "$ref": "#/components/schemas/LessonResourceDto"
             }
+          },
+          "lastPositionSeconds": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
           }
         }
       },
@@ -21788,6 +22235,26 @@
             "type": "boolean"
           },
           "warningMessage": {
+            "type": "string",
+            "default": null,
+            "nullable": true
+          }
+        }
+      },
+      "SetInitialPasswordRequest": {
+        "required": [
+          "newPassword",
+          "confirmNewPassword"
+        ],
+        "type": "object",
+        "properties": {
+          "newPassword": {
+            "type": "string"
+          },
+          "confirmNewPassword": {
+            "type": "string"
+          },
+          "currentRefreshToken": {
             "type": "string",
             "default": null,
             "nullable": true

@@ -36,7 +36,7 @@ public class GamificationService : IGamificationService
                 UserId = userId,
                 CurrentStreak = 1,
                 LongestStreak = 1,
-                TotalXp = 20,
+                TotalXp = 10,
                 LastActivityDateUtc = DateTime.UtcNow
             };
             _context.UserStreaks.Add(streak);
@@ -108,14 +108,14 @@ public class GamificationService : IGamificationService
                 {
                     UserId = userId,
                     BadgeCode = "FIRST_STEP",
-                    BadgeName = "İlk Addım 🚀",
+                    BadgeName = "İlk Addım",
                     Description = "Platformada ilk dərsinizi uğurla tamamladınız!",
                     IconName = "rocket-launch"
                 });
             }
         }
 
-        // 2. Nailiyyət: "STREAK_3" (3 gün ardıcıl öyrəndikdə 🔥)
+        // 2. Nailiyyət: "STREAK_3" (3 gün ardıcıl öyrəndikdə)
         if (!existingSet.Contains("STREAK_3"))
         {
             var streak = await _context.UserStreaks
@@ -128,14 +128,14 @@ public class GamificationService : IGamificationService
                 {
                     UserId = userId,
                     BadgeCode = "STREAK_3",
-                    BadgeName = "Alovlu Zəncir 🔥",
+                    BadgeName = "Alovlu Zəncir",
                     Description = "Fasiləsiz 3 gün ardıcıl öyrənmə zənciri qurdunuz!",
                     IconName = "fire"
                 });
             }
         }
 
-        // 3. Nailiyyət: "QUIZ_MASTER" (Kvizdən 100% topladıqda 🏆)
+        // 3. Nailiyyət: "QUIZ_MASTER" (Kvizdən 100% topladıqda)
         if (!existingSet.Contains("QUIZ_MASTER"))
         {
             var hasPerfectQuiz = await _context.QuizAttempts
@@ -147,14 +147,14 @@ public class GamificationService : IGamificationService
                 {
                     UserId = userId,
                     BadgeCode = "QUIZ_MASTER",
-                    BadgeName = "Test Çempionu 🏆",
+                    BadgeName = "Test Çempionu",
                     Description = "İmtahan sınağında 100% mükəmməl nəticə göstərdiniz!",
                     IconName = "trophy"
                 });
             }
         }
 
-        // 4. Nailiyyət: "GRADUATE" (Kursu 100% bitirib sertifikat qazandıqda 🎓)
+        // 4. Nailiyyət: "GRADUATE" (Kursu 100% bitirib sertifikat qazandıqda)
         if (!existingSet.Contains("GRADUATE"))
         {
             var hasFinishedCourse = await _context.Enrollments
@@ -166,7 +166,7 @@ public class GamificationService : IGamificationService
                 {
                     UserId = userId,
                     BadgeCode = "GRADUATE",
-                    BadgeName = "Pragma Məzunu 🎓",
+                    BadgeName = "Pragma Məzunu",
                     Description = "Bütöv bir peşəkar kurs proqramını 100% başa vurdunuz!",
                     IconName = "academic-cap"
                 });
@@ -200,14 +200,6 @@ public class GamificationService : IGamificationService
         var streak = await _context.UserStreaks
             .AsNoTracking()
             .FirstOrDefaultAsync(s => s.UserId == currentUserId.Value && !s.IsDeleted, cancellationToken);
-
-        if (streak == null)
-        {
-            await RecordActivityAsync(currentUserId.Value, cancellationToken);
-            streak = await _context.UserStreaks
-                .AsNoTracking()
-                .FirstOrDefaultAsync(s => s.UserId == currentUserId.Value && !s.IsDeleted, cancellationToken);
-        }
 
         var badges = await _context.UserBadges
             .AsNoTracking()
@@ -291,7 +283,9 @@ public class GamificationService : IGamificationService
         for (int i = 0; i < streaks.Count; i++)
         {
             var s = streaks[i];
-            var fullName = userDict.TryGetValue(s.UserId, out var u) ? u.FullName : "Tələbə";
+            var hasUser = userDict.TryGetValue(s.UserId, out var u);
+            var fullName = hasUser && u != null ? u.FullName : "Tələbə";
+            var avatarUrl = hasUser && u != null ? u.AvatarUrl : null;
             var bCount = badgeCounts.TryGetValue(s.UserId, out var cnt) ? cnt : 0;
 
             leaderboard.Add(new LeaderboardEntryDto(
@@ -300,7 +294,8 @@ public class GamificationService : IGamificationService
                 FullName: fullName,
                 CurrentStreak: s.CurrentStreak,
                 TotalXp: s.TotalXp,
-                BadgesCount: bCount
+                BadgesCount: bCount,
+                AvatarUrl: avatarUrl
             ));
         }
 

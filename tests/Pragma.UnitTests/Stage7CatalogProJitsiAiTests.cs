@@ -960,6 +960,96 @@ public class Stage7CatalogProJitsiAiTests
         Assert.DoesNotContain(props, p => p.Contains("correct") || p.Contains("answer"));
     }
 
+    [Fact]
+    public async Task EnrollmentService_FreeStudent_RespectsActiveLimit_CompletedCourseFreesSlot_AndProIsUnlimited()
+    {
+        using var context = CreateInMemoryDb();
+        var studentId = Guid.NewGuid();
+        var instructorId = Guid.NewGuid();
+        var category = new Category { Name = "Backend", Slug = "backend-lim" };
+        context.Categories.Add(category);
+
+        var courses = Enumerable.Range(1, 4).Select(i => new Course
+        {
+            Title = $"Course {i}",
+            Slug = $"course-lim-{i}",
+            Status = CourseStatus.Published,
+            IsFree = true,
+            IsPro = false,
+            CategoryId = category.Id,
+            InstructorId = instructorId
+        }).ToList();
+        context.Courses.AddRange(courses);
+        await context.SaveChangesAsync();
+
+        var isPro = false;
+        var mockUserLookup = new Mock<IUserLookupService>();
+        mockUserLookup
+            .Setup(u => u.GetUserByIdAsync(studentId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => new UserBasicInfoDto(studentId, "Student", "s@pragma.edu.az", IsPro: isPro));
+
+        var service = new EnrollmentService(context, mockUserLookup.Object, new EnrollmentSettings { FreeMaxActiveCourses = 2 });
+
+        Assert.True((await service.EnrollAsync(courses[0].Id, studentId)).IsSuccess);
+        Assert.True((await service.EnrollAsync(courses[1].Id, studentId)).IsSuccess);
+
+        var blocked = await service.EnrollAsync(courses[2].Id, studentId);
+        Assert.False(blocked.IsSuccess);
+        Assert.Equal("Enrollment.ActiveLimitReached", blocked.Error.Code);
+
+        // Complete one active course -> frees a slot
+        var firstEnrollment = await context.Enrollments.FirstAsync(e => e.CourseId == courses[0].Id && e.StudentId == studentId);
+        firstEnrollment.IsCompleted = true;
+        await context.SaveChangesAsync();
+
+        Assert.True((await service.EnrollAsync(courses[2].Id, studentId)).IsSuccess);
+
+        // 2 active again -> blocked, until Pro upgrade
+        var blockedAgain = await service.EnrollAsync(courses[3].Id, studentId);
+        Assert.False(blockedAgain.IsSuccess);
+
+        isPro = true;
+        Assert.True((await service.EnrollAsync(courses[3].Id, studentId)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task EnrollmentService_CohortCourse_AutoEnrollsStudentIntoOpenCohort()
+    {
+        using var context = CreateInMemoryDb();
+        var studentId = Guid.NewGuid();
+        var instructorId = Guid.NewGuid();
+        var category = new Category { Name = "CohortCat", Slug = "cohort-cat" };
+        context.Categories.Add(category);
+
+        var cohortCourse = new Course
+        {
+            Title = "Cohort Course",
+            Slug = "cohort-auto-course",
+            Status = CourseStatus.Published,
+            DeliveryMode = DeliveryMode.Cohort,
+            IsFree = true,
+            CategoryId = category.Id,
+            InstructorId = instructorId
+        };
+        context.Courses.Add(cohortCourse);
+        var cohort = new Cohort
+        {
+            Name = "Group A",
+            CourseId = cohortCourse.Id,
+            TeacherId = instructorId,
+            StartDate = DateTime.UtcNow.AddDays(-1),
+            Status = CohortStatus.Active
+        };
+        context.Cohorts.Add(cohort);
+        await context.SaveChangesAsync();
+
+        var service = new EnrollmentService(context);
+        var res = await service.EnrollAsync(cohortCourse.Id, studentId);
+
+        Assert.True(res.IsSuccess);
+        Assert.True(await context.CohortEnrollments.AnyAsync(ce => ce.CohortId == cohort.Id && ce.StudentId == studentId));
+    }
+
     private sealed class CapturingHttpMessageHandler : HttpMessageHandler
     {
         private readonly Func<HttpRequestMessage, string?, HttpResponseMessage> _handler;

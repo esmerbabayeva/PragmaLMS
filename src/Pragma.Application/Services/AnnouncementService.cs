@@ -202,7 +202,7 @@ public class AnnouncementService : IAnnouncementService
                     Title: $"Yeni Elan: {announcement.Title}",
                     Message: announcement.Content.Length > 150 ? announcement.Content[..147] + "..." : announcement.Content,
                     Type: NotificationType.Announcement,
-                    TargetUrl: "/portal/index.html?view=dashboard"
+                    TargetUrl: announcement.CohortId.HasValue ? $"/portal/index.html#groups/{announcement.CohortId}" : "/portal/index.html#dashboard"
                 )).ToList();
 
             await _notificationService.CreateNotificationsAsync(notificationDtos, ct);

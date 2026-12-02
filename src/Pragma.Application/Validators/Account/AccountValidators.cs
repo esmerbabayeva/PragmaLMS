@@ -84,6 +84,24 @@ public class ChangePasswordRequestValidator : AbstractValidator<ChangePasswordRe
     }
 }
 
+public class SetInitialPasswordRequestValidator : AbstractValidator<SetInitialPasswordRequest>
+{
+    public SetInitialPasswordRequestValidator()
+    {
+        RuleFor(x => x.NewPassword)
+            .NotEmpty().WithErrorCode(PasswordPolicy.CodeRequired).WithMessage(PasswordPolicy.MessageRequired)
+            .MinimumLength(PasswordPolicy.RequiredLength).WithErrorCode(PasswordPolicy.CodeMinLength).WithMessage(PasswordPolicy.MessageMinLength)
+            .Matches(@"[A-Z]").WithErrorCode(PasswordPolicy.CodeUppercase).WithMessage(PasswordPolicy.MessageUppercase)
+            .Matches(@"[a-z]").WithErrorCode(PasswordPolicy.CodeLowercase).WithMessage(PasswordPolicy.MessageLowercase)
+            .Matches(@"[0-9]").WithErrorCode(PasswordPolicy.CodeDigit).WithMessage(PasswordPolicy.MessageDigit)
+            .Matches(@"[^a-zA-Z0-9]").WithErrorCode(PasswordPolicy.CodeSpecialChar).WithMessage(PasswordPolicy.MessageSpecialChar);
+
+        RuleFor(x => x.ConfirmNewPassword)
+            .Equal(x => x.NewPassword).WithErrorCode(PasswordPolicy.CodeMismatch)
+            .WithMessage("Təkrar şifrə əsas şifrə ilə eyni olmalıdır.");
+    }
+}
+
 public class UpdatePreferencesRequestValidator : AbstractValidator<UpdatePreferencesRequest>
 {
     private static readonly string[] AllowedLanguages = ["az", "en", "ru"];

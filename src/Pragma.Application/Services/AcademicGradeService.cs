@@ -310,7 +310,7 @@ public class AcademicGradeService : IAcademicGradeService
                 Title: "Yeni Qiymət Daxil Edildi",
                 Message: $"{cohort.Name} qrupunda {componentType} komponenti üzrə {score} bal qeyd edildi.",
                 Type: NotificationType.GradePosted,
-                TargetUrl: "/portal/grades.html"
+                TargetUrl: "/portal/index.html#my-grades"
             ), ct);
         }
 

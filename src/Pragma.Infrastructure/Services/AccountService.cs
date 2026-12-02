@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using Pragma.Application.Common;
 using Pragma.Application.Contracts;
 using Pragma.Application.DTOs.Account;
+using Pragma.Application.DTOs.Auth;
 using Pragma.Application.DTOs.Gamification;
 using Pragma.Infrastructure.Identity;
 
@@ -59,7 +60,8 @@ public class AccountService : IAccountService
             return Result<AccountProfileDto>.Failure(
                 Error.NotFound("Account.UserNotFound", "İstifadəçi tapılmadı."));
 
-        return Result<AccountProfileDto>.Success(MapToDto(user, await _userManager.GetRolesAsync(user)));
+        var hasPassword = await _userManager.HasPasswordAsync(user);
+        return Result<AccountProfileDto>.Success(MapToDto(user, await _userManager.GetRolesAsync(user), hasPassword));
     }
 
     public async Task<Result<AccountProfileDto>> UpdateProfileAsync(
@@ -86,7 +88,8 @@ public class AccountService : IAccountService
 
         await _auditLogService.LogAsync(userId, user.Email, "ProfileUpdated", "ApplicationUser", userId.ToString(), $"Profil yeniləndi: {user.Email}", cancellationToken: ct);
         var roles = await _userManager.GetRolesAsync(user);
-        return Result<AccountProfileDto>.Success(MapToDto(user, roles));
+        var hasPassword = await _userManager.HasPasswordAsync(user);
+        return Result<AccountProfileDto>.Success(MapToDto(user, roles, hasPassword));
     }
 
     public async Task<Result<EmailChangeInitiatedDto>> ChangeEmailAsync(
@@ -395,6 +398,74 @@ public class AccountService : IAccountService
             ExpiresUtc: expiresUtc));
     }
 
+    public async Task<Result<ChangePasswordResultDto>> SetInitialPasswordAsync(
+        Guid userId,
+        SetInitialPasswordRequest request,
+        string? currentRefreshToken = null,
+        string? ipAddress = null,
+        string? userAgent = null,
+        CancellationToken ct = default)
+    {
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+        if (user == null || user.IsDeleted || !user.IsActive)
+            return Result<ChangePasswordResultDto>.Failure(
+                Error.NotFound("Account.UserNotFound", "İstifadəçi tapılmadı."));
+
+        if (user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTimeOffset.UtcNow)
+            return Result<ChangePasswordResultDto>.Failure(
+                Error.Forbidden("Auth.LockedOut", "Hesab təhlükəsizlik səbəbilə müvəqqəti kilidlənib."));
+
+        if (await _userManager.HasPasswordAsync(user))
+            return Result<ChangePasswordResultDto>.Failure(
+                Error.Conflict("Account.PasswordAlreadySet", "Bu hesab üçün artıq şifrə təyin edilib. Dəyişmək üçün cari şifrənizi daxil edin."));
+
+        var addResult = await _userManager.AddPasswordAsync(user, request.NewPassword);
+        if (!addResult.Succeeded)
+        {
+            var errors = string.Join(", ", addResult.Errors.Select(e => e.Description));
+            return Result<ChangePasswordResultDto>.Failure(
+                Error.Validation("Account.PasswordSetFailed", $"Şifrə təyin edilə bilmədi: {errors}"));
+        }
+
+        user.UpdatedAtUtc = DateTime.UtcNow;
+        await _userManager.UpdateAsync(user);
+
+        TokenResultDto? issuedTokens = null;
+        var effectiveRefreshToken = !string.IsNullOrWhiteSpace(currentRefreshToken)
+            ? currentRefreshToken
+            : request.CurrentRefreshToken;
+
+        if (!string.IsNullOrWhiteSpace(effectiveRefreshToken))
+        {
+            await _tokenService.RevokeOtherUserTokensAsync(userId, effectiveRefreshToken, ct);
+            var rotateResult = await _tokenService.RotateRefreshTokenAsync(effectiveRefreshToken, ipAddress, userAgent, ct);
+            if (rotateResult.IsSuccess)
+                issuedTokens = rotateResult.Value;
+        }
+
+        if (issuedTokens == null)
+        {
+            await _tokenService.RevokeAllUserTokensAsync(userId, ct);
+            var roles = await _userManager.GetRolesAsync(user);
+            issuedTokens = await _tokenService.GenerateTokensAsync(
+                user.Id,
+                user.Email ?? string.Empty,
+                user.FullName,
+                roles,
+                ipAddress,
+                userAgent,
+                cancellationToken: ct);
+        }
+
+        await _auditLogService.LogAsync(userId, user.Email, "PasswordSet", "ApplicationUser", userId.ToString(), $"Şifrəsiz hesab üçün ilkin şifrə təyin edildi: {user.Email}", cancellationToken: ct);
+        return Result<ChangePasswordResultDto>.Success(new ChangePasswordResultDto(
+            Success: true,
+            AccessToken: issuedTokens?.AccessToken,
+            RefreshToken: issuedTokens?.RefreshToken,
+            ExpiresInMinutes: issuedTokens?.ExpiresInMinutes,
+            ExpiresUtc: issuedTokens?.ExpiresUtc));
+    }
+
     public async Task<Result<AccountPreferencesDto>> GetPreferencesAsync(
         Guid userId, CancellationToken ct = default)
     {
@@ -418,11 +489,36 @@ public class AccountService : IAccountService
     public async Task<Result<bool>> UpdatePreferencesAsync(
         Guid userId, UpdatePreferencesRequest request, CancellationToken ct = default)
     {
+        const int maxAttempts = 3;
         var user = await _userManager.FindByIdAsync(userId.ToString());
         if (user == null || user.IsDeleted || !user.IsActive)
             return Result<bool>.Failure(
                 Error.NotFound("Account.UserNotFound", "İstifadəçi tapılmadı."));
 
+        for (var attempt = 1; ; attempt++)
+        {
+            ApplyPreferences(user, request);
+            user.UpdatedAtUtc = DateTime.UtcNow;
+
+            var result = await _userManager.UpdateAsync(user);
+            if (result.Succeeded)
+                return Result<bool>.Success(true);
+
+            // Eyni anda gələn iki seçim sorğusu (məs. dil və tema) ConcurrencyStamp toqquşması yaradır: təzə dəyərlərlə təkrar cəhd edirik
+            var isConcurrencyFailure = result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.ConcurrencyFailure));
+            if (!isConcurrencyFailure || attempt >= maxAttempts || _context is not DbContext db)
+            {
+                var errors = string.Join(", ", result.Errors.Select(e => e.Description));
+                return Result<bool>.Failure(
+                    Error.Failure("Account.PreferencesFailed", $"Üstünlüklər yenilənə bilmədi: {errors}"));
+            }
+
+            await db.Entry(user).ReloadAsync(ct);
+        }
+    }
+
+    private static void ApplyPreferences(ApplicationUser user, UpdatePreferencesRequest request)
+    {
         if (request.PreferredLanguage != null)
             user.PreferredLanguage = request.PreferredLanguage;
 
@@ -449,18 +545,6 @@ public class AccountService : IAccountService
 
         if (request.ShowProgressOnProfile.HasValue)
             user.ShowProgressOnProfile = request.ShowProgressOnProfile.Value;
-
-        user.UpdatedAtUtc = DateTime.UtcNow;
-
-        var result = await _userManager.UpdateAsync(user);
-        if (!result.Succeeded)
-        {
-            var errors = string.Join(", ", result.Errors.Select(e => e.Description));
-            return Result<bool>.Failure(
-                Error.Failure("Account.PreferencesFailed", $"Üstünlüklər yenilənə bilmədi: {errors}"));
-        }
-
-        return Result<bool>.Success(true);
     }
 
     public async Task<Result<bool>> LogoutAllDevicesAsync(
@@ -671,7 +755,7 @@ public class AccountService : IAccountService
         return Result<bool>.Success(true);
     }
 
-    private static AccountProfileDto MapToDto(ApplicationUser user, IList<string> roles)
+    private static AccountProfileDto MapToDto(ApplicationUser user, IList<string> roles, bool hasPassword = true)
     {
         var avatarUrl = !string.IsNullOrWhiteSpace(user.AvatarPath)
             ? $"/media/avatars/{user.AvatarPath}"
@@ -702,6 +786,7 @@ public class AccountService : IAccountService
             DefaultPlaybackSpeed: user.DefaultPlaybackSpeed > 0 ? user.DefaultPlaybackSpeed : 1.0m,
             IsProfilePublic: user.IsProfilePublic,
             ShowProgressOnProfile: user.ShowProgressOnProfile,
-            IsPendingInstructorApproval: user.IsPendingInstructorApproval);
+            IsPendingInstructorApproval: user.IsPendingInstructorApproval,
+            HasPassword: hasPassword);
     }
 }

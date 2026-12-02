@@ -41,6 +41,14 @@ public interface IAccountService
         string? userAgent = null,
         CancellationToken ct = default);
 
+    Task<Result<ChangePasswordResultDto>> SetInitialPasswordAsync(
+        Guid userId,
+        SetInitialPasswordRequest request,
+        string? currentRefreshToken = null,
+        string? ipAddress = null,
+        string? userAgent = null,
+        CancellationToken ct = default);
+
     Task<Result<AccountPreferencesDto>> GetPreferencesAsync(
         Guid userId,
         CancellationToken ct = default);

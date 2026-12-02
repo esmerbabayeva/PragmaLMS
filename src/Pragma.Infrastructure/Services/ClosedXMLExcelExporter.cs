@@ -167,7 +167,7 @@ public class ClosedXMLExcelExporter : IExcelExporter
             sheetLessons.Cell(rowIdx, 4).SetValue(prog.LastPositionSeconds);
             sheetLessons.Cell(rowIdx, 5).SetValue(prog.MaxPositionSeconds);
             sheetLessons.Cell(rowIdx, 6).SetValue(prog.IsCompleted ? "Tamamlanıb" : "Davam edir");
-            sheetLessons.Cell(rowIdx, 7).SetValue(prog.CompletedAtUtc?.ToString("yyyy-MM-dd HH:mm") ?? "-");
+            sheetLessons.Cell(rowIdx, 7).SetValue(prog.IsCompleted && prog.CompletedAtUtc.HasValue ? prog.CompletedAtUtc.Value.ToString("yyyy-MM-dd HH:mm") : "-");
 
             ApplyRowZebra(sheetLessons.Row(rowIdx), rowIdx);
             rowIdx++;

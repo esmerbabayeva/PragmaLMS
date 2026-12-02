@@ -26,7 +26,8 @@ public record AccountProfileDto(
     decimal DefaultPlaybackSpeed = 1.0m,
     bool IsProfilePublic = true,
     bool ShowProgressOnProfile = true,
-    bool IsPendingInstructorApproval = false
+    bool IsPendingInstructorApproval = false,
+    bool HasPassword = true
 );
 
 public record AvatarUpdatedDto(string AvatarUrl);
@@ -62,6 +63,13 @@ public record ConfirmEmailChangeRequest(
 // PUT /api/v1/account/password
 public record ChangePasswordRequest(
     string CurrentPassword,
+    string NewPassword,
+    string ConfirmNewPassword,
+    string? CurrentRefreshToken = null
+);
+
+// POST /api/v1/account/set-password (Google / şifrəsiz hesablar üçün ilkin şifrə təyini)
+public record SetInitialPasswordRequest(
     string NewPassword,
     string ConfirmNewPassword,
     string? CurrentRefreshToken = null

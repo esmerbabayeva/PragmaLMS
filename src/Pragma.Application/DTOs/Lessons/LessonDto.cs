@@ -28,7 +28,8 @@ public record LessonDetailDto(
     bool IsPreview,
     bool HasQuiz,
     Guid? QuizId,
-    IReadOnlyCollection<LessonResourceDto> Resources
+    IReadOnlyCollection<LessonResourceDto> Resources,
+    int LastPositionSeconds = 0
 );
 
 public record LessonResourceDto(

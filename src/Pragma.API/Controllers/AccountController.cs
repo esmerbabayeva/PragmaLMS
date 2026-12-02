@@ -28,6 +28,7 @@ public class AccountController : BaseApiController
     private readonly IValidator<ConfirmEmailChangeRequest> _confirmEmailValidator;
     private readonly IValidator<ChangePasswordRequest> _passwordValidator;
     private readonly IValidator<UpdatePreferencesRequest> _preferencesValidator;
+    private readonly IValidator<SetInitialPasswordRequest>? _setPasswordValidator;
 
     public AccountController(
         IAccountService accountService,
@@ -37,7 +38,8 @@ public class AccountController : BaseApiController
         IValidator<ChangeEmailRequest> emailValidator,
         IValidator<ConfirmEmailChangeRequest> confirmEmailValidator,
         IValidator<ChangePasswordRequest> passwordValidator,
-        IValidator<UpdatePreferencesRequest> preferencesValidator)
+        IValidator<UpdatePreferencesRequest> preferencesValidator,
+        IValidator<SetInitialPasswordRequest>? setPasswordValidator = null)
     {
         _accountService = accountService;
         _currentUserService = currentUserService;
@@ -47,6 +49,7 @@ public class AccountController : BaseApiController
         _confirmEmailValidator = confirmEmailValidator;
         _passwordValidator = passwordValidator;
         _preferencesValidator = preferencesValidator;
+        _setPasswordValidator = setPasswordValidator;
     }
 
     /// <summary>
@@ -228,6 +231,57 @@ public class AccountController : BaseApiController
             : (Request.Cookies.TryGetValue("pragma_rt", out var cookieRt) ? cookieRt : null);
 
         var result = await _accountService.ChangePasswordAsync(
+            userId.Value,
+            request,
+            currentRefreshToken,
+            HttpContext?.Connection?.RemoteIpAddress?.ToString(),
+            Request.Headers.UserAgent.ToString(),
+            ct);
+
+        if (result.IsSuccess && !string.IsNullOrWhiteSpace(result.Value.RefreshToken) && result.Value.ExpiresUtc.HasValue)
+        {
+            Response.Cookies.Append("pragma_rt", result.Value.RefreshToken, new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = Request.IsHttps || _environment.IsProduction(),
+                SameSite = SameSiteMode.Strict,
+                Expires = result.Value.ExpiresUtc.Value,
+                Path = "/"
+            });
+        }
+
+        return HandleResult(result);
+    }
+
+    /// <summary>
+    /// Google və ya şifrəsiz qeydiyyatdan keçmiş hesab üçün ilkin şifrə təyin edir və cari sessiya üçün yeni token cütü qaytarır.
+    /// </summary>
+    [HttpPost("set-password")]
+    [EnableRateLimiting("auth")]
+    [ProducesResponseType(typeof(ChangePasswordResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ChangePasswordResultDto>> SetInitialPassword(
+        [FromBody] SetInitialPasswordRequest request, CancellationToken ct)
+    {
+        var userId = _currentUserService.UserId;
+        if (!userId.HasValue)
+            return HandleResult(Result<ChangePasswordResultDto>.Failure(
+                Error.Unauthorized("Account.Unauthorized", "İstifadəçi təsdiqlənməyib.")));
+
+        if (_setPasswordValidator != null)
+        {
+            var validation = await _setPasswordValidator.ValidateAsync(request, ct);
+            if (!validation.IsValid)
+                return BadRequest(ValidationProblem(validation));
+        }
+
+        var currentRefreshToken = !string.IsNullOrWhiteSpace(request.CurrentRefreshToken)
+            ? request.CurrentRefreshToken
+            : (Request.Cookies.TryGetValue("pragma_rt", out var cookieRt) ? cookieRt : null);
+
+        var result = await _accountService.SetInitialPasswordAsync(
             userId.Value,
             request,
             currentRefreshToken,

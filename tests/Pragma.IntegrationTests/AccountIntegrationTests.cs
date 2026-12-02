@@ -334,6 +334,151 @@ public class AccountIntegrationTests : IClassFixture<AccountIntegrationTestsFact
         var lb = await viewerClient.GetFromJsonAsync<List<Pragma.Application.DTOs.Gamification.LeaderboardEntryDto>>("/api/gamification/leaderboard");
         lb!.Should().NotContain(x => x.UserId == owner.User.Id);
     }
+
+    [Fact]
+    public async Task NewStudent_MyStats_ReturnsZeroXpAndZeroStreak_AndDoesNotJoinLeaderboard()
+    {
+        var (fresh, _) = await RegisterFreshStudentAsync();
+        using var client = CreateAuthedClient(fresh.AccessToken);
+
+        var statsRes = await client.GetAsync("/api/gamification/my-stats");
+        statsRes.StatusCode.Should().Be(HttpStatusCode.OK);
+        var stats = await statsRes.Content.ReadFromJsonAsync<Pragma.Application.DTOs.Gamification.UserGamificationStatsDto>();
+        stats!.CurrentStreak.Should().Be(0);
+        stats.LongestStreak.Should().Be(0);
+        stats.TotalXp.Should().Be(0);
+        stats.Badges.Should().BeEmpty();
+
+        var lb = await client.GetFromJsonAsync<List<Pragma.Application.DTOs.Gamification.LeaderboardEntryDto>>("/api/gamification/leaderboard");
+        lb!.Should().NotContain(x => x.UserId == fresh.User.Id);
+    }
+
+    [Fact]
+    public async Task PortalStaticPages_ContainUpdatedInstructorRoleCopyAndAvatarChangeLabel()
+    {
+        var registerRes = await _client.GetAsync("/portal/register.html");
+        registerRes.StatusCode.Should().Be(HttpStatusCode.OK);
+        var registerHtml = await registerRes.Content.ReadAsStringAsync();
+        registerHtml.Should().Contain("Hesab admin təsdiqindən sonra aktivləşir");
+        registerHtml.Should().NotContain("Kurs yaradın;");
+        registerHtml.Should().NotContain("Create courses;");
+        registerHtml.Should().NotContain("Создавайте курсы;");
+
+        var indexRes = await _client.GetAsync("/portal/index.html");
+        indexRes.StatusCode.Should().Be(HttpStatusCode.OK);
+        var indexHtml = await indexRes.Content.ReadAsStringAsync();
+        indexHtml.Should().Contain("acc_avatar_change");
+        indexHtml.Should().Contain("Profil şəklini dəyiş");
+        indexHtml.Should().Contain("setInitialPassword");
+        indexHtml.Should().Contain("toggleNotificationsDropdown");
+        indexHtml.Should().Contain("getResumeCandidate");
+        indexHtml.Should().Contain("icon-flame");
+        indexHtml.Should().NotContain("x-html");
+        indexHtml.Should().NotContain("👑 PRO");
+
+        var azJsRes = await _client.GetAsync("/portal/js/i18n/az.js");
+        azJsRes.StatusCode.Should().Be(HttpStatusCode.OK);
+        var azJs = await azJsRes.Content.ReadAsStringAsync();
+        azJs.Should().Contain("set_initial_pw_title");
+        azJs.Should().Contain("dash_resume_label");
+        azJs.Should().NotContain("👑 PRO");
+        azJs.Should().NotContain("🤖");
+    }
+
+    [Fact]
+    public async Task SetInitialPassword_ForPasswordlessUser_SucceedsOnceAndRejectsSecondAttempt()
+    {
+        string accessToken;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var userManager = scope.ServiceProvider
+                .GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<Pragma.Infrastructure.Identity.ApplicationUser>>();
+            var tokenService = scope.ServiceProvider.GetRequiredService<ITokenService>();
+
+            var email = $"pwless_{Guid.NewGuid():N}@pragma.az";
+            var user = new Pragma.Infrastructure.Identity.ApplicationUser
+            {
+                UserName = email,
+                Email = email,
+                EmailConfirmed = true,
+                FirstName = "Kamran",
+                LastName = "Həsənov",
+                IsActive = true
+            };
+            var createRes = await userManager.CreateAsync(user);
+            createRes.Succeeded.Should().BeTrue();
+            await userManager.AddToRoleAsync(user, UserRoles.Student);
+
+            var tokens = await tokenService.GenerateTokensAsync(
+                user.Id, email, user.FullName, [UserRoles.Student], "127.0.0.1", "IntegrationTest");
+            accessToken = tokens.AccessToken;
+        }
+
+        using var client = CreateAuthedClient(accessToken);
+
+        var meBefore = await client.GetFromJsonAsync<AccountProfileDto>("/api/v1/account/me");
+        meBefore!.HasPassword.Should().BeFalse();
+
+        var newPw = NewRuntimePassword("S3t!");
+        var setRes = await client.PostAsJsonAsync("/api/v1/account/set-password",
+            new SetInitialPasswordRequest(newPw, newPw));
+        setRes.StatusCode.Should().Be(HttpStatusCode.OK);
+        var setResult = await setRes.Content.ReadFromJsonAsync<ChangePasswordResultDto>();
+        setResult!.Success.Should().BeTrue();
+        setResult.AccessToken.Should().NotBeNullOrWhiteSpace();
+
+        // Köhnə token security stamp yenilənməsi səbəbilə artıq keçərsiz olmalıdır
+        var oldAfterRes = await client.GetAsync("/api/v1/account/me");
+        oldAfterRes.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        using var rotatedClient = CreateAuthedClient(setResult.AccessToken!);
+        var meAfter = await rotatedClient.GetFromJsonAsync<AccountProfileDto>("/api/v1/account/me");
+        meAfter!.HasPassword.Should().BeTrue();
+
+        var secondRes = await rotatedClient.PostAsJsonAsync("/api/v1/account/set-password",
+            new SetInitialPasswordRequest(newPw, newPw));
+        secondRes.StatusCode.Should().Be(HttpStatusCode.Conflict);
+    }
+
+    [Fact]
+    public async Task Leaderboard_ReturnsAvatarUrl_AfterUserRecordsActivity()
+    {
+        var (student, _) = await RegisterFreshStudentAsync();
+        using var client = CreateAuthedClient(student.AccessToken);
+
+        var pngBytes = new byte[]
+        {
+            0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+            0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+            0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+            0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
+            0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41,
+            0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+            0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00,
+            0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
+            0x42, 0x60, 0x82
+        };
+        using var form = new MultipartFormDataContent();
+        var fileContent = new ByteArrayContent(pngBytes);
+        fileContent.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        form.Add(fileContent, "file", "avatar.png");
+
+        var uploadRes = await client.PostAsync("/api/v1/account/avatar", form);
+        uploadRes.StatusCode.Should().Be(HttpStatusCode.OK);
+        var uploaded = await uploadRes.Content.ReadFromJsonAsync<AccountProfileDto>();
+        uploaded!.AvatarUrl.Should().NotBeNullOrWhiteSpace();
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var gamification = scope.ServiceProvider.GetRequiredService<IGamificationService>();
+            await gamification.RecordActivityAsync(student.User.Id);
+        }
+
+        var lb = await client.GetFromJsonAsync<List<Pragma.Application.DTOs.Gamification.LeaderboardEntryDto>>("/api/gamification/leaderboard?top=50");
+        var entry = lb!.FirstOrDefault(x => x.UserId == student.User.Id);
+        entry.Should().NotBeNull();
+        entry!.AvatarUrl.Should().Be(uploaded.AvatarUrl);
+    }
 }
 
 public class AdminProfileMvcIntegrationTests : IClassFixture<AdminMvcWebApplicationFactory>

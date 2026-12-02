@@ -11,11 +11,16 @@ public class EnrollmentService : IEnrollmentService
 {
     private readonly IAppDbContext _context;
     private readonly IUserLookupService? _userLookup;
+    private readonly EnrollmentSettings _settings;
 
-    public EnrollmentService(IAppDbContext context, IUserLookupService? userLookup = null)
+    public EnrollmentService(
+        IAppDbContext context,
+        IUserLookupService? userLookup = null,
+        EnrollmentSettings? settings = null)
     {
         _context = context;
         _userLookup = userLookup;
+        _settings = settings ?? new EnrollmentSettings();
     }
 
     public async Task<Result<EnrollmentDto>> EnrollAsync(Guid courseId, Guid studentId, CancellationToken cancellationToken = default)
@@ -36,11 +41,14 @@ public class EnrollmentService : IEnrollmentService
             return Result<EnrollmentDto>.Failure(Error.Forbidden("Enrollment.NotPublished", "Yalnız dərc olunmuş və təsdiqlənmiş kurslara qeydiyyat mümkündür."));
         }
 
+        var studentUser = _userLookup != null
+            ? await _userLookup.GetUserByIdAsync(studentId, cancellationToken)
+            : null;
+
         // Pro kurslar yalnız aktiv Pro abunəliyi olan istifadəçilər üçündür
         if (course.IsPro && _userLookup != null)
         {
-            var user = await _userLookup.GetUserByIdAsync(studentId, cancellationToken);
-            if (user == null || !user.IsPro)
+            if (studentUser == null || !studentUser.IsPro)
             {
                 return Result<EnrollmentDto>.Failure(Error.Forbidden("Enrollment.ProRequired", "Bu kurs yalnız Pro üzvlər üçün nəzərdə tutulub. Zəhmət olmasa Pro planına keçid edin."));
             }
@@ -56,6 +64,22 @@ public class EnrollmentService : IEnrollmentService
             return Result<EnrollmentDto>.Failure(Error.Conflict("Enrollment.AlreadyEnrolled", "Siz artıq bu kursa qeydiyyatdan keçmisiniz."));
         }
 
+        // Eyni anda aktiv (tamamlanmamış) kurs limiti (Pulsuz vs Pro)
+        var isPro = studentUser?.IsPro ?? false;
+        if (!isPro && _settings.FreeMaxActiveCourses > 0)
+        {
+            var activeCount = await _context.Enrollments
+                .AsNoTracking()
+                .CountAsync(e => e.StudentId == studentId && !e.IsCompleted && !e.IsDeleted, cancellationToken);
+
+            if (activeCount >= _settings.FreeMaxActiveCourses)
+            {
+                return Result<EnrollmentDto>.Failure(Error.Forbidden(
+                    "Enrollment.ActiveLimitReached",
+                    $"Pulsuz planda eyni anda maksimum {_settings.FreeMaxActiveCourses} aktiv kursa yazıla bilərsiniz. Davam etmək üçün aktiv kurslardan birini tamamlayın və ya Pro plana keçin."));
+            }
+        }
+
         var enrollment = new Enrollment
         {
             CourseId = courseId,
@@ -66,6 +90,51 @@ public class EnrollmentService : IEnrollmentService
         };
 
         _context.Enrollments.Add(enrollment);
+
+        // Kohort əsaslı kursa self-enroll zamanı açıq qrup varsa, tələbəni avtomatik həmin qrupa da əlavə et
+        Guid? joinedCohortId = null;
+        string? joinedCohortName = null;
+        var noOpenCohort = false;
+        if (course.DeliveryMode == DeliveryMode.Cohort)
+        {
+            var hasCohortEnrollment = await _context.CohortEnrollments
+                .AsNoTracking()
+                .AnyAsync(ce => ce.StudentId == studentId
+                    && !ce.IsDeleted
+                    && _context.Cohorts.Any(c => c.Id == ce.CohortId && c.CourseId == courseId && !c.IsDeleted),
+                    cancellationToken);
+
+            if (!hasCohortEnrollment)
+            {
+                var openCohort = await _context.Cohorts
+                    .AsNoTracking()
+                    .Where(c => c.CourseId == courseId
+                        && !c.IsDeleted
+                        && (c.Status == CohortStatus.Active || c.Status == CohortStatus.Upcoming))
+                    .OrderBy(c => c.Status == CohortStatus.Active ? 0 : 1)
+                    .ThenBy(c => c.StartDate)
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                if (openCohort == null)
+                {
+                    noOpenCohort = true;
+                }
+                else
+                {
+                    joinedCohortId = openCohort.Id;
+                    joinedCohortName = openCohort.Name;
+                    _context.CohortEnrollments.Add(new CohortEnrollment
+                    {
+                        CohortId = openCohort.Id,
+                        StudentId = studentId,
+                        Status = CohortEnrollmentStatus.Enrolled,
+                        IsProvisional = true,
+                        EnrolledAtUtc = DateTime.UtcNow
+                    });
+                }
+            }
+        }
+
         await _context.SaveChangesAsync(cancellationToken);
 
         var instructorName = "Pragma Instructor";
@@ -89,7 +158,10 @@ public class EnrollmentService : IEnrollmentService
             enrollment.EnrolledAtUtc,
             enrollment.ProgressPercentage,
             enrollment.IsCompleted,
-            enrollment.CompletedAtUtc
+            enrollment.CompletedAtUtc,
+            joinedCohortId,
+            joinedCohortName,
+            noOpenCohort
         );
 
         return Result<EnrollmentDto>.Success(dto);
@@ -144,6 +216,25 @@ public class EnrollmentService : IEnrollmentService
                 e.CompletedAtUtc
             );
         }).ToList();
+    }
+
+    public async Task<EnrollmentLimitsDto> GetMyLimitsAsync(Guid studentId, CancellationToken cancellationToken = default)
+    {
+        var isPro = false;
+        if (_userLookup != null)
+        {
+            var user = await _userLookup.GetUserByIdAsync(studentId, cancellationToken);
+            isPro = user?.IsPro ?? false;
+        }
+
+        var activeCount = await _context.Enrollments
+            .AsNoTracking()
+            .CountAsync(e => e.StudentId == studentId && !e.IsCompleted && !e.IsDeleted, cancellationToken);
+
+        int? maxCourses = (!isPro && _settings.FreeMaxActiveCourses > 0) ? _settings.FreeMaxActiveCourses : null;
+        int? remaining = maxCourses.HasValue ? Math.Max(0, maxCourses.Value - activeCount) : null;
+
+        return new EnrollmentLimitsDto(isPro, activeCount, maxCourses, remaining);
     }
 
     public async Task<bool> IsEnrolledAsync(Guid courseId, Guid studentId, CancellationToken cancellationToken = default)

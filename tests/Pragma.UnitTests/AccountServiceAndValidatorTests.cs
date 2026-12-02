@@ -428,6 +428,83 @@ public class AccountServiceAndValidatorTests
         Assert.Equal(NotificationType.AbsenceWarning, notifications[0].Type);
     }
 
+    [Fact]
+    public void SetInitialPasswordRequestValidator_ValidatesPolicyAndMatch()
+    {
+        var validator = new SetInitialPasswordRequestValidator();
+        var validPw = RuntimePass();
+
+        Assert.True(validator.Validate(new SetInitialPasswordRequest(validPw, validPw)).IsValid);
+        Assert.False(validator.Validate(new SetInitialPasswordRequest("weak", "weak")).IsValid);
+        Assert.False(validator.Validate(new SetInitialPasswordRequest(validPw, validPw + "x")).IsValid);
+    }
+
+    [Fact]
+    public async Task SetInitialPasswordAsync_WhenUserHasNoPassword_AddsPasswordAndReflectsHasPassword()
+    {
+        var user = new ApplicationUser
+        {
+            Id = Guid.NewGuid(),
+            Email = "google.user@pragma.edu.az",
+            FirstName = "Aysel",
+            LastName = "Vəliyeva",
+            IsActive = true,
+            IsDeleted = false
+        };
+        var pw = RuntimePass();
+        var userManager = CreateMockUserManager();
+        userManager.Setup(m => m.FindByIdAsync(user.Id.ToString())).ReturnsAsync(user);
+        userManager.Setup(m => m.HasPasswordAsync(user)).ReturnsAsync(false);
+        userManager.Setup(m => m.AddPasswordAsync(user, pw)).ReturnsAsync(IdentityResult.Success);
+        userManager.Setup(m => m.GetRolesAsync(user)).ReturnsAsync([UserRoles.Student]);
+        userManager.Setup(m => m.UpdateAsync(user)).ReturnsAsync(IdentityResult.Success);
+
+        var tokenService = new Mock<ITokenService>();
+        tokenService.Setup(t => t.RevokeAllUserTokensAsync(user.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<bool>.Success(true));
+        tokenService.Setup(t => t.GenerateTokensAsync(
+                user.Id, user.Email!, user.FullName, It.IsAny<IEnumerable<string>>(), null, null, null, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TokenResultDto(
+                "fresh-jwt",
+                "fresh-rt",
+                30,
+                DateTime.UtcNow.AddMinutes(30),
+                new UserDto(user.Id, user.Email!, user.FirstName!, user.LastName!, user.FullName, null, [UserRoles.Student])));
+
+        var service = CreateAccountService(userManager, tokenService: tokenService);
+        var beforeProfile = await service.GetProfileAsync(user.Id);
+        Assert.True(beforeProfile.IsSuccess);
+        Assert.False(beforeProfile.Value.HasPassword);
+
+        var setResult = await service.SetInitialPasswordAsync(user.Id, new SetInitialPasswordRequest(pw, pw));
+        Assert.True(setResult.IsSuccess);
+        Assert.Equal("fresh-jwt", setResult.Value.AccessToken);
+        userManager.Verify(m => m.AddPasswordAsync(user, pw), Times.Once);
+    }
+
+    [Fact]
+    public async Task SetInitialPasswordAsync_WhenUserAlreadyHasPassword_ReturnsConflict()
+    {
+        var user = new ApplicationUser
+        {
+            Id = Guid.NewGuid(),
+            Email = "pw.user@pragma.edu.az",
+            IsActive = true,
+            IsDeleted = false
+        };
+        var pw = RuntimePass();
+        var userManager = CreateMockUserManager();
+        userManager.Setup(m => m.FindByIdAsync(user.Id.ToString())).ReturnsAsync(user);
+        userManager.Setup(m => m.HasPasswordAsync(user)).ReturnsAsync(true);
+
+        var service = CreateAccountService(userManager);
+        var result = await service.SetInitialPasswordAsync(user.Id, new SetInitialPasswordRequest(pw, pw));
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("Account.PasswordAlreadySet", result.Error.Code);
+        userManager.Verify(m => m.AddPasswordAsync(It.IsAny<ApplicationUser>(), It.IsAny<string>()), Times.Never);
+    }
+
     private static AccountService CreateAccountService(
         Mock<UserManager<ApplicationUser>> userManager,
         Mock<ITokenService>? tokenService = null,

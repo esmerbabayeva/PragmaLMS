@@ -483,4 +483,86 @@ public class Stage7IntegrationTests : IClassFixture<CustomWebApplicationFactory>
 
         (await _client.GetAsync($"/api/lessons/{lockedLessonId}/quiz")).StatusCode.Should().Be(HttpStatusCode.OK);
     }
+
+    [Fact]
+    public async Task EnrollmentLimits_FreeStudentLimitedToTwoActiveCourses_ProUnlimited_AndCohortAutoJoinsGroup()
+    {
+        Guid c1, c2, c3Cohort, cohortId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<Pragma.Infrastructure.Persistence.AppDbContext>();
+            var cat = new Category { Name = "LimitsCat", Slug = $"limits-cat-{Guid.NewGuid():N}" };
+            db.Categories.Add(cat);
+            var instructorId = Guid.NewGuid();
+
+            var course1 = new Course { Title = "Self 1", Slug = $"self-1-{Guid.NewGuid():N}", Status = CourseStatus.Published, IsFree = true, DeliveryMode = DeliveryMode.SelfPaced, Category = cat, InstructorId = instructorId };
+            var course2 = new Course { Title = "Self 2", Slug = $"self-2-{Guid.NewGuid():N}", Status = CourseStatus.Published, IsFree = true, DeliveryMode = DeliveryMode.SelfPaced, Category = cat, InstructorId = instructorId };
+            var course3 = new Course { Title = "Cohort 3", Slug = $"cohort-3-{Guid.NewGuid():N}", Status = CourseStatus.Published, IsFree = true, DeliveryMode = DeliveryMode.Cohort, Category = cat, InstructorId = instructorId };
+            var cohort = new Cohort { Name = "Auto Cohort A", Course = course3, TeacherId = instructorId, StartDate = DateTime.UtcNow, Status = CohortStatus.Active };
+            db.AddRange(course1, course2, course3, cohort);
+            await db.SaveChangesAsync();
+            c1 = course1.Id;
+            c2 = course2.Id;
+            c3Cohort = course3.Id;
+            cohortId = cohort.Id;
+        }
+
+        var (token, _) = await CreateAndLoginStudentAsync("limit_student", isPro: false);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        (await _client.PostAsync($"/api/courses/{c1}/enroll", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await _client.PostAsync($"/api/courses/{c2}/enroll", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var limitsFree = await _client.GetFromJsonAsync<EnrollmentLimitsDto>("/api/enrollments/limits");
+        limitsFree!.IsPro.Should().BeFalse();
+        limitsFree.ActiveCourseCount.Should().Be(2);
+        limitsFree.MaxActiveCourses.Should().Be(2);
+        limitsFree.RemainingActiveSlots.Should().Be(0);
+
+        var blockedRes = await _client.PostAsync($"/api/courses/{c3Cohort}/enroll", null);
+        blockedRes.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var problemText = await blockedRes.Content.ReadAsStringAsync();
+        problemText.Should().Contain("Enrollment.ActiveLimitReached");
+
+        // Upgrade to Pro -> unlimited courses + Cohort course auto-joins Qruplarım
+        (await _client.PostAsync("/api/subscription/upgrade", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        var limitsPro = await _client.GetFromJsonAsync<EnrollmentLimitsDto>("/api/enrollments/limits");
+        limitsPro!.IsPro.Should().BeTrue();
+        limitsPro.MaxActiveCourses.Should().BeNull();
+
+        (await _client.PostAsync($"/api/courses/{c3Cohort}/enroll", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        var groups = await _client.GetFromJsonAsync<List<Pragma.Application.DTOs.Groups.GroupCardDto>>("/api/groups/my");
+        groups!.Should().Contain(g => g.CohortId == cohortId);
+    }
+
+    [Fact]
+    public async Task AiQuota_FreeStudentLimitedDaily_ProStudentUnlimited()
+    {
+        var (token, _) = await CreateAndLoginStudentAsync("ai_quota_student", isPro: false);
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var initialQuota = await _client.GetFromJsonAsync<AiQuotaDto>("/api/ai/quota");
+        initialQuota!.IsUnlimited.Should().BeFalse();
+        initialQuota.DailyLimit.Should().Be(10);
+        initialQuota.RemainingToday.Should().Be(10);
+
+        for (int i = 0; i < 10; i++)
+        {
+            var okRes = await _client.PostAsJsonAsync("/api/ai/ask", new AiAskRequestDto($"Yekun bal necə hesablanır? #{i}"));
+            okRes.StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+
+        var exceededRes = await _client.PostAsJsonAsync("/api/ai/ask", new AiAskRequestDto("QB limiti nədir?"));
+        exceededRes.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+        (await exceededRes.Content.ReadAsStringAsync()).Should().Contain("Ai.DailyQuotaExceeded");
+
+        // Upgrade to Pro -> unlimited daily AI quota
+        (await _client.PostAsync("/api/subscription/upgrade", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        var proQuota = await _client.GetFromJsonAsync<AiQuotaDto>("/api/ai/quota");
+        proQuota!.IsUnlimited.Should().BeTrue();
+        proQuota.DailyLimit.Should().BeNull();
+
+        var afterProRes = await _client.PostAsJsonAsync("/api/ai/ask", new AiAskRequestDto("QB limiti nədir?"));
+        afterProRes.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
 }

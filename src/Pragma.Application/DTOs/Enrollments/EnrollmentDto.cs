@@ -11,7 +11,10 @@ public record EnrollmentDto(
     DateTime EnrolledAtUtc,
     double ProgressPercentage,
     bool IsCompleted,
-    DateTime? CompletedAtUtc
+    DateTime? CompletedAtUtc,
+    Guid? JoinedCohortId = null,
+    string? JoinedCohortName = null,
+    bool NoOpenCohort = false
 );
 
 public record EnrollCourseDto(
@@ -21,4 +24,11 @@ public record EnrollCourseDto(
 public record ManageEnrollmentDto(
     Guid CourseId,
     Guid StudentId
+);
+
+public record EnrollmentLimitsDto(
+    bool IsPro,
+    int ActiveCourseCount,
+    int? MaxActiveCourses,
+    int? RemainingActiveSlots
 );

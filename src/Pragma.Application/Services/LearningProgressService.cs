@@ -12,17 +12,20 @@ public class LearningProgressService : ILearningProgressService
     private readonly ICurrentUserService _currentUserService;
     private readonly ICourseAccessService _accessService;
     private readonly ILessonGatingService? _gating;
+    private readonly IGamificationService? _gamification;
 
     public LearningProgressService(
         IAppDbContext context,
         ICurrentUserService currentUserService,
         ICourseAccessService accessService,
-        ILessonGatingService? gating = null)
+        ILessonGatingService? gating = null,
+        IGamificationService? gamification = null)
     {
         _context = context;
         _currentUserService = currentUserService;
         _accessService = accessService;
         _gating = gating;
+        _gamification = gamification;
     }
 
     public async Task<Result<LessonProgressDto>> UpdateVideoPositionAsync(
@@ -76,14 +79,16 @@ public class LearningProgressService : ILearningProgressService
         }
 
         // 90% YouTube avto-tamamlama qaydası (quizi olan dərs yalnız quiz keçiləndə tamamlanır)
+        var firstCompletion = false;
         var pendingQuiz = _gating == null ? null : await _gating.GetUnpassedLessonQuizAsync(lessonId, studentId.Value, ct);
         if (dto.DurationSeconds > 0 && !progress.IsCompleted && pendingQuiz == null)
         {
             var completionThreshold = (int)Math.Ceiling(dto.DurationSeconds * 0.90);
             if (progress.MaxPositionSeconds >= completionThreshold)
             {
+                firstCompletion = progress.CompletedAtUtc == null;
                 progress.IsCompleted = true;
-                progress.CompletedAtUtc = DateTime.UtcNow;
+                progress.CompletedAtUtc ??= DateTime.UtcNow;
             }
         }
 
@@ -92,13 +97,12 @@ public class LearningProgressService : ILearningProgressService
         // Kursun ümumi tamamlanma faizini yeniləyirik
         await RecalculateCourseProgressAsync(studentId.Value, lesson.Module!.CourseId, ct);
 
-        return Result<LessonProgressDto>.Success(new LessonProgressDto(
-            progress.LessonId,
-            progress.IsCompleted,
-            progress.LastPositionSeconds,
-            progress.MaxPositionSeconds,
-            progress.CompletedAtUtc
-        ));
+        if (firstCompletion && _gamification != null)
+        {
+            await _gamification.RecordActivityAsync(studentId.Value, ct);
+        }
+
+        return Result<LessonProgressDto>.Success(ToDto(progress));
     }
 
     public async Task<Result<LessonProgressDto>> ToggleLessonCompleteAsync(Guid lessonId, CancellationToken ct = default)
@@ -135,6 +139,8 @@ public class LearningProgressService : ILearningProgressService
                     $"Bu dərs «{quizGate.QuizTitle}» quizini ən azı {quizGate.PassingScorePercentage}% nəticə ilə keçməklə tamamlanır."));
         }
 
+        // CompletedAtUtc ilk tamamlanma vaxtını saxlayır: geri alma onu silmir, XP yalnız ilk tamamlanmada verilir
+        var firstCompletion = progress == null || (!progress.IsCompleted && progress.CompletedAtUtc == null);
         if (progress == null)
         {
             progress = new LessonProgress
@@ -149,20 +155,20 @@ public class LearningProgressService : ILearningProgressService
         else
         {
             progress.IsCompleted = !progress.IsCompleted;
-            progress.CompletedAtUtc = progress.IsCompleted ? DateTime.UtcNow : null;
+            if (progress.IsCompleted)
+                progress.CompletedAtUtc ??= DateTime.UtcNow;
             progress.MarkUpdated();
         }
 
         await _context.SaveChangesAsync(ct);
         await RecalculateCourseProgressAsync(studentId.Value, lesson.Module!.CourseId, ct);
 
-        return Result<LessonProgressDto>.Success(new LessonProgressDto(
-            progress.LessonId,
-            progress.IsCompleted,
-            progress.LastPositionSeconds,
-            progress.MaxPositionSeconds,
-            progress.CompletedAtUtc
-        ));
+        if (firstCompletion && progress.IsCompleted && _gamification != null)
+        {
+            await _gamification.RecordActivityAsync(studentId.Value, ct);
+        }
+
+        return Result<LessonProgressDto>.Success(ToDto(progress));
     }
 
     public async Task<Result<ResumeCourseDto>> GetResumeStateAsync(Guid courseId, CancellationToken ct = default)
@@ -287,7 +293,7 @@ public class LearningProgressService : ILearningProgressService
         else if (!progress.IsCompleted)
         {
             progress.IsCompleted = true;
-            progress.CompletedAtUtc = DateTime.UtcNow;
+            progress.CompletedAtUtc ??= DateTime.UtcNow;
             progress.MarkUpdated();
         }
         else
@@ -298,6 +304,13 @@ public class LearningProgressService : ILearningProgressService
         await _context.SaveChangesAsync(ct);
         await RecalculateCourseProgressAsync(studentId, courseId.Value, ct);
     }
+
+    private static LessonProgressDto ToDto(LessonProgress progress) => new(
+        progress.LessonId,
+        progress.IsCompleted,
+        progress.LastPositionSeconds,
+        progress.MaxPositionSeconds,
+        progress.IsCompleted ? progress.CompletedAtUtc : null);
 
     private async Task RecalculateCourseProgressAsync(Guid studentId, Guid courseId, CancellationToken ct)
     {

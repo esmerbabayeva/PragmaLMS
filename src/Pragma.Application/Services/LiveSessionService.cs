@@ -378,7 +378,7 @@ public class LiveSessionService : ILiveSessionService
                 UserId = studentId,
                 Title = "Yeni canlı dərs planlaşdırıldı",
                 Message = $"{cohort.Name} qrupunda \"{session.Title}\" adlı canlı dərs planlaşdırıldı.",
-                TargetUrl = $"/portal/index.html?view=courseHome"
+                TargetUrl = $"/portal/index.html#groups/{cohort.Id}"
             });
         }
 
@@ -886,7 +886,7 @@ public class LiveSessionService : ILiveSessionService
                         UserId = studentId,
                         Title = "Dərs qeydi hazırdır",
                         Message = $"\"{session.Title}\" canlı dərsinin video qeydi artıq izlənilə bilər.",
-                        TargetUrl = $"/portal/index.html?view=courseHome"
+                        TargetUrl = $"/portal/index.html#groups/{session.CohortId}"
                     });
                 }
 

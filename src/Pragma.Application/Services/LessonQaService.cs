@@ -297,7 +297,7 @@ public class LessonQaService : ILessonQaService
                     Title: "Sualınıza yeni cavab verildi",
                     Message: $"{roleName} sizin \"{question.Title}\" sualınıza cavab yazdı.",
                     Type: NotificationType.LessonQa,
-                    TargetUrl: $"/portal/lesson.html?id={question.LessonId}"
+                    TargetUrl: $"/portal/index.html#lesson/{question.LessonId}/qa"
                 ), ct);
             }
             catch (Exception ex)

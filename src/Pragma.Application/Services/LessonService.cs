@@ -121,10 +121,21 @@ public class LessonService : ILessonService
             lesson.IsPreview,
             lesson.Quiz != null,
             lesson.Quiz?.Id,
-            resources
+            resources,
+            await GetLastPositionAsync(lessonId, userId, cancellationToken)
         );
 
         return Result<LessonDetailDto>.Success(detail);
+    }
+
+    private async Task<int> GetLastPositionAsync(Guid lessonId, Guid? userId, CancellationToken ct)
+    {
+        if (!userId.HasValue) return 0;
+        return await _context.LessonProgresses
+            .AsNoTracking()
+            .Where(p => p.LessonId == lessonId && p.StudentId == userId.Value && !p.IsDeleted)
+            .Select(p => p.LastPositionSeconds)
+            .FirstOrDefaultAsync(ct);
     }
 
     public async Task<Result> UpdateLessonAsync(Guid lessonId, UpdateLessonDto dto, Guid userId, bool isAdmin, CancellationToken cancellationToken = default)

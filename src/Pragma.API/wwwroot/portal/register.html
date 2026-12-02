@@ -72,7 +72,10 @@
         <div x-show="message" x-cloak x-transition role="alert" aria-live="polite"
              class="p-3 rounded-xl text-xs font-semibold flex items-start gap-2"
              :class="isError ? 'bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400' : 'bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400'">
-            <span x-text="isError ? '⚠️' : '✅'"></span>
+            <span class="w-4 h-4 shrink-0 inline-flex items-center justify-center" aria-hidden="true">
+                <svg x-show="isError" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-width="2"/><path stroke-linecap="round" stroke-width="2" d="M12 8v4m0 4h.01"/></svg>
+                <svg x-show="!isError" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+            </span>
             <span x-text="message"></span>
         </div>
 
@@ -302,7 +305,7 @@
                         role_student: 'Tələbə',
                         role_student_desc: 'Kurslara yazılın və öyrənin',
                         role_instructor: 'Müəllim (Instructor)',
-                        role_instructor_desc: 'Kurs yaradın; hesab admin təsdiqindən sonra aktivləşir',
+                        role_instructor_desc: 'Hesab admin təsdiqindən sonra aktivləşir',
                         msg_success_instructor: 'Müəllim hesabı yaradıldı. Admin təsdiqindən sonra kurs yarada biləcəksiniz.'
                     },
                     en: {
@@ -350,7 +353,7 @@
                         role_student: 'Student',
                         role_student_desc: 'Enrol in courses and learn',
                         role_instructor: 'Instructor',
-                        role_instructor_desc: 'Create courses; activated after admin approval',
+                        role_instructor_desc: 'Account activates after admin approval',
                         msg_success_instructor: 'Instructor account created. You can create courses after admin approval.'
                     },
                     ru: {
@@ -398,7 +401,7 @@
                         role_student: 'Студент',
                         role_student_desc: 'Записывайтесь на курсы и учитесь',
                         role_instructor: 'Преподаватель (Instructor)',
-                        role_instructor_desc: 'Создавайте курсы; аккаунт активируется после одобрения администратора',
+                        role_instructor_desc: 'Аккаунт активируется после одобрения администратора',
                         msg_success_instructor: 'Аккаунт преподавателя создан. Создавать курсы можно после одобрения администратора.'
                     }
                 },

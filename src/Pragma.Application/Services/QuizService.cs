@@ -15,19 +15,22 @@ public class QuizService : IQuizService
     private readonly IValidator<CreateQuizDto> _createValidator;
     private readonly ILessonGatingService? _gating;
     private readonly ILearningProgressService? _progress;
+    private readonly IGamificationService? _gamification;
 
     public QuizService(
         IAppDbContext context,
         ICourseAccessService accessService,
         IValidator<CreateQuizDto> createValidator,
         ILessonGatingService? gating = null,
-        ILearningProgressService? progress = null)
+        ILearningProgressService? progress = null,
+        IGamificationService? gamification = null)
     {
         _context = context;
         _accessService = accessService;
         _createValidator = createValidator;
         _gating = gating;
         _progress = progress;
+        _gamification = gamification;
     }
 
     private async Task<Error?> GetLockErrorAsync(Guid lessonId, Guid studentId, CancellationToken ct)
@@ -452,12 +455,19 @@ public class QuizService : IQuizService
         attempt.ScorePercentage = scorePercentage;
         attempt.IsPassed = isPassed;
 
+        var alreadyPassed = await _context.QuizAttempts.AnyAsync(a => a.QuizId == quizId && a.StudentId == studentId && a.IsPassed, cancellationToken);
         _context.QuizAttempts.Add(attempt);
         await _context.SaveChangesAsync(cancellationToken);
 
         if (isPassed && _progress != null)
         {
             await _progress.MarkLessonCompletedAsync(studentId, quiz.LessonId, cancellationToken);
+        }
+
+        // XP yalnız quiz ilk dəfə keçiləndə verilir (limitsiz cəhdlərlə XP yığmaq mümkün olmasın)
+        if (isPassed && !alreadyPassed && _gamification != null)
+        {
+            await _gamification.RecordActivityAsync(studentId, cancellationToken);
         }
 
         var resultDto = new QuizResultDto(

@@ -64,6 +64,19 @@ public class EnrollmentsController : BaseApiController
     }
 
     /// <summary>
+    /// Cari tələbənin eyni anda aktiv kurs limitini və istifadə vəziyyətini qaytarır.
+    /// </summary>
+    [HttpGet("limits")]
+    public async Task<ActionResult<EnrollmentLimitsDto>> GetMyLimits(CancellationToken cancellationToken)
+    {
+        var currentUserId = _currentUserService.UserId;
+        if (!currentUserId.HasValue) return Unauthorized();
+
+        var limits = await _enrollmentService.GetMyLimitsAsync(currentUserId.Value, cancellationToken);
+        return Ok(limits);
+    }
+
+    /// <summary>
     /// Kursa tələbə əlavə edir (Admin hər kursa, Instructor yalnız öz kursuna).
     /// </summary>
     [Authorize(Policy = AuthorizationPolicies.CanManageEnrollments)]

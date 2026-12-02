@@ -177,14 +177,25 @@ public static class DependencyInjection
             services.AddScoped<ILiveRoomProvider, JitsiLiveRoomProvider>();
         }
 
+        var freeDailyAiLimit = int.TryParse(configuration["Ai:FreeDailyLimit"], out var parsedAiLimit) && parsedAiLimit > 0
+            ? parsedAiLimit
+            : 10;
+
         var aiSettings = new AiSettings
         {
             Provider = configuration["Ai:Provider"] ?? "Gemini",
             GeminiApiKey = configuration["Gemini:ApiKey"] ?? configuration["Ai:GeminiApiKey"],
             Local7BEndpoint = configuration["Ai:Local7BEndpoint"] ?? "http://localhost:11434/api/generate",
-            Local7BModel = configuration["Ai:Local7BModel"] ?? "llama3:8b"
+            Local7BModel = configuration["Ai:Local7BModel"] ?? "llama3:8b",
+            FreeDailyLimit = freeDailyAiLimit
         };
         services.AddSingleton(aiSettings);
+
+        var freeMaxActive = int.TryParse(configuration["Enrollment:FreeMaxActiveCourses"], out var parsedMaxCourses) && parsedMaxCourses >= 0
+            ? parsedMaxCourses
+            : 2;
+        services.AddSingleton(new EnrollmentSettings { FreeMaxActiveCourses = freeMaxActive });
+        services.AddScoped<IAiQuotaService, AiQuotaService>();
 
         return services;
     }

@@ -11,4 +11,5 @@ public class AiSettings
     public string? GeminiApiKey { get; set; }
     public string Local7BEndpoint { get; set; } = "http://localhost:11434/api/chat";
     public string Local7BModel { get; set; } = "llama3:8b";
+    public int FreeDailyLimit { get; set; } = 10;
 }

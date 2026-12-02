@@ -2,8 +2,10 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Caching.Memory;
+using Pragma.Application.Common;
 using Pragma.Application.Contracts;
 using Pragma.Application.DTOs.AiMentor;
+using Pragma.Domain.Enums;
 
 namespace Pragma.API.Controllers;
 
@@ -18,15 +20,52 @@ public class AiMentorController : BaseApiController
     private readonly IAiMentorService _aiMentorService;
     private readonly IMemoryCache _memoryCache;
     private readonly ICurrentUserService _currentUserService;
+    private readonly IAiQuotaService _quota;
 
     public AiMentorController(
         IAiMentorService aiMentorService,
         IMemoryCache memoryCache,
-        ICurrentUserService currentUserService)
+        ICurrentUserService currentUserService,
+        IAiQuotaService quota)
     {
         _aiMentorService = aiMentorService;
         _memoryCache = memoryCache;
         _currentUserService = currentUserService;
+        _quota = quota;
+    }
+
+    private async Task<ActionResult?> ConsumeDailyQuotaAsync(CancellationToken ct)
+    {
+        if (await _quota.TryConsumeAsync(ct))
+            return null;
+
+        var problemDetails = new ProblemDetails
+        {
+            Title = "Ai.DailyQuotaExceeded",
+            Detail = $"Gündəlik pulsuz AI Mentor limitiniz ({_quota.DailyLimit} sual) bitib. Limitsiz istifadə üçün Pro plana keçin.",
+            Status = StatusCodes.Status429TooManyRequests,
+            Instance = HttpContext.Request.Path
+        };
+        problemDetails.Extensions["traceId"] = HttpContext.TraceIdentifier;
+        return StatusCode(StatusCodes.Status429TooManyRequests, problemDetails);
+    }
+
+    private ActionResult HandleQuotaResult<T>(Result<T> result)
+    {
+        if (result.IsFailure)
+            _quota.Refund();
+        return HandleResult(result);
+    }
+
+    /// <summary>
+    /// Cari istifadəçinin gündəlik AI Mentor kvotasını (Free vs Pro) qaytarır.
+    /// </summary>
+    [HttpGet("ai/quota")]
+    [ProducesResponseType(typeof(AiQuotaDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<AiQuotaDto>> GetQuota(CancellationToken cancellationToken)
+    {
+        if (!_currentUserService.UserId.HasValue) return Unauthorized();
+        return Ok(await _quota.GetQuotaAsync(cancellationToken));
     }
 
     private bool CheckRateLimit(out ActionResult? errorResult)
@@ -71,8 +110,12 @@ public class AiMentorController : BaseApiController
         if (!CheckRateLimit(out var rateError))
             return rateError!;
 
+        var quotaError = await ConsumeDailyQuotaAsync(cancellationToken);
+        if (quotaError != null)
+            return quotaError;
+
         var result = await _aiMentorService.AskGlobalQuestionAsync(dto.Question, cancellationToken);
-        return HandleResult(result);
+        return HandleQuotaResult(result);
     }
 
     /// <summary>
@@ -87,8 +130,12 @@ public class AiMentorController : BaseApiController
         if (!CheckRateLimit(out var rateError))
             return rateError!;
 
+        var quotaError = await ConsumeDailyQuotaAsync(cancellationToken);
+        if (quotaError != null)
+            return quotaError;
+
         var result = await _aiMentorService.AskLessonQuestionAsync(id, dto.Question, cancellationToken);
-        return HandleResult(result);
+        return HandleQuotaResult(result);
     }
 
     /// <summary>
@@ -100,7 +147,11 @@ public class AiMentorController : BaseApiController
         Guid questionId,
         CancellationToken cancellationToken)
     {
+        var quotaError = await ConsumeDailyQuotaAsync(cancellationToken);
+        if (quotaError != null)
+            return quotaError;
+
         var result = await _aiMentorService.GetQuizQuestionHintAsync(quizId, questionId, cancellationToken);
-        return HandleResult(result);
+        return HandleQuotaResult(result);
     }
 }
