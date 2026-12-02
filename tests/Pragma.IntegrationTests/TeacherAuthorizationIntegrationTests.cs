@@ -145,7 +145,7 @@ public class TeacherAuthorizationIntegrationTests : IClassFixture<CustomWebAppli
     [Fact]
     public async Task Student_AttemptingToAccessTeacherGroups_ShouldReturn403Forbidden()
     {
-        var studentToken = await LoginAsync("student@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
+        var studentToken = await LoginAsync("aytac@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
 
         var request = new HttpRequestMessage(HttpMethod.Get, "/api/teacher/groups");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", studentToken);
@@ -157,7 +157,7 @@ public class TeacherAuthorizationIntegrationTests : IClassFixture<CustomWebAppli
     [Fact]
     public async Task Student_AttemptingToPostAttendance_ShouldReturn403Forbidden()
     {
-        var studentToken = await LoginAsync("student@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
+        var studentToken = await LoginAsync("aytac@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
         var cohortId = Guid.NewGuid();
 
         var request = new HttpRequestMessage(HttpMethod.Post, $"/api/cohorts/{cohortId}/attendance")
@@ -176,7 +176,7 @@ public class TeacherAuthorizationIntegrationTests : IClassFixture<CustomWebAppli
     [Fact]
     public async Task Student_AttemptingToPostComponentGrade_ShouldReturn403Forbidden()
     {
-        var studentToken = await LoginAsync("student@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
+        var studentToken = await LoginAsync("aytac@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
         var cohortId = Guid.NewGuid();
 
         var request = new HttpRequestMessage(HttpMethod.Post, $"/api/cohorts/{cohortId}/grades")
@@ -196,7 +196,7 @@ public class TeacherAuthorizationIntegrationTests : IClassFixture<CustomWebAppli
     [Fact]
     public async Task Student_AttemptingToPostBulkGrades_ShouldReturn403Forbidden()
     {
-        var studentToken = await LoginAsync("student@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
+        var studentToken = await LoginAsync("aytac@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
         var cohortId = Guid.NewGuid();
 
         var request = new HttpRequestMessage(HttpMethod.Post, $"/api/cohorts/{cohortId}/grades/bulk")
@@ -222,8 +222,8 @@ public class TeacherAuthorizationIntegrationTests : IClassFixture<CustomWebAppli
         var leylaUser = await meResponse.Content.ReadFromJsonAsync<CurrentUserDto>();
         leylaUser.Should().NotBeNull();
 
-        // 2. Əsmər (student@pragma.edu.az) kimi daxil ol və kohortları oxu
-        var esmerToken = await LoginAsync("student@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
+        // 2. Aytac (aytac@pragma.edu.az) kimi daxil ol və kohortları oxu
+        var esmerToken = await LoginAsync("aytac@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
         var cohortsRequest = new HttpRequestMessage(HttpMethod.Get, "/api/cohorts");
         cohortsRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", esmerToken);
         var cohortsResponse = await _client.SendAsync(cohortsRequest);
@@ -234,13 +234,13 @@ public class TeacherAuthorizationIntegrationTests : IClassFixture<CustomWebAppli
 
         var cohortId = cohorts.Items.First().Id;
 
-        // 3. Əsmər Leylanın qiymətini çəkməyə cəhd edir (IDOR cəhdi)
+        // 3. Aytac Leylanın qiymətini çəkməyə cəhd edir (IDOR cəhdi)
         var idorRequest = new HttpRequestMessage(HttpMethod.Get, $"/api/cohorts/{cohortId}/grades/students/{leylaUser!.Id}");
         idorRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", esmerToken);
 
         var response = await _client.SendAsync(idorRequest);
 
-        // 4. Əsmər həmin kohortun üzvü olsa belə, müəllim və ya həmin tələbə olmadığı üçün 403 Forbidden almalıdır
+        // 4. Aytac həmin kohortun üzvü olsa belə, müəllim və ya həmin tələbə olmadığı üçün 403 Forbidden almalıdır
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 

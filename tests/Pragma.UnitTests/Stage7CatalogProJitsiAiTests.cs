@@ -155,7 +155,7 @@ public class Stage7CatalogProJitsiAiTests
         Assert.Equal("teacher@pragma.edu.az", userEl.GetProperty("email").GetString());
         Assert.True(userEl.GetProperty("moderator").GetBoolean());
 
-        var student = new LiveMeetingParticipant("stud-1", "Aysel Mammadova", "student@pragma.edu.az");
+        var student = new LiveMeetingParticipant("stud-1", "Aysel Mammadova", "aytac@pragma.edu.az");
         var studentTokenRes = await provider.CreateMeetingTokenAsync(
             roomResult.Value.RoomName,
             isOwner: false,
@@ -409,7 +409,7 @@ public class Stage7CatalogProJitsiAiTests
         var user = new ApplicationUser
         {
             Id = userId,
-            Email = "student@pragma.edu.az",
+            Email = "aytac@pragma.edu.az",
             FirstName = "Test",
             LastName = "Student",
             IsPro = false,

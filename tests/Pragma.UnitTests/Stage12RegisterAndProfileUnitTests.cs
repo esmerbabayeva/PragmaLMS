@@ -114,7 +114,7 @@ assert.ok(app.errors.password.length > 0);
 
 app.firstName = 'Test';
 app.lastName = 'User';
-app.email = 'student@pragma.edu.az';
+app.email = 'aytac@pragma.edu.az';
 app.password = 'weak';
 app.confirmPassword = 'weak';
 assert.strictEqual(app.validateAll(), false);

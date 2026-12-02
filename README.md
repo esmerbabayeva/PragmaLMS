@@ -66,11 +66,15 @@ Sistem `Development` mühitində işə düşdükdə zəngin və real ssenarilər
 | **Admin** | Pragma SuperAdmin | `admin@pragma.edu.az` | `Seed:AdminPassword` ilə təyin olunur | MVC Admin Panel (Port 5089) tam idarəetmə |
 | **Müəllim** | Rəşad Əliyev | `teacher@pragma.edu.az` | `Seed:DefaultPassword` ilə təyin olunur | Kohort jurnalı, davamiyyət və qiymətləndirmə |
 | **Instructor** | Kənan Məmmədov | `instructor@pragma.edu.az` | `Seed:DefaultPassword` ilə təyin olunur | Kurs, modul və dərs kurrikulum idarəsi |
-| **Tələbə 1** | Əsmər Babayeva | `student@pragma.edu.az` | `Seed:DefaultPassword` ilə təyin olunur | 100% bitirilmiş kurs, Fəxri Diplom sahibi |
+| **Tələbə 1** | Aytac Fətəliyeva | `aytac@pragma.edu.az` | `Seed:DefaultPassword` ilə təyin olunur | 100% bitirilmiş kurs, Fəxri Diplom sahibi |
 | **Tələbə 2** | Leyla Qasımova | `leyla@pragma.edu.az` | `Seed:DefaultPassword` ilə təyin olunur | 7 günlük Streak, 210 XP, Liderlər Cədvəli #1 |
 | **Tələbə 3** | Əli Məmmədov | `ali@pragma.edu.az` | `Seed:DefaultPassword` ilə təyin olunur | 3 günlük Streak, 75 XP, Aktiv tələbə |
+| **Tələbə 4** | Rüstəm Babayev | `rustem@pragma.edu.az` | `Seed:DefaultPassword` ilə təyin olunur | Backend kursu 60%, AI kursu 30% |
+| **Tələbə 5** | Sabina Salmanova | `sabina@pragma.edu.az` | `Seed:DefaultPassword` ilə təyin olunur | Frontend kursu bitirilib, 9 günlük streak, 260 XP |
+| **Tələbə 6** | Xumar Osmanova | `xumar@pragma.edu.az` | `Seed:DefaultPassword` ilə təyin olunur | Frontend kursu 70%, Backend kursu 20% |
+| **Tələbə 7** | Fuad Ələkbərli | `fuad@pragma.edu.az` | `Seed:DefaultPassword` ilə təyin olunur | AI kursu bitirilib, Backend kursu 40% |
 | **Canlı dərs müəllimi** | Müəllim | `live.teacher@pragma.edu.az` | `Seed:DefaultPassword` ilə təyin olunur | «LIVE-DEMO: Canlı dərs yoxlaması» qrupunun müəllimi. Hər tətbiq başlanğıcında qrupa *indi + 10 dəqiqə* vaxtına planlanmış Jitsi canlı dərsi yenidən qurulur |
-| **Canlı dərs tələbəsi** | Tələbə | `live.student@pragma.edu.az` | `Seed:DefaultPassword` ilə təyin olunur | Eyni qrupun tələbəsi: qrup səhifəsindən canlı dərsə qoşulur |
+| **Canlı dərs tələbəsi** | Xanımana Babayeva | `xanimana@pragma.edu.az` | `Seed:DefaultPassword` ilə təyin olunur | Eyni qrupun tələbəsi: qrup səhifəsindən canlı dərsə qoşulur |
 
 > [!NOTE]
 > Təhlükəsizlik qaydalarına əsasən layihə mənbə kodunda heç bir sabit şifrə saxlanılmır. Demo istifadəçi şifrələri `dotnet user-secrets` və ya mühit dəyişənləri (`SEED_ADMIN_PASSWORD`, `SEED_DEFAULT_PASSWORD`) vasitəsilə təyin edilir.
@@ -281,7 +285,7 @@ Yerli inkişaf və işləyən proseslərlə (`7143`, `5298`, `5089`) port toqqu�
    * Quiz sual bankı və fərdi imtahan təyinatı (Assignment) nümayiş etdirilir.
 
 3. **Dəqiqə 2–3: Tələbə Tədris Təcrübəsi və Sokratik AI Köməkçi**
-   * Tələbə `student@pragma.edu.az` ilə daxil olunur.
+   * Tələbə `aytac@pragma.edu.az` ilə daxil olunur.
    * Sinema video pleyer, 90% baxış tərəqqisi, videonun saniyəsinə bağlanan ağıllı qeydlər göstərilir.
    * Google Gemini AI Mentor ilə dərs və kvizlər üzrə Sokratik metodla dialoq nümayiş etdirilir.
 
@@ -440,14 +444,14 @@ Müdafiə zamanı münsiflər heyətinə layihənin bütün güclü tərəfləri
 | **SuperAdmin** | `admin@pragma.edu.az` | `setup-dev.ps1` ilə təyin etdiyiniz Admin parol | İnzibatçı idarə paneli, istifadəçi və rol təyini, sistem auditi, bal düzəlişi |
 | **Müəllim** | `teacher@pragma.edu.az` | `setup-dev.ps1` ilə təyin etdiyiniz Default parol | Kohort jurnalı, davamiyyət qeydi, canlı dərslərin planlaşdırılması |
 | **Təlimçi** | `instructor@pragma.edu.az` | `setup-dev.ps1` ilə təyin etdiyiniz Default parol | Kurs və tədris modullarının, video dərslərin və kvizlərin idarəsi |
-| **Tələbə 1 (Pro)** | `student@pragma.edu.az` | `setup-dev.ps1` ilə təyin etdiyiniz Default parol | Pro kurslar, Sokratik AI köməkçi, Diplom sertifikatı sahibi (Əsmər) |
+| **Tələbə 1 (Pro)** | `aytac@pragma.edu.az` | `setup-dev.ps1` ilə təyin etdiyiniz Default parol | Pro kurslar, Sokratik AI köməkçi, Diplom sertifikatı sahibi (Aytac) |
 | **Tələbə 2** | `leyla@pragma.edu.az` | `setup-dev.ps1` ilə təyin etdiyiniz Default parol | Standart tələbə, Dərsdə iştirak sertifikatı (Leyla) |
 | **Tələbə 3** | `ali@pragma.edu.az` | `setup-dev.ps1` ilə təyin etdiyiniz Default parol | Davamiyyət limiti aşılmış tələbə (Dropped statusu nümayişi üçün) |
 | **Canlı dərs müəllimi** | `live.teacher@pragma.edu.az` | `setup-dev.ps1` ilə təyin etdiyiniz Default parol (`Seed:DefaultPassword`) | «LIVE-DEMO» qrupunda indi + 10 dəqiqəyə planlanmış canlı dərsi başladır, davamiyyət yazır |
-| **Canlı dərs tələbəsi** | `live.student@pragma.edu.az` | `setup-dev.ps1` ilə təyin etdiyiniz Default parol (`Seed:DefaultPassword`) | Qrup səhifəsindən canlı dərsə qoşulur |
+| **Canlı dərs tələbəsi** | `xanimana@pragma.edu.az` | `setup-dev.ps1` ilə təyin etdiyiniz Default parol (`Seed:DefaultPassword`) | Qrup səhifəsindən canlı dərsə qoşulur |
 
 > [!TIP]
-> **Canlı dərsin yoxlanışı:** (1) `live.teacher@pragma.edu.az` ilə daxil olun, «LIVE-DEMO: Canlı dərs yoxlaması» qrupunda planlanmış dərsi başladın. (2) Başqa brauzerdə `live.student@pragma.edu.az` ilə daxil olub qrup səhifəsindən dərsə qoşulun. (3) Müəllim davamiyyəti yazır. Dərs vaxtı hər seed işə düşəndə (tətbiq yenidən başladılanda) *indi + 10 dəqiqə* olaraq yenilənir, dublikat yaranmır.
+> **Canlı dərsin yoxlanışı:** (1) `live.teacher@pragma.edu.az` ilə daxil olun, «LIVE-DEMO: Canlı dərs yoxlaması» qrupunda planlanmış dərsi başladın. (2) Başqa brauzerdə `xanimana@pragma.edu.az` ilə daxil olub qrup səhifəsindən dərsə qoşulun. (3) Müəllim davamiyyəti yazır. Dərs vaxtı hər seed işə düşəndə (tətbiq yenidən başladılanda) *indi + 10 dəqiqə* olaraq yenilənir, dublikat yaranmır.
 
 ### 2. Canlı Nümayiş Addımları (Münsiflər Heyəti Üçün)
 

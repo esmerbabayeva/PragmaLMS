@@ -97,7 +97,7 @@ public class CategoryIntegrationTests : IClassFixture<CustomWebApplicationFactor
     [Fact]
     public async Task PostCategory_AsStudent_Returns403Forbidden()
     {
-        var studentToken = await LoginAsync("student@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
+        var studentToken = await LoginAsync("aytac@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", studentToken);
 
         var createDto = new CreateCategoryDto("İcazəsiz", null, null, 1);
@@ -259,7 +259,7 @@ public class CategoryIntegrationTests : IClassFixture<CustomWebApplicationFactor
         teacherDeleteResponse.StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
         // 4. Tələbə (Student) kimi PUT və DELETE etməyə cəhd et -> 403
-        var studentToken = await LoginAsync("student@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
+        var studentToken = await LoginAsync("aytac@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", studentToken);
 
         var studentPutResponse = await _client.PutAsJsonAsync($"/api/categories/{categoryId}", updateDto);

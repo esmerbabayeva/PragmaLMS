@@ -858,7 +858,7 @@ public class LiveSessionsUnitTests
             .ReturnsAsync(new Dictionary<Guid, UserBasicInfoDto>
             {
                 [teacherId] = new UserBasicInfoDto(teacherId, "Teacher Name", "secret-teacher@pragma.edu.az", false, "/avatars/t.png"),
-                [studentId] = new UserBasicInfoDto(studentId, "Student Name", "secret-student@pragma.edu.az", false, "/avatars/s.png")
+                [studentId] = new UserBasicInfoDto(studentId, "Student Name", "secret-aytac@pragma.edu.az", false, "/avatars/s.png")
             });
 
         var groupService = new GroupService(context, lookupMock.Object);
@@ -873,12 +873,12 @@ public class LiveSessionsUnitTests
 
         var detailJson = System.Text.Json.JsonSerializer.Serialize(adminDetail.Value);
         Assert.DoesNotContain("secret-teacher@pragma.edu.az", detailJson);
-        Assert.DoesNotContain("secret-student@pragma.edu.az", detailJson);
+        Assert.DoesNotContain("secret-aytac@pragma.edu.az", detailJson);
 
         var myGroups = await groupService.GetMyGroupsAsync(studentId, isAdmin: false, isTeacher: false, isInstructor: false);
         Assert.True(myGroups.IsSuccess);
         var myJson = System.Text.Json.JsonSerializer.Serialize(myGroups.Value);
         Assert.DoesNotContain("secret-teacher@pragma.edu.az", myJson);
-        Assert.DoesNotContain("secret-student@pragma.edu.az", myJson);
+        Assert.DoesNotContain("secret-aytac@pragma.edu.az", myJson);
     }
 }

@@ -159,7 +159,7 @@ public class CohortPaginationIntegrationTests : IClassFixture<CustomWebApplicati
         teacherPaged!.TotalCount.Should().BeLessThanOrEqualTo(adminTotal);
 
         // 3. Tələbə yalnız yazıldığı kohortları görür
-        var studentToken = await LoginAsync("student@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
+        var studentToken = await LoginAsync("aytac@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
         var studentReq = new HttpRequestMessage(HttpMethod.Get, "/api/cohorts");
         studentReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", studentToken);
         var studentRes = await _client.SendAsync(studentReq);

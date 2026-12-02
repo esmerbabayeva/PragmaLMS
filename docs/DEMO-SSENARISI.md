@@ -3,7 +3,7 @@
 ## Hazırlıq (Demodan 2 dəqiqə əvvəl)
 1. API və Portalı işə salın: `dotnet run --project src/Pragma.API` (`http://localhost:5298/portal/index.html`).
 2. Admin MVC Panelini ayrı terminalda işə salın: `dotnet run --project src/Pragma.Admin` (`http://localhost:5089`).
-3. Brauzerdə 2 ayrı profil və ya gizli (Incognito) pəncərə açın: Pəncərə 1 → Admin (`localhost:5089`) və Müəllim (`localhost:5298/portal/index.html`); Pəncərə 2 → Tələbə (`student@pragma.edu.az` / `leyla@pragma.edu.az`).
+3. Brauzerdə 2 ayrı profil və ya gizli (Incognito) pəncərə açın: Pəncərə 1 → Admin (`localhost:5089`) və Müəllim (`localhost:5298/portal/index.html`); Pəncərə 2 → Tələbə (`aytac@pragma.edu.az` / `leyla@pragma.edu.az`).
 4. Demo parolları yalnız `dotnet user-secrets` (`Seed:AdminPassword` və `Seed:DefaultPassword`) mənbəsindən götürülür.
 
 ---
@@ -33,23 +33,23 @@
 | `#groups/<FE-101 id>` | `teacher@pragma.edu.az` | Sağ paneldə `Dərsi indi başlat` | Əsas sütunun üstündə 16:9 video otağı (8x8.vc / JaaS), `Tam ekran` və `Otaqdan çıx` düymələri, «● CANLI» nişanı | "Müəllim planlı dərs gözləmədən istənilən an canlı dərsi başlada bilər." |
 | `#groups/<FE-101 id>` (zəngdə) | `teacher@pragma.edu.az` | `Axın` → `Dərslər` → `İştirakçılar` tablarını dəyişin | Video otağı yerində qalır, iştirakçılarda müəllim yuxarıda, e-poçt göstərilmir | "Tab dəyişəndə zəng kəsilmir, şəxsi məlumat (e-poçt) gizlidir." |
 | `#groups/<FE-101 id>` (zəngdə) | `teacher@pragma.edu.az` | `Hamı üçün bitir` → təsdiq pəncərəsində `OK` | Video otağı bağlanır, «Canlı dərs başa çatdı.» bildirişi; `Otaqdan çıx` altında 2 dəqiqə qaydası qeydi | "Müəllim çıxıb 120 saniyə ərzində qayıtmasa (heartbeat yoxdursa) dərs avtomatik bitir." |
-| `#groups/<FE-101 id>` | `student@pragma.edu.az` (ayrı brauzer / gizli pəncərə) | Sol menyuda `Qruplarım` → `FE-101` | Yalnız öz qrupları görünür (BE-201 yoxdur); sağ paneldə passiv düymə «Müəllim hələ dərsə qoşulmayıb.» | "Tələbə yalnız aktiv üzv olduğu qrupları görür və müəllimdən əvvəl otağa girə bilmir." |
-| `#groups/<FE-101 id>` | `student@pragma.edu.az` | Müəllim dərsi başladandan sonra ≤15–20 san gözləyin → `Canlı dərsə qoşul` | Düymə avtomatik aktivləşir («Canlı dərs başladı» bildirişi), klikdə eyni video otağı açılır | "Status polling ilə yenilənir, səhifəni yeniləməyə ehtiyac yoxdur." |
-| `#groups/<FE-101 id>` | `student@pragma.edu.az` | Müəllim `Hamı üçün bitir` edəndə gözləyin | Tələbədə zəng özü bağlanır, «Canlı dərs başa çatdı.» bildirişi, düymə yenidən passiv olur | "Dərs bitəndə bütün iştirakçılar avtomatik otaqdan çıxarılır." |
-| `#groups/<BE-201 id>` (birbaşa ünvan) | `student@pragma.edu.az` | Admin-dən götürülmüş BE-201 ünvanını tələbə brauzerində açın | «Qrup tapılmadı və ya icazəniz yoxdur» və `Geri` düyməsi | "Başqasının qrupuna birbaşa link ilə də daxil olmaq mümkün deyil (server 403)." |
+| `#groups/<FE-101 id>` | `aytac@pragma.edu.az` (ayrı brauzer / gizli pəncərə) | Sol menyuda `Qruplarım` → `FE-101` | Yalnız öz qrupları görünür (BE-201 yoxdur); sağ paneldə passiv düymə «Müəllim hələ dərsə qoşulmayıb.» | "Tələbə yalnız aktiv üzv olduğu qrupları görür və müəllimdən əvvəl otağa girə bilmir." |
+| `#groups/<FE-101 id>` | `aytac@pragma.edu.az` | Müəllim dərsi başladandan sonra ≤15–20 san gözləyin → `Canlı dərsə qoşul` | Düymə avtomatik aktivləşir («Canlı dərs başladı» bildirişi), klikdə eyni video otağı açılır | "Status polling ilə yenilənir, səhifəni yeniləməyə ehtiyac yoxdur." |
+| `#groups/<FE-101 id>` | `aytac@pragma.edu.az` | Müəllim `Hamı üçün bitir` edəndə gözləyin | Tələbədə zəng özü bağlanır, «Canlı dərs başa çatdı.» bildirişi, düymə yenidən passiv olur | "Dərs bitəndə bütün iştirakçılar avtomatik otaqdan çıxarılır." |
+| `#groups/<BE-201 id>` (birbaşa ünvan) | `aytac@pragma.edu.az` | Admin-dən götürülmüş BE-201 ünvanını tələbə brauzerində açın | «Qrup tapılmadı və ya icazəniz yoxdur» və `Geri` düyməsi | "Başqasının qrupuna birbaşa link ilə də daxil olmaq mümkün deyil (server 403)." |
 
 ---
 
 ## C) Tələbə Portalı (`http://localhost:5298/portal/index.html`)
 | Ünvan | Hesab | Nə basılır | Nə görünməlidir | Demo zamanı deyiləcək 1 cümlə |
 | :--- | :--- | :--- | :--- | :--- |
-| `localhost:5298/portal/index.html#catalog` | `student@pragma.edu.az` (`Seed:DefaultPassword`) | `Kurslar Kataloqu` bölməsini açın | Kurs kartları, Pro nişanları və filtrlər | "Kataloqda pulsuz və Pro kurslar ayrılır, Pro olmayan tələbə Pro kursa yazıla bilmir." |
-| `localhost:5298/portal/index.html#dashboard` | `student@pragma.edu.az` | `Mənim Dərslərim` → kurs və dərs seçin | Video/mətn pleyeri, dərs qeydləri və tamamlama işarəsi | "Tələbə dərs izlədikcə qeydlər aparır və irəliləyiş avtomatik yadda saxlanılır." |
-| `localhost:5298/portal/index.html` (Pleyer / AI vidcet) | `student@pragma.edu.az` | Pleyerdə `AI` tabını və ya üzən AI vidcetini açın, sual verin | Gemini / Fallback AI mentor cavabı | "AI Mentor dərs kontekstinə və akademik qaydalara uyğun ani izah verir." |
-| `localhost:5298/portal/index.html` (Pleyer Quiz) | `student@pragma.edu.az` | Quiz tabında test suallarını cavablayın | Quiz nəticəsi və ən yaxşı cəhdin bal hesabına təsiri | "Quiz nəticələri avtomatik hesablanır və yekun balın 30%-ni təşkil edir." |
+| `localhost:5298/portal/index.html#catalog` | `aytac@pragma.edu.az` (`Seed:DefaultPassword`) | `Kurslar Kataloqu` bölməsini açın | Kurs kartları, Pro nişanları və filtrlər | "Kataloqda pulsuz və Pro kurslar ayrılır, Pro olmayan tələbə Pro kursa yazıla bilmir." |
+| `localhost:5298/portal/index.html#dashboard` | `aytac@pragma.edu.az` | `Mənim Dərslərim` → kurs və dərs seçin | Video/mətn pleyeri, dərs qeydləri və tamamlama işarəsi | "Tələbə dərs izlədikcə qeydlər aparır və irəliləyiş avtomatik yadda saxlanılır." |
+| `localhost:5298/portal/index.html` (Pleyer / AI vidcet) | `aytac@pragma.edu.az` | Pleyerdə `AI` tabını və ya üzən AI vidcetini açın, sual verin | Gemini / Fallback AI mentor cavabı | "AI Mentor dərs kontekstinə və akademik qaydalara uyğun ani izah verir." |
+| `localhost:5298/portal/index.html` (Pleyer Quiz) | `aytac@pragma.edu.az` | Quiz tabında test suallarını cavablayın | Quiz nəticəsi və ən yaxşı cəhdin bal hesabına təsiri | "Quiz nəticələri avtomatik hesablanır və yekun balın 30%-ni təşkil edir." |
 | `localhost:5298/portal/index.html#leaderboard` | `leyla@pragma.edu.az` (`Seed:DefaultPassword`) | `Liderlər Cədvəli` və `Mənim Dərslərim` (elanlar/XP/streak) | Streak, XP, nişanlar və yalnız açıq profilli liderlər | "Gamifikasiya tələbə motivasiyasını artırır, gizli profillər isə liderlər cədvəlindən çıxarılır." |
-| `localhost:5298/portal/index.html#settings` | `student@pragma.edu.az` | `Ayarlar` bölməsində dil (`AZ/EN/RU`), tema (`Light/Dark/System`) və məxfiliyi dəyişin | Dərhal yenilənən UI dili, tema və profil görünürlüyü | "Portal tam 3 dildə işləyir və istifadəçi məxfiliyinə tam nəzarət edir." |
-| `localhost:5298/verify/{kod}` | İctimai / `student@pragma.edu.az` | `Profilim` bölməsindən sertifikatı açın və ya `/verify/{kod}` ünvanına keçin | QR kodlu PDF və ictimai doğrulama səhifəsi | "Hər diplom və iştirak sertifikatı unikal kod və QR vasitəsilə ictimai doğrulana bilir." |
+| `localhost:5298/portal/index.html#settings` | `aytac@pragma.edu.az` | `Ayarlar` bölməsində dil (`AZ/EN/RU`), tema (`Light/Dark/System`) və məxfiliyi dəyişin | Dərhal yenilənən UI dili, tema və profil görünürlüyü | "Portal tam 3 dildə işləyir və istifadəçi məxfiliyinə tam nəzarət edir." |
+| `localhost:5298/verify/{kod}` | İctimai / `aytac@pragma.edu.az` | `Profilim` bölməsindən sertifikatı açın və ya `/verify/{kod}` ünvanına keçin | QR kodlu PDF və ictimai doğrulama səhifəsi | "Hər diplom və iştirak sertifikatı unikal kod və QR vasitəsilə ictimai doğrulana bilir." |
 
 ---
 

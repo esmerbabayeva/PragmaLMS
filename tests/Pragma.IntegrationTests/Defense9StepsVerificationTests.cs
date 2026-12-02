@@ -67,7 +67,7 @@ public class Defense9StepsVerificationTests : IClassFixture<CustomWebApplication
         teacherToken.Should().NotBeNullOrWhiteSpace();
         teacherRefresh.Should().NotBeNullOrWhiteSpace();
 
-        var (studentToken, _) = await LoginAsync("student@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
+        var (studentToken, _) = await LoginAsync("aytac@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
         studentToken.Should().NotBeNullOrWhiteSpace();
 
         var (leylaToken, _) = await LoginAsync("leyla@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
@@ -105,8 +105,8 @@ public class Defense9StepsVerificationTests : IClassFixture<CustomWebApplication
             .FirstOrDefaultAsync(l => !l.IsDeleted);
         testLesson.Should().NotBeNull("Test üçün ən azı 1 dərs mövcud olmalıdır.");
 
-        // 2. Tələbə girişi (Əsmər)
-        var (studentToken, _) = await LoginAsync("student@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
+        // 2. Tələbə girişi (Aytac)
+        var (studentToken, _) = await LoginAsync("aytac@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
         SetBearerToken(studentToken);
 
         // 3. Video 90% tərəqqi qaydası: 100 saniyəlik videonun 92 saniyəsinə baxıldıqda tamamlanma
@@ -135,7 +135,7 @@ public class Defense9StepsVerificationTests : IClassFixture<CustomWebApplication
     [Fact]
     public async Task Step3_SocraticAiMentor_Guidance_And_Protection_Success()
     {
-        var (studentToken, _) = await LoginAsync("student@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
+        var (studentToken, _) = await LoginAsync("aytac@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
         SetBearerToken(studentToken);
 
         // 1. Qlobal AI Mentora sual verilməsi
@@ -177,8 +177,8 @@ public class Defense9StepsVerificationTests : IClassFixture<CustomWebApplication
         var grades = await response.Content.ReadFromJsonAsync<List<StudentAcademicGradeSummary>>();
         grades.Should().NotBeNull();
 
-        // Əsmər: 93.5 (>= 70 Diplom)
-        var esmer = grades!.First(g => g.StudentEmail == "student@pragma.edu.az");
+        // Aytac: 93.5 (>= 70 Diplom)
+        var esmer = grades!.First(g => g.StudentEmail == "aytac@pragma.edu.az");
         esmer.OfficialScore.Should().Be(93.5m);
         esmer.OfficialScore.Should().BeGreaterThanOrEqualTo(70.0m);
 
@@ -238,7 +238,7 @@ public class Defense9StepsVerificationTests : IClassFixture<CustomWebApplication
         diplomaResp.StatusCode.Should().Be(HttpStatusCode.OK);
         var diploma = await diplomaResp.Content.ReadFromJsonAsync<CertificateVerificationDto>();
         diploma!.Type.Should().Be(CertificateType.Diploma);
-        diploma.StudentFullName.Should().Be("Əsmər Babayeva");
+        diploma.StudentFullName.Should().Be("Aytac Fətəliyeva");
 
         // 2. Dərsdə iştirak sertifikatı ictimai yoxlanışı
         var attendResp = await _client.GetAsync("/api/certificates/verify/PRAGMA-ATTEND-2026");

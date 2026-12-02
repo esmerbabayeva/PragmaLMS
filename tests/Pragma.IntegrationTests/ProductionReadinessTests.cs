@@ -151,7 +151,7 @@ public class ProductionReadinessTests
         // 2. Demo accounts were NOT created in Production
         using var scope = _bootFactory.Services.CreateScope();
         var userMgr = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        (await userMgr.FindByEmailAsync("student@pragma.edu.az")).Should().BeNull();
+        (await userMgr.FindByEmailAsync("aytac@pragma.edu.az")).Should().BeNull();
         (await userMgr.FindByEmailAsync("teacher@pragma.edu.az")).Should().BeNull();
         (await userMgr.FindByEmailAsync("admin@pragma.edu.az")).Should().BeNull();
     }

@@ -198,7 +198,7 @@ public class AuthIntegrationTests : IClassFixture<AuthIntegrationTestsFactory>
     [Fact]
     public async Task PasswordLogin_RefreshToken_CanBeRotated_AndOldTokenCannotBeReused()
     {
-        var loginResponse = await _client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto("student@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword));
+        var loginResponse = await _client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto("aytac@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword));
         loginResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         var authResult = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>();
         authResult.Should().NotBeNull();
@@ -235,7 +235,7 @@ public class AuthIntegrationTests : IClassFixture<AuthIntegrationTestsFactory>
         passwordlessResult!.ExpiresInMinutes.Should().Be(15);
 
         // 2. Password login -> >= 60 dəqiqə (appsettings-də 120)
-        var loginResponse = await _client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto("student@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword));
+        var loginResponse = await _client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto("aytac@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword));
         loginResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         var passwordResult = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>();
         passwordResult!.ExpiresInMinutes.Should().BeGreaterThanOrEqualTo(60);
