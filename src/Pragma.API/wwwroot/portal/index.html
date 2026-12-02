@@ -121,6 +121,54 @@
                 overscroll-behavior: contain;
             }
         }
+        /* Design system layer: calm, consistent controls */
+        html { -webkit-tap-highlight-color: transparent; }
+        body { font-feature-settings: "cv11", "ss01"; -webkit-font-smoothing: antialiased; }
+        button, [role="button"], a { touch-action: manipulation; }
+        button:not(.whitespace-normal):not(.settings-nav-item):not(:has(div, p, h1, h2, h3, h4, ul, img)) {
+            white-space: nowrap;
+        }
+        button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible {
+            outline: 2px solid #2563eb;
+            outline-offset: 2px;
+        }
+        h1, h2, h3 { text-wrap: balance; letter-spacing: -0.015em; }
+        .font-extrabold, .font-black { font-weight: 700; }
+        html body .font-mono { font-family: "Plus Jakarta Sans", system-ui, sans-serif; }
+        html body code, html body pre, html body kbd, html body .font-code { font-family: "JetBrains Mono", ui-monospace, monospace; }
+        html body .uppercase.tracking-wider, html body .uppercase.tracking-widest { letter-spacing: 0.04em; }
+        html body .font-extrabold, html body .font-black { font-weight: 700; }
+        .font-mono, .tabular-nums, td, th { font-variant-numeric: tabular-nums; }
+        select { background-color: #fff; color: #171717; }
+        .dark select { background-color: #111113; color: #f5f5f5; }
+
+        .journal-seg { display: inline-flex; flex-wrap: wrap; max-width: 100%; padding: 3px; gap: 2px; border-radius: 10px; background: #f4f4f5; border: 1px solid #e4e4e7; }
+        .dark .journal-seg { background: #111113; border-color: #27272a; }
+        .journal-seg > button { padding: 6px 12px; border-radius: 7px; font-size: 12.5px; font-weight: 600; color: #52525b; transition: background-color .15s, color .15s; }
+        .dark .journal-seg > button { color: #a1a1aa; }
+        .journal-seg > button:hover { color: #18181b; }
+        .dark .journal-seg > button:hover { color: #fafafa; }
+        .journal-seg > button[aria-pressed="true"] { background: #fff; color: #18181b; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+        .dark .journal-seg > button[aria-pressed="true"] { background: #27272a; color: #fafafa; }
+
+        .att-pick { display: inline-flex; border: 1px solid #e4e4e7; border-radius: 8px; overflow: hidden; }
+        .dark .att-pick { border-color: #27272a; }
+        .att-pick > button { min-width: 2rem; padding: 5px 8px; font-size: 12px; font-weight: 600; color: #71717a; background: transparent; transition: background-color .12s, color .12s; }
+        .att-pick > button + button { border-left: 1px solid #e4e4e7; }
+        .dark .att-pick > button + button { border-left-color: #27272a; }
+        .att-pick > button:hover:not(:disabled) { background: #f4f4f5; color: #18181b; }
+        .dark .att-pick > button:hover:not(:disabled) { background: #1f1f23; color: #fafafa; }
+        .att-pick > button:disabled { cursor: not-allowed; opacity: .5; }
+        .att-pick > button[data-s="1"][aria-pressed="true"] { background: #16a34a; color: #fff; }
+        .att-pick > button[data-s="2"][aria-pressed="true"] { background: #dc2626; color: #fff; }
+        .att-pick > button[data-s="4"][aria-pressed="true"] { background: #d97706; color: #fff; }
+        .att-pick > button[data-s="3"][aria-pressed="true"] { background: #2563eb; color: #fff; }
+        .journal-score { width: 5.5rem; text-align: right; }
+        .journal-score::-webkit-inner-spin-button { opacity: .4; }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+        }
         @media (prefers-reduced-motion: reduce) {
             .pragma-live-dot, .pragma-group-card {
                 animation: none !important;
@@ -285,10 +333,9 @@
                         <nav class="space-y-1">
                             <button @click="guardNavigation(() => { activeView = 'instructor'; sidebarOpen = false; history.replaceState(null, '', '#instructor'); loadInstructorData(); })" :class="activeView === 'instructor' ? 'bg-blue-100 text-blue-900 border-l-2 border-blue-600 dark:bg-blue-950/60 dark:text-blue-200 dark:border-blue-400 font-semibold shadow-xs' : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:text-white dark:hover:bg-neutral-900/60'" class="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs transition text-left cursor-pointer">
                                 <div class="flex items-center gap-2.5 min-w-0 pr-2">
-                                    <span class="shrink-0 inline-flex text-blue-600 dark:text-blue-400" aria-hidden="true"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-briefcase"></use></svg></span>
+                                    <span class="shrink-0 inline-flex opacity-80" aria-hidden="true"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-briefcase"></use></svg></span>
                                     <span class="truncate" x-text="t('instructor_title')">Kurs İdarəetməsi</span>
                                 </div>
-                                <span class="px-1.5 py-0.2 text-[9px] font-mono font-bold rounded bg-blue-200 text-blue-800 dark:bg-blue-900/80 dark:text-blue-200 shrink-0" x-text="t('badge_course')">KURS</span>
                             </button>
                         </nav>
                     </div>
@@ -305,10 +352,9 @@
                                     :aria-current="activeView === 'teacher' && teacherTab === 'students' ? 'page' : 'false'"
                                     class="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs transition text-left cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500">
                                 <div class="flex items-center gap-2.5">
-                                    <span class="shrink-0 inline-flex text-emerald-600 dark:text-emerald-400" aria-hidden="true"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-barChart"></use></svg></span>
+                                    <span class="shrink-0 inline-flex opacity-80" aria-hidden="true"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-barChart"></use></svg></span>
                                     <span x-text="t('nav_teacher_journal')">Qrup Jurnalı</span>
                                 </div>
-                                <span class="px-1.5 py-0.2 text-[9px] font-mono font-bold rounded bg-emerald-200 text-emerald-800 dark:bg-emerald-900/80 dark:text-emerald-200" x-text="t('badge_journal')">JURNAL</span>
                             </button>
 
                             <!-- Testlər və Suallar -->
@@ -317,10 +363,9 @@
                                     :aria-current="activeView === 'teacher' && teacherTab === 'quizzes' ? 'page' : 'false'"
                                     class="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs transition text-left cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500">
                                 <div class="flex items-center gap-2.5">
-                                    <span class="shrink-0 inline-flex text-amber-600 dark:text-amber-400" aria-hidden="true"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-lightbulb"></use></svg></span>
+                                    <span class="shrink-0 inline-flex opacity-80" aria-hidden="true"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-lightbulb"></use></svg></span>
                                     <span x-text="t('nav_teacher_quizzes')">Testlər & Quiz Builder</span>
                                 </div>
-                                <span class="px-1.5 py-0.2 text-[9px] font-mono font-bold rounded bg-amber-200 text-amber-800 dark:bg-amber-900/80 dark:text-amber-200" x-text="t('badge_quiz')">TEST</span>
                             </button>
 
                             <!-- Qruplarım və Dərs Saatları -->
@@ -329,10 +374,9 @@
                                     :aria-current="activeView === 'teacher' && teacherTab === 'groups' ? 'page' : 'false'"
                                     class="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs transition text-left cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500">
                                 <div class="flex items-center gap-2.5">
-                                    <span class="shrink-0 inline-flex text-teal-600 dark:text-teal-400" aria-hidden="true"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-building"></use></svg></span>
+                                    <span class="shrink-0 inline-flex opacity-80" aria-hidden="true"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-building"></use></svg></span>
                                     <span x-text="t('nav_teacher_groups')">Qruplarım & Dərs Saatları</span>
                                 </div>
-                                <span class="px-1.5 py-0.2 text-[9px] font-mono font-bold rounded bg-teal-200 text-teal-800 dark:bg-teal-900/80 dark:text-teal-200" x-text="t('badge_hours')">SAAT</span>
                             </button>
 
                             <!-- Yoxlanmalı açıq cavablar -->
@@ -341,7 +385,7 @@
                                     :aria-current="activeView === 'teacher' && teacherTab === 'reviews' ? 'page' : 'false'"
                                     class="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs transition text-left cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500">
                                 <div class="flex items-center gap-2.5">
-                                    <span class="shrink-0 inline-flex text-indigo-600 dark:text-indigo-400" aria-hidden="true"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-sparkles"></use></svg></span>
+                                    <span class="shrink-0 inline-flex opacity-80" aria-hidden="true"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-sparkles"></use></svg></span>
                                     <span x-text="t('nav_teacher_reviews')">Yoxlanmalı cavablar</span>
                                 </div>
                                 <span x-show="quizReviewTotal > 0" class="px-1.5 py-0.2 text-[9px] font-mono font-bold rounded bg-indigo-200 text-indigo-800 dark:bg-indigo-900/80 dark:text-indigo-200" x-text="quizReviewTotal"></span>
@@ -397,7 +441,7 @@
         <!-- YAN PANEL AŞAĞI BLOKU: İSTİFADƏÇİ & TƏNZİMLƏMƏLƏR -->
         <div class="p-3 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-[#0e0e10] space-y-3">
             <!-- Qlobal AI Mentor Yan Menyu Düyməsi -->
-            <button type="button" x-show="!quizSessionActive" @click="globalAiOpen = !globalAiOpen" class="w-full flex items-center justify-between p-2.5 rounded-xl bg-gradient-to-r from-blue-600/10 via-indigo-600/10 to-purple-600/10 border border-blue-500/20 hover:border-blue-500/40 text-blue-600 dark:text-blue-400 text-xs font-bold transition cursor-pointer">
+            <button type="button" x-show="!quizSessionActive" @click="globalAiOpen = !globalAiOpen" class="w-full flex items-center justify-between p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/60 hover:bg-blue-100 dark:hover:bg-blue-950/50 text-blue-600 dark:text-blue-400 text-xs font-bold transition cursor-pointer">
                 <span class="flex items-center gap-2">
                     <span class="inline-flex text-blue-600 dark:text-blue-400" aria-hidden="true"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-sparkles"></use></svg></span>
                     <span>Pragma AI Mentor</span>
@@ -522,7 +566,7 @@
                             </button>
                         </template>
                         <template x-if="!isPro">
-                            <button @click="openAccountSettings('membership')" class="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-gradient-to-r from-amber-500/10 to-amber-600/20 text-amber-700 dark:text-amber-300 border border-amber-400/50 hover:bg-amber-100 dark:hover:bg-amber-950/50 transition cursor-pointer flex items-center gap-1 shadow-2xs">
+                            <button @click="openAccountSettings('membership')" class="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border border-amber-400/50 hover:bg-amber-100 dark:hover:bg-amber-950/50 transition cursor-pointer flex items-center gap-1 shadow-2xs">
                                 <span class="inline-flex" aria-hidden="true"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-crown"></use></svg></span>
                                 <span class="hidden sm:inline" x-text="t('btn_go_pro')">Pro-ya Keç</span>
                             </button>
@@ -628,7 +672,7 @@
 
                 <!-- Qaldığın yerdən davam et (Quick Resume Hero) -->
                 <template x-if="token && isStudent && getResumeCandidate()">
-                    <div class="rounded-2xl border border-blue-200/80 dark:border-blue-900/50 bg-gradient-to-r from-blue-50/80 via-white to-indigo-50/70 dark:from-blue-950/30 dark:via-[#161618] dark:to-indigo-950/20 p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div class="rounded-2xl border border-blue-200/80 dark:border-blue-900/50 bg-white dark:bg-[#161618] p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div class="flex items-center gap-3.5 min-w-0">
                             <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-sm" aria-hidden="true"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-play"></use></svg></div>
                             <div class="min-w-0">
@@ -808,7 +852,7 @@
                         <template x-for="course in enrolledCourses" :key="course.id">
                             <div class="bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-2xl overflow-hidden shadow-sm hover:shadow-md dark:shadow-lg dark:hover:border-neutral-700 transition flex flex-col group">
                                 <!-- Kurs Şəkli / Başlıq Bloku (Contrast Banner) -->
-                                <div class="h-36 bg-gradient-to-br from-slate-800 to-indigo-950 dark:from-[#1c1c20] dark:to-[#0f0f12] border-b border-neutral-200 dark:border-neutral-800 p-4 text-white flex flex-col justify-between relative">
+                                <div class="h-36 bg-neutral-800 dark:bg-[#1a1a1d] border-b border-neutral-200 dark:border-neutral-800 p-4 text-white flex flex-col justify-between relative">
                                     <span class="self-start px-2.5 py-0.5 rounded-md bg-white/20 backdrop-blur border border-white/20 dark:bg-neutral-900/80 dark:border-neutral-700/60 text-[10px] font-mono text-white dark:text-blue-400 uppercase tracking-wider" x-text="getCategoryName(course.categoryName)">C# .NET</span>
                                     <div>
                                         <h3 class="font-bold text-base text-white tracking-tight leading-snug line-clamp-2" x-text="getCourseTitle(course)">C# 14 & .NET 10 Clean Architecture</h3>
@@ -873,14 +917,14 @@
                                     <span class="text-blue-600 dark:text-blue-400 font-mono font-bold" x-text="calculateCourseProgress(activeCourse) + '%'">0%</span>
                                 </div>
                                 <div class="w-full bg-neutral-100 dark:bg-neutral-800 h-2.5 rounded-full overflow-hidden">
-                                    <div class="bg-gradient-to-r from-blue-600 to-indigo-600 h-2.5 rounded-full transition-all duration-500" :style="`width: ${calculateCourseProgress(activeCourse)}%`"></div>
+                                    <div class="bg-blue-600 h-2.5 rounded-full transition-all duration-500" :style="`width: ${calculateCourseProgress(activeCourse)}%`"></div>
                                 </div>
                             </div>
                         </div>
 
                         <!-- Əsas Əməliyyat Düyməsi (Davam et) -->
                         <div class="flex flex-col sm:flex-row lg:flex-col gap-3 w-full sm:w-auto">
-                            <button @click="startOrResumeCourse(activeCourse)" class="py-3 px-6 rounded-2xl bg-gradient-to-r from-blue-600 via-blue-700 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold text-sm shadow-lg shadow-blue-500/20 flex items-center justify-center gap-2.5 transition cursor-pointer">
+                            <button @click="startOrResumeCourse(activeCourse)" class="py-3 px-6 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm flex items-center justify-center gap-2.5 transition cursor-pointer">
                                 <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"/></svg>
                                 <span x-text="t('btn_continue_learning')">Davam et</span>
                             </button>
@@ -1111,14 +1155,14 @@
                 </div>
 
                 <!-- Kurs Kartları Siyahısı (Grid) -->
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                     <template x-for="course in allCourses" :key="course.id">
                         <div class="bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-2xl overflow-hidden shadow-sm hover:shadow-md dark:shadow-lg dark:hover:border-neutral-700 transition flex flex-col group relative">
                             <!-- Kurs Şəkli / Qradiyent Başlığı -->
-                            <div class="h-44 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-800 dark:from-[#1c1c20] dark:to-[#0f0f12] border-b border-neutral-200 dark:border-neutral-800 p-5 text-white flex flex-col justify-between relative overflow-hidden">
+                            <div class="h-44 bg-neutral-800 dark:bg-[#1a1a1d] border-b border-neutral-200 dark:border-neutral-800 p-5 text-white flex flex-col justify-between relative overflow-hidden">
                                 <!-- Pro Ribbon (Qızılı Künc Lenti) -->
                                 <template x-if="course.isPro">
-                                    <div class="absolute -right-9 top-4 rotate-45 bg-gradient-to-r from-amber-400 to-amber-600 text-slate-950 text-[10px] font-mono font-extrabold uppercase px-9 py-0.5 shadow-md tracking-wider">
+                                    <div class="absolute -right-9 top-4 rotate-45 bg-amber-500 text-slate-950 text-[10px] font-mono font-extrabold uppercase px-9 py-0.5 shadow-md tracking-wider">
                                         PRO
                                     </div>
                                 </template>
@@ -1144,7 +1188,7 @@
 
                                 <div>
                                     <h3 class="font-extrabold text-base text-white tracking-tight leading-snug line-clamp-2 group-hover:text-blue-300 transition" x-text="getCourseTitle(course)">Kurs Başlığı</h3>
-                                    <div class="flex items-center gap-3 mt-2 text-[11px] font-mono text-neutral-300">
+                                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-[11px] font-mono text-neutral-300 whitespace-nowrap">
                                         <span class="flex items-center gap-1">
                                             <span class="inline-flex text-neutral-300" aria-hidden="true"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-book"></use></svg></span>
                                             <span x-text="(course.totalLessons || course.lessonCount || 10) + ' ' + (currentLang === 'az' ? 'dərs' : (currentLang === 'ru' ? 'уроков' : 'lessons'))"></span>
@@ -1256,31 +1300,21 @@
             <!-- 2. TƏLƏBƏ: QİYMƏTLƏRİM SƏHİFƏSİ (STUDENT MY GRADES) -->
             <!-- ======================================================== -->
             <div x-show="activeView === 'myGrades' && isStudent" x-cloak class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-                <!-- Hero Header -->
-                <div class="bg-gradient-to-r from-indigo-900 via-indigo-950 to-neutral-900 rounded-3xl p-6 sm:p-8 text-white relative overflow-hidden shadow-xl border border-indigo-800/40">
-                    <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-                        <div class="space-y-2">
-                            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md text-[11px] font-mono tracking-wider text-indigo-200 uppercase font-semibold">
-                                <span class="inline-flex" aria-hidden="true"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-graduationCap"></use></svg></span>
-                                <span x-text="t('role_student')">Tələbə</span>
-                            </div>
-                            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight" x-text="t('my_grades_title')">Akademik Göstəricilərim</h1>
-                            <p class="text-indigo-200 text-xs sm:text-sm max-w-xl leading-relaxed" x-text="t('my_grades_subtitle')">
-                                Qrup və kurs üzrə rəsmi ballarınız, davamiyyət və müəllim rəyləri.
-                            </p>
-                        </div>
-                        <!-- Cohort Selector -->
-                        <div x-show="studentCohorts.length > 0" class="bg-white/10 backdrop-blur-md p-3 rounded-2xl border border-white/10 min-w-[260px]">
-                            <label class="block text-[11px] font-mono text-indigo-200 mb-1.5 font-bold" x-text="t('lbl_select_cohort')">Qrup seçin:</label>
-                            <select x-model="selectedStudentCohortId" @change="loadSelectedCohortGradeDetails()"
-                                    class="w-full px-3 py-2 rounded-xl bg-neutral-900/90 border border-white/20 text-xs text-white focus:outline-none focus:border-indigo-400 cursor-pointer">
-                                <template x-for="c in studentCohorts" :key="c.cohortId">
-                                    <option :value="c.cohortId" x-text="(c.cohortName || c.cohortCode || '') + ' — ' + (c.courseTitle || getCourseTitle(c) || '')"></option>
-                                </template>
-                            </select>
-                        </div>
+                <header class="flex flex-wrap items-end justify-between gap-4">
+                    <div class="min-w-0 space-y-1">
+                        <h1 class="text-2xl font-semibold text-neutral-900 dark:text-white" x-text="t('my_grades_title')">Akademik göstəricilərim</h1>
+                        <p class="text-sm text-neutral-500 dark:text-neutral-400 max-w-xl" x-text="t('my_grades_subtitle')"></p>
                     </div>
-                </div>
+                    <label x-show="studentCohorts.length > 0" class="flex flex-col gap-1.5 min-w-[16rem]">
+                        <span class="text-xs font-medium text-neutral-500 dark:text-neutral-400" x-text="t('journal_group')">Qrup</span>
+                        <select x-model="selectedStudentCohortId" @change="loadSelectedCohortGradeDetails()" name="studentCohort"
+                                class="w-full px-3 py-2 rounded-lg border border-neutral-300 dark:border-neutral-700 text-sm font-medium focus:outline-none focus:border-blue-500 cursor-pointer">
+                            <template x-for="c in studentCohorts" :key="c.cohortId">
+                                <option :value="c.cohortId" x-text="(c.cohortName || c.cohortCode || '') + ' — ' + (c.courseTitle || getCourseTitle(c) || '')"></option>
+                            </template>
+                        </select>
+                    </label>
+                </header>
 
                 <!-- Kurslar üzrə qiymət jurnalı (F6): quiz balları + ümumi tamamlanma faizi -->
                 <section class="space-y-3" aria-labelledby="course-grades-title">
@@ -1663,388 +1697,313 @@
 
             <!-- 2.5.2 MÜƏLLİM KABİNETİ (TEACHER MANAGEMENT CONSOLE) -->
             <div x-show="activeView === 'teacher' && (isTeacher || isAdmin)" x-cloak class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-                <!-- Müəllim Başlıq Banneri (Bölməyə görə dinamik hero) -->
-                <div class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-950 via-teal-950 to-slate-900 border border-emerald-800/40 p-6 sm:p-8 text-white shadow-xl">
-                    <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-                        <div class="space-y-2">
-                            <!-- Section: Qrup Jurnalı -->
-                            <template x-if="teacherTab === 'students'">
-                                <div class="space-y-2">
-                                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-xs font-mono font-semibold">
-                                        <span x-show="!isExportingGroupExcel" class="inline-flex" aria-hidden="true"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-barChart"></use></svg></span>
-                                <svg x-show="isExportingGroupExcel" class="animate-spin w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
-                                        <span x-text="t('teacher_badge_journal')">QRUP JURNALI</span>
-                                    </div>
-                                    <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white" x-text="t('teacher_title_journal')">Tələbələrin Davamiyyəti və Qiymətləri</h1>
-                                    <p class="text-sm text-emerald-200/80 max-w-2xl" x-text="t('teacher_subtitle_journal')">Təyin olunmuş qrup üzrə tələbələrin davamiyyətini qeyd edin, mini layihə və final ballarını daxil edin və fərdi rəylər yazın.</p>
-                                </div>
-                            </template>
-
-                            <!-- Section: Testlər və Quiz Builder -->
-                            <template x-if="teacherTab === 'quizzes'">
-                                <div class="space-y-2">
-                                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/30 text-amber-200 text-xs font-mono font-semibold">
-                                        <span class="inline-flex" aria-hidden="true"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-lightbulb"></use></svg></span>
-                                        <span x-text="t('teacher_badge_quizzes')">TESTLƏR VƏ QUIZ BUILDER</span>
-                                    </div>
-                                    <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white" x-text="t('teacher_title_quizzes')">Testlər və Qiymətləndirmə Testləri</h1>
-                                    <p class="text-sm text-emerald-200/80 max-w-2xl" x-text="t('teacher_subtitle_quizzes')">Dərslərə bağlı yeni testlər tərtib edin, sual və cavab variantlarını idarə edin və tələbələrin nəticələrini izləyin.</p>
-                                </div>
-                            </template>
-
-                            <!-- Section: Qruplarım və Dərs Saatları -->
-                            <template x-if="teacherTab === 'groups'">
-                                <div class="space-y-2">
-                                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-500/20 border border-teal-400/30 text-teal-200 text-xs font-mono font-semibold">
-                                        <span class="inline-flex" aria-hidden="true"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-building"></use></svg></span>
-                                        <span x-text="t('teacher_badge_groups')">QRUPLARIM VƏ TƏDRİS SAATLARI</span>
-                                    </div>
-                                    <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white" x-text="t('teacher_title_groups')">Təhkim Olunmuş Qruplar və Saat Hesabatı</h1>
-                                    <p class="text-sm text-emerald-200/80 max-w-2xl" x-text="t('teacher_subtitle_groups')">Sizə təhkim olunmuş aktiv qrupların siyahısı, keçilmiş və qalan dərs saatları və tədris planının icra vəziyyəti.</p>
-                                </div>
-                            </template>
-
-                            <!-- Section: Yoxlanmalı cavablar -->
-                            <template x-if="teacherTab === 'reviews'">
-                                <div class="space-y-2">
-                                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 text-xs font-mono font-semibold">
-                                        <span x-text="t('teacher_badge_reviews')">AÇIQ CAVABLAR</span>
-                                    </div>
-                                    <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white" x-text="t('teacher_title_reviews')">Yoxlanmalı cavablar</h1>
-                                    <p class="text-sm text-emerald-200/80 max-w-2xl" x-text="t('teacher_subtitle_reviews')"></p>
-                                </div>
-                            </template>
-                        </div>
-
-                        <!-- "Yeni Test Yarat" düyməsi YALNIZ Testlər bölməsində görünür -->
-                        <div x-show="teacherTab === 'quizzes'" class="flex flex-wrap items-center gap-3">
-                            <button @click="openNewQuizModal()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition shadow-lg flex items-center gap-2 cursor-pointer">
-                                <span class="inline-flex" aria-hidden="true"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-plus"></use></svg></span>
-                                <span x-text="t('btn_new_quiz')">Yeni Test Yarat</span>
-                            </button>
-                        </div>
+                <!-- Müəllim bölməsinin başlığı -->
+                <header class="flex flex-wrap items-end justify-between gap-4">
+                    <div class="min-w-0 space-y-1">
+                        <h1 class="text-2xl font-semibold text-neutral-900 dark:text-white" x-text="teacherTab === 'students' ? t('journal_title') : (teacherTab === 'quizzes' ? t('teacher_title_quizzes') : (teacherTab === 'groups' ? t('teacher_title_groups') : t('teacher_title_reviews')))"></h1>
+                        <p class="text-sm text-neutral-500 dark:text-neutral-400 max-w-2xl" x-text="teacherTab === 'students' ? t('journal_subtitle') : (teacherTab === 'quizzes' ? t('teacher_subtitle_quizzes') : (teacherTab === 'groups' ? t('teacher_subtitle_groups') : t('teacher_subtitle_reviews')))"></p>
                     </div>
+                    <button x-show="teacherTab === 'quizzes'" type="button" @click="openNewQuizModal()" class="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm transition-colors inline-flex items-center gap-2 cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-plus"></use></svg>
+                        <span x-text="t('btn_new_quiz')">Yeni test</span>
+                    </button>
+                </header>
+
+                <!-- Qruplarım: xülasə -->
+                <div x-show="teacherTab === 'groups'" class="flex flex-wrap gap-x-8 gap-y-2 text-sm text-neutral-600 dark:text-neutral-400">
+                    <span><span class="font-semibold text-neutral-900 dark:text-white tabular-nums" x-text="teacherGroups.length"></span> <span x-text="t('teacher_kpi_cohorts')"></span></span>
+                    <span><span class="font-semibold text-neutral-900 dark:text-white tabular-nums" x-text="teacherGroups.reduce((acc, g) => acc + g.totalStudents, 0)"></span> <span x-text="t('teacher_kpi_students')"></span></span>
                 </div>
 
-                <!-- Əsas Müəllim KPI Göstəriciləri (YALNIZ Qruplarım və Dərs Saatları bölməsində görünür) -->
-                <div x-show="teacherTab === 'groups'" class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
-                    <div class="bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-2xl p-5 shadow-xs transition-colors flex items-center justify-between">
-                        <div>
-                            <div class="text-[10px] font-mono uppercase tracking-wider text-emerald-600 dark:text-emerald-400 mb-1" x-text="t('teacher_kpi_cohorts')">Təyin Olunmuş Qruplar</div>
-                            <div class="text-2xl sm:text-3xl font-extrabold text-neutral-900 dark:text-white" x-text="teacherGroups.length">0</div>
-                            <div class="text-[11px] text-neutral-400 mt-1" x-text="t('teacher_kpi_cohorts_sub')">Sizə təhkim olunmuş aktiv tədris qrupları</div>
-                        </div>
-                        <div class="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center" aria-hidden="true"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-building"></use></svg></div>
-                    </div>
-                    <div class="bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-2xl p-5 shadow-xs transition-colors flex items-center justify-between">
-                        <div>
-                            <div class="text-[10px] font-mono uppercase tracking-wider text-blue-600 dark:text-blue-400 mb-1" x-text="t('teacher_kpi_students')">Cəmi Tələbələr</div>
-                            <div class="text-2xl sm:text-3xl font-extrabold text-blue-600 dark:text-blue-400" x-text="teacherGroups.reduce((acc, g) => acc + g.totalStudents, 0)">0</div>
-                            <div class="text-[11px] text-neutral-400 mt-1" x-text="t('teacher_kpi_students_sub')">Qruplarınız üzrə qeydiyyatlı tələbə sayı</div>
-                        </div>
-                        <div class="w-12 h-12 rounded-2xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center" aria-hidden="true"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-users"></use></svg></div>
-                    </div>
-                </div>
-
-                <!-- Tab 1: Qruplarım və Dərs Saatları Kartları -->
-                <div x-show="teacherTab === 'groups'" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    <div x-show="!teacherGroups || teacherGroups.length === 0" class="col-span-full p-8 text-center text-neutral-400 text-xs rounded-2xl border border-dashed border-neutral-200 dark:border-neutral-800" x-text="t('lbl_no_teacher_groups')">
-                        Sizə hələ heç bir qrup təyin olunmayıb.
-                    </div>
+                <!-- Qruplarım: kartlar -->
+                <div x-show="teacherTab === 'groups'" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                    <div x-show="!teacherGroups || teacherGroups.length === 0" class="col-span-full p-8 text-center text-neutral-500 text-sm rounded-xl border border-dashed border-neutral-300 dark:border-neutral-700" x-text="t('lbl_no_teacher_groups')"></div>
                     <template x-for="group in teacherGroups" :key="group.id">
-                        <div class="bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-2xl p-6 shadow-xs flex flex-col justify-between space-y-4 hover:border-emerald-500/50 transition">
-                            <div class="space-y-4">
-                                <div class="flex items-center justify-between">
-                                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60" x-text="getCategoryName(group.categoryName)">Kateqoriya</span>
-                                    <span class="text-xs font-mono font-semibold text-neutral-500 dark:text-neutral-400" x-text="formatStudentsCount(group.totalStudents)">0 tələbə</span>
-                                </div>
-                                <div>
-                                    <h3 class="text-base font-bold text-neutral-900 dark:text-white" x-text="getGroupTitle(group)">Qrup Adı</h3>
-                                    <p class="text-xs text-neutral-500 mt-0.5" x-text="t('lbl_cohort_students')">Tədris qrupu</p>
-                                </div>
-
-                                <!-- HƏR QRUPA GÖRƏ AYRI-AYRI DƏRS SAATLARI -->
-                                <div class="grid grid-cols-2 gap-2.5 p-3 rounded-xl bg-neutral-50 dark:bg-[#111113] border border-neutral-200 dark:border-neutral-800/80">
-                                    <div>
-                                        <div class="text-[9px] font-mono uppercase tracking-wider text-teal-600 dark:text-teal-400 font-semibold" x-text="t('lbl_completed_hours')">Keçilmiş Saat</div>
-                                        <div class="text-lg font-mono font-extrabold text-teal-600 dark:text-teal-400 mt-0.5" x-text="(group.completedHours || 0).toFixed(1) + ' ' + (t('lbl_hours_unit') || 'saat')">0 saat</div>
-                                        <div class="text-[10px] text-neutral-400" x-text="t('lbl_hours_completed_sub')">Tədris olunub</div>
-                                    </div>
-                                    <div>
-                                        <div class="text-[9px] font-mono uppercase tracking-wider text-amber-500 dark:text-amber-400 font-semibold" x-text="t('lbl_remaining_hours')">Qalan Saat</div>
-                                        <div class="text-lg font-mono font-extrabold text-amber-500 dark:text-amber-400 mt-0.5" x-text="(group.remainingHours || 0).toFixed(1) + ' ' + (t('lbl_hours_unit') || 'saat')">0 saat</div>
-                                        <div class="text-[10px] text-neutral-400" x-text="t('lbl_hours_remaining_sub')">Plana uyğun qalıb</div>
-                                    </div>
-                                </div>
-                                
-                                <!-- Dərs Saatları Tərəqqisi & Ümumi Plan -->
-                                <div class="space-y-1.5">
-                                    <div class="flex items-center justify-between text-xs font-mono">
-                                        <span class="text-neutral-500" x-text="t('lbl_total_plan')">Ümumi Plan:</span>
-                                        <span class="font-bold text-neutral-800 dark:text-neutral-200"><span x-text="group.totalHours">0</span> <span x-text="t('lbl_hours_unit') || 'saat'"></span> (<span class="text-emerald-500 font-bold" x-text="group.totalHours > 0 ? (group.completedHours / group.totalHours * 100).toFixed(0) + '%' : '0%'"></span>)</span>
-                                    </div>
-                                    <div class="w-full bg-neutral-200 dark:bg-neutral-800 h-2 rounded-full overflow-hidden">
-                                        <div class="bg-gradient-to-r from-teal-500 to-emerald-500 h-2 rounded-full transition-all duration-500" :style="`width: ${group.totalHours > 0 ? (group.completedHours / group.totalHours * 100) : 0}%`"></div>
-                                    </div>
-                                </div>
+                        <article class="bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-xl p-5 flex flex-col gap-4">
+                            <div class="min-w-0">
+                                <div class="text-xs text-neutral-500 dark:text-neutral-400 truncate" x-text="getCategoryName(group.categoryName) + ' · ' + formatStudentsCount(group.totalStudents)"></div>
+                                <h3 class="mt-1 text-base font-semibold text-neutral-900 dark:text-white break-words" x-text="getGroupTitle(group)"></h3>
                             </div>
-
-                            <!-- Qrup Əməliyyat Düymələri -->
-                            <div class="pt-3 border-t border-neutral-100 dark:border-neutral-800/80 flex items-center justify-between gap-2">
-                                <button @click="selectGroupForStudents(group)" class="flex-1 py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 font-semibold text-xs transition text-center cursor-pointer" x-text="t('btn_view_students_grades')">
-                                    Ballara və Tələbələrə Bax
-                                </button>
-                                <button @click="exportGroupExcel(group.id)" :disabled="isExportingGroupExcel" class="py-2 px-3 rounded-xl bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-200 text-xs font-mono transition cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5" :title="t('btn_export_excel_title')">
-                                    <span x-show="!isExportingGroupExcel" class="inline-flex" aria-hidden="true"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-barChart"></use></svg></span>
-                                    <span x-show="isExportingGroupExcel" class="w-3 h-3 border-2 border-neutral-400 border-t-transparent rounded-full animate-spin" aria-hidden="true"></span>
-                                    <span x-text="isExportingGroupExcel ? '...' : 'Excel'">Excel</span>
-                                </button>
+                            <div class="space-y-2">
+                                <div class="flex items-baseline justify-between text-sm">
+                                    <span class="text-neutral-600 dark:text-neutral-400"><span class="font-semibold text-neutral-900 dark:text-white tabular-nums" x-text="(group.completedHours || 0).toFixed(1)"></span> / <span class="tabular-nums" x-text="group.totalHours"></span> <span x-text="t('lbl_hours_unit') || 'saat'"></span></span>
+                                    <span class="text-xs text-neutral-500 tabular-nums" x-text="group.totalHours > 0 ? Math.round(group.completedHours / group.totalHours * 100) + '%' : '0%'"></span>
+                                </div>
+                                <div class="w-full bg-neutral-100 dark:bg-neutral-800 h-1.5 rounded-full overflow-hidden">
+                                    <div class="bg-blue-600 h-1.5 rounded-full" :style="`width: ${group.totalHours > 0 ? (group.completedHours / group.totalHours * 100) : 0}%`"></div>
+                                </div>
+                                <div class="text-xs text-neutral-500 dark:text-neutral-400"><span x-text="t('lbl_remaining_hours')"></span>: <span class="tabular-nums" x-text="(group.remainingHours || 0).toFixed(1)"></span></div>
                             </div>
-                        </div>
+                            <div class="mt-auto flex items-center gap-2">
+                                <button type="button" @click="selectGroupForStudents(group)" class="flex-1 py-2 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition-colors cursor-pointer" x-text="t('btn_view_students_grades')"></button>
+                                <button type="button" @click="exportGroupExcel(group.id)" :disabled="isExportingGroupExcel" class="py-2 px-3 rounded-lg border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-200 text-sm font-medium transition-colors cursor-pointer disabled:opacity-50" :title="t('btn_export_excel_title')" x-text="isExportingGroupExcel ? '…' : 'Excel'"></button>
+                            </div>
+                        </article>
                     </template>
                 </div>
 
-                <!-- Tab 2: Tələbələrin Qiymət Cədvəli və Davamiyyət -->
+                <!-- Tab 2: Qrup jurnalı -->
                 <div x-show="teacherTab === 'students'" class="space-y-4">
-                    <div class="bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-2xl p-5 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                        <div class="flex items-center gap-3">
-                            <label class="text-xs font-bold text-neutral-600 dark:text-neutral-400" x-text="t('lbl_select_group')">Qrup Seçin:</label>
-                            <select x-model="selectedTeacherGroupId" @change="loadGroupStudents(selectedTeacherGroupId); loadGroupQuizzes(selectedTeacherGroupId); loadQuizAssignments(selectedTeacherGroupId);" class="px-3 py-2 text-xs rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-[#111113] text-neutral-900 dark:text-white font-semibold focus:outline-none focus:border-emerald-500">
-                                <template x-for="g in teacherGroups" :key="g.id">
-                                    <option :value="g.id" x-text="getGroupTitle(g)"></option>
-                                </template>
-                            </select>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <button @click="exportGroupExcel(selectedTeacherGroupId)" :disabled="isExportingGroupExcel" :class="isExportingGroupExcel ? 'opacity-75 cursor-wait' : 'cursor-pointer hover:bg-neutral-200 dark:hover:bg-neutral-700'" class="px-3.5 py-2 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 text-xs font-semibold transition flex items-center gap-1.5">
-                                <span x-show="!isExportingGroupExcel" class="inline-flex text-emerald-600 dark:text-emerald-400" aria-hidden="true"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-barChart"></use></svg></span>
-                                <svg x-show="isExportingGroupExcel" class="animate-spin w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
-                                <span x-text="isExportingGroupExcel ? (t('lbl_exporting_excel') || 'Excel hazırlanır...') : t('btn_export_excel')">Qrup Jurnalını Excel (.xlsx) İxrac Et</span>
+                    <div class="bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-xl">
+                        <div class="p-4 flex flex-wrap items-end justify-between gap-4">
+                            <div class="flex flex-wrap items-end gap-4 min-w-0">
+                                <label class="flex flex-col gap-1.5 min-w-0">
+                                    <span class="text-xs font-medium text-neutral-500 dark:text-neutral-400" x-text="t('journal_group')">Qrup</span>
+                                    <select x-model="selectedTeacherGroupId" @change="onJournalGroupChange()" name="journalGroup" class="max-w-[18rem] px-3 py-2 text-sm rounded-lg border border-neutral-300 dark:border-neutral-700 font-medium focus:outline-none focus:border-blue-500">
+                                        <template x-for="g in teacherGroups" :key="g.id">
+                                            <option :value="g.id" x-text="getGroupTitle(g)"></option>
+                                        </template>
+                                    </select>
+                                </label>
+                                <div class="flex flex-col gap-1.5">
+                                    <span class="text-xs font-medium text-neutral-500 dark:text-neutral-400" x-text="t('journal_what')">Nəyi qeyd edirsiniz</span>
+                                    <div class="journal-seg" role="group" :aria-label="t('journal_what')">
+                                        <template x-for="m in journalModes()" :key="m.id">
+                                            <button type="button" @click="setJournalMode(m.id)" :aria-pressed="journalMode === m.id ? 'true' : 'false'" x-text="m.label"></button>
+                                        </template>
+                                    </div>
+                                </div>
+                            </div>
+                            <button type="button" @click="exportGroupExcel(selectedTeacherGroupId)" :disabled="isExportingGroupExcel" class="px-3 py-2 rounded-lg border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-sm font-medium text-neutral-700 dark:text-neutral-200 transition-colors inline-flex items-center gap-2 disabled:opacity-60 disabled:cursor-wait cursor-pointer">
+                                <svg x-show="!isExportingGroupExcel" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-fileText"></use></svg>
+                                <span x-show="isExportingGroupExcel" class="w-4 h-4 border-2 border-neutral-400 border-t-transparent rounded-full animate-spin" aria-hidden="true"></span>
+                                <span x-text="isExportingGroupExcel ? t('journal_exporting') : t('journal_export')">Excel</span>
                             </button>
                         </div>
+
+                        <!-- Davamiyyət: tarix seçimi -->
+                        <div x-show="journalMode === 'attendance' && isJournalCohort()" class="px-4 py-3 border-t border-neutral-200 dark:border-neutral-800 flex flex-wrap items-center gap-x-4 gap-y-3">
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" @click="shiftJournalDate(-1)" class="w-9 h-9 rounded-lg border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-300 inline-flex items-center justify-center cursor-pointer" :aria-label="t('journal_prev_lesson')" :title="t('journal_prev_lesson')">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+                                </button>
+                                <input type="date" x-model="journalDate" @change="onJournalDateChange()" :max="journalToday()" name="journalDate" :aria-label="t('journal_lesson_date')" class="h-9 px-3 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#111113] text-sm font-medium text-neutral-900 dark:text-white focus:outline-none focus:border-blue-500" />
+                                <button type="button" @click="shiftJournalDate(1)" :disabled="journalDate >= journalToday()" class="w-9 h-9 rounded-lg border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-300 inline-flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" :aria-label="t('journal_next_lesson')" :title="t('journal_next_lesson')">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+                                </button>
+                            </div>
+                            <div class="text-sm text-neutral-600 dark:text-neutral-400">
+                                <span class="font-medium text-neutral-900 dark:text-white" x-text="formatJournalDate(journalDate)"></span>
+                                <span x-show="journalLessonDaysLabel()" class="text-neutral-400"> · </span>
+                                <span x-show="journalLessonDaysLabel()" x-text="t('journal_lesson_days') + ': ' + journalLessonDaysLabel()"></span>
+                            </div>
+                            <div class="flex items-center gap-2 ml-auto">
+                                <span x-show="journalSheetExists()" class="text-xs text-neutral-500 dark:text-neutral-400" x-text="t('journal_already_marked')"></span>
+                                <button type="button" @click="markAllPresent()" :disabled="journalAttendanceLocked() || !journalIsLessonDay()" class="px-3 py-2 rounded-lg border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-sm font-medium text-neutral-700 dark:text-neutral-200 inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+                                    <svg class="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-check"></use></svg>
+                                    <span x-text="t('journal_all_present')">Hamısı gəlib</span>
+                                </button>
+                            </div>
+                            <p x-show="!journalIsLessonDay()" class="w-full text-sm text-amber-700 dark:text-amber-400" x-text="t('journal_not_lesson_day')"></p>
+                            <p x-show="journalIsLessonDay() && journalAttendanceLocked()" class="w-full text-sm text-amber-700 dark:text-amber-400" x-text="t('journal_window_expired')"></p>
+                        </div>
+
+                        <!-- Final: təhvil müddəti -->
+                        <div x-show="journalMode === 'final' && currentTeacherGroup" class="px-4 py-3 border-t border-neutral-200 dark:border-neutral-800 flex flex-wrap items-center gap-x-4 gap-y-3 text-sm">
+                            <span class="font-medium text-neutral-900 dark:text-white" x-text="t('lbl_final_deadline_panel')">Final təhvil müddəti</span>
+                            <span class="text-neutral-500 dark:text-neutral-400" x-text="currentTeacherGroup?.finalDeadlineLocal ? (currentTeacherGroup.finalDeadlineLocal + ' (Bakı)') : t('lbl_no_deadline_set')"></span>
+                            <template x-if="currentTeacherGroup && currentTeacherGroup.status !== 'Finished'">
+                                <div class="flex flex-wrap items-center gap-2 ml-auto">
+                                    <input type="date" x-model="teacherDeadlineDate" name="deadlineDate" :aria-label="t('lbl_deadline_date')" class="h-9 px-3 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#111113] text-sm text-neutral-900 dark:text-white focus:outline-none focus:border-blue-500" />
+                                    <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-neutral-700 dark:text-neutral-300">
+                                        <input type="checkbox" x-model="teacherDeadlineIsEndOfDay" class="rounded border-neutral-300 text-blue-600 focus:ring-blue-500" />
+                                        <span x-text="t('journal_end_of_day')">Günün sonu</span>
+                                    </label>
+                                    <input x-show="!teacherDeadlineIsEndOfDay" type="time" x-model="teacherDeadlineTime" name="deadlineTime" :aria-label="t('lbl_deadline_time')" class="h-9 px-3 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#111113] text-sm text-neutral-900 dark:text-white focus:outline-none focus:border-blue-500" />
+                                    <button type="button" @click="saveFinalDeadline()" :disabled="savingDeadline" class="h-9 px-3 rounded-lg bg-neutral-900 hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-200 text-white dark:text-neutral-900 font-medium inline-flex items-center gap-2 cursor-pointer disabled:opacity-60">
+                                        <span x-show="savingDeadline" class="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" aria-hidden="true"></span>
+                                        <span x-text="t('journal_set_deadline')">Təyin et</span>
+                                    </button>
+                                    <button type="button" @click="clearFinalDeadline()" :disabled="savingDeadline" class="h-9 px-3 rounded-lg text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer" :title="t('btn_clear_deadline_title')" x-text="t('journal_reset')">Sıfırla</button>
+                                </div>
+                            </template>
+                        </div>
+
+                        <div x-show="journalMode !== 'overview' && !isJournalCohort()" class="px-4 py-3 border-t border-neutral-200 dark:border-neutral-800 text-sm text-neutral-500" x-text="t('journal_not_cohort')"></div>
                     </div>
 
-                    <!-- Seçilmiş Qrupun Fərdi Dərs Saatları Paneli (Hər Qrup Üçün Fərdi) -->
-                    <template x-if="currentTeacherGroup">
-                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 p-4 rounded-2xl shadow-xs">
-                            <div class="p-2">
-                                <div class="text-[10px] font-mono uppercase tracking-wider text-teal-600 dark:text-teal-400 font-semibold" x-text="t('lbl_completed_hours')">Keçilmiş Dərs Saatı</div>
-                                <div class="text-xl font-extrabold text-teal-600 dark:text-teal-400 mt-1 font-mono" x-text="(currentTeacherGroup.completedHours || 0).toFixed(1) + ' ' + (t('lbl_hours_unit') || 'saat')"></div>
-                                <div class="text-[11px] text-neutral-400" x-text="t('lbl_hours_completed_sub')">Bu qrup üzrə keçilib</div>
-                            </div>
-                            <div class="p-2">
-                                <div class="text-[10px] font-mono uppercase tracking-wider text-amber-500 dark:text-amber-400 font-semibold" x-text="t('lbl_remaining_hours')">Qalan Dərs Saatı</div>
-                                <div class="text-xl font-extrabold text-amber-500 dark:text-amber-400 mt-1 font-mono" x-text="(currentTeacherGroup.remainingHours || 0).toFixed(1) + ' ' + (t('lbl_hours_unit') || 'saat')"></div>
-                                <div class="text-[11px] text-neutral-400" x-text="t('lbl_hours_remaining_sub')">Plana uyğun qalan saat</div>
-                            </div>
-                            <div class="p-2">
-                                <div class="text-[10px] font-mono uppercase tracking-wider text-neutral-500 font-semibold" x-text="t('lbl_total_plan')">Ümumi Dərs Planı</div>
-                                <div class="text-xl font-extrabold text-neutral-900 dark:text-white mt-1 font-mono" x-text="(currentTeacherGroup.totalHours || 0) + ' ' + (t('lbl_hours_unit') || 'saat')"></div>
-                                <div class="text-[11px] text-neutral-400" x-text="t('lbl_total_plan_sub')">Proqram üzrə cəmi plan</div>
-                            </div>
-                            <div class="p-2">
-                                <div class="text-[10px] font-mono uppercase tracking-wider text-blue-600 dark:text-blue-400 font-semibold" x-text="t('lbl_cohort_students')">Qrup Tələbələri</div>
-                                <div class="text-xl font-extrabold text-blue-600 dark:text-blue-400 mt-1 font-mono" x-text="formatStudentsCount(currentTeacherGroup.totalStudents)"></div>
-                                <div class="text-[11px] text-neutral-400" x-text="t('teacher_kpi_students_sub')">Qeydiyyatlı tələbə sayı</div>
-                            </div>
-                        </div>
-                    </template>
-
-                    <!-- Final Layihə Müddəti Təyini Paneli -->
-                    <template x-if="currentTeacherGroup">
-                        <div class="bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-2xl p-4 shadow-xs space-y-3">
-                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-neutral-100 dark:border-neutral-800/80 pb-2">
-                                <div class="flex items-center gap-2">
-                                    <span class="inline-flex text-indigo-600 dark:text-indigo-400" aria-hidden="true"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-target"></use></svg></span>
-                                    <h4 class="text-xs font-bold text-neutral-900 dark:text-white uppercase tracking-wider font-mono" x-text="t('lbl_final_deadline_panel')">Final Layihə Təhvil Müddəti</h4>
-                                    <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold"
-                                          :class="currentTeacherGroup.finalDeadlineLocal ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300' : 'bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400'"
-                                          x-text="currentTeacherGroup.finalDeadlineLocal ? (t('lbl_active_deadline') + ': ' + currentTeacherGroup.finalDeadlineLocal + ' (Asia/Baku)') : t('lbl_no_deadline_set')">
-                                    </span>
-                                </div>
-                                <div x-show="currentTeacherGroup.status === 'Finished'" class="text-[11px] font-mono text-amber-600 dark:text-amber-400 font-semibold flex items-center gap-1">
-                                    <span class="inline-flex" aria-hidden="true"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-lock"></use></svg></span>
-                                    <span x-text="t('lbl_cohort_finished_locked')">Qrup yekunlaşdırılıb, müddət dəyişdirilə bilməz</span>
-                                </div>
-                            </div>
-                            <div class="flex flex-wrap items-center gap-3 text-xs">
-                                <div class="flex items-center gap-2">
-                                    <label class="font-semibold text-neutral-600 dark:text-neutral-400" x-text="t('lbl_deadline_date')">Tarix:</label>
-                                    <input type="date" x-model="teacherDeadlineDate" :disabled="currentTeacherGroup.status === 'Finished'" class="px-3 py-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-[#111113] text-neutral-900 dark:text-white font-mono focus:outline-none focus:border-indigo-500 disabled:opacity-50" />
-                                </div>
-                                <div class="flex items-center gap-2">
-                                    <label class="flex items-center gap-1.5 cursor-pointer select-none">
-                                        <input type="checkbox" x-model="teacherDeadlineIsEndOfDay" :disabled="currentTeacherGroup.status === 'Finished'" class="rounded border-neutral-300 text-indigo-600 focus:ring-indigo-500" />
-                                        <span class="font-semibold text-neutral-700 dark:text-neutral-300" x-text="t('lbl_end_of_day_baku')">Günün sonu (23:59:59 Asia/Baku)</span>
-                                    </label>
-                                </div>
-                                <div x-show="!teacherDeadlineIsEndOfDay" class="flex items-center gap-2">
-                                    <label class="font-semibold text-neutral-600 dark:text-neutral-400" x-text="t('lbl_deadline_time')">Saat:</label>
-                                    <input type="time" x-model="teacherDeadlineTime" :disabled="currentTeacherGroup.status === 'Finished'" class="px-3 py-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-[#111113] text-neutral-900 dark:text-white font-mono focus:outline-none focus:border-indigo-500 disabled:opacity-50" />
-                                </div>
-                                <button @click="saveFinalDeadline()" :disabled="savingDeadline || currentTeacherGroup.status === 'Finished'" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition cursor-pointer flex items-center gap-1.5 disabled:opacity-50 shadow-xs">
-                                    <span x-show="!savingDeadline" class="inline-flex" aria-hidden="true"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-save"></use></svg></span>
-                                    <span x-show="savingDeadline" class="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" aria-hidden="true"></span>
-                                    <span x-text="t('btn_save_deadline')">Müddəti Saxla</span>
-                                </button>
-                                <button @click="clearFinalDeadline()" :disabled="savingDeadline || currentTeacherGroup.status === 'Finished'" class="px-2.5 py-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-300 transition cursor-pointer text-xs" :title="t('btn_clear_deadline_title')">
-                                    <span x-text="t('btn_clear_deadline')">Standarta Qaytar</span>
-                                </button>
-                            </div>
-                        </div>
-                    </template>
-
-                    <!-- Qrupun Canlı Dərsləri Paneli -->
-                    <template x-if="currentTeacherGroup">
-                        <div class="bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-2xl p-4 shadow-xs space-y-3">
-                            <div class="flex items-center justify-between border-b border-neutral-100 dark:border-neutral-800/80 pb-2">
-                                <div class="flex items-center gap-2">
-                                    <span class="inline-flex text-rose-600 dark:text-rose-400" aria-hidden="true"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-video"></use></svg></span>
-                                    <h4 class="text-xs font-bold text-neutral-900 dark:text-white uppercase tracking-wider font-mono" x-text="t('nav_live_sessions')">Canlı Dərslər</h4>
-                                    <span class="text-[11px] font-mono text-neutral-400" x-text="'(' + (teacherGroupLiveSessions?.length || 0) + ')'"></span>
-                                </div>
-                                <button @click="openCreateLiveSessionModal()" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs flex items-center gap-1.5 shadow-sm transition cursor-pointer">
-                                    <span>+</span>
-                                    <span x-text="t('modal_create_live_session')">Yeni Canlı Dərs Planlaşdır</span>
-                                </button>
-                            </div>
-
-                            <div x-show="!teacherGroupLiveSessions || teacherGroupLiveSessions.length === 0" class="text-center py-4 text-xs text-neutral-400" x-text="t('lbl_no_live_sessions')">
-                                Bu qrup üçün hələ canlı dərs planlaşdırılmayıb.
-                            </div>
-
-                            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                                <template x-for="session in teacherGroupLiveSessions" :key="session.id">
-                                    <div class="p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-[#111113] flex flex-col justify-between space-y-2">
-                                        <div>
-                                            <div class="flex items-center justify-between gap-2">
-                                                <span class="text-xs font-bold text-neutral-900 dark:text-white" x-text="session.title"></span>
-                                                <span class="text-[10px] font-mono px-2 py-0.5 rounded font-bold shrink-0"
-                                                      :class="{
-                                                          'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300': getEffectiveSessionStatus(session) === 1,
-                                                          'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300': getEffectiveSessionStatus(session) === 2,
-                                                          'bg-neutral-200 text-neutral-800 dark:bg-neutral-800 dark:text-neutral-300': getEffectiveSessionStatus(session) === 3,
-                                                          'bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300': getEffectiveSessionStatus(session) === 4
-                                                      }"
-                                                      x-text="getSessionStatusText(getEffectiveSessionStatus(session))"></span>
-                                            </div>
-                                            <div x-show="session.cohortName || session.cohortId" class="flex flex-wrap items-center justify-between gap-2 mt-0.5">
-                                                <span x-show="session.cohortName" class="text-[11px] font-mono font-semibold text-blue-600 dark:text-blue-400" x-text="session.cohortName"></span>
-                                                <a x-show="session.cohortId" :href="'#groups/' + session.cohortId" class="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
-                                                    <span x-text="t('group_go_to')">Qrupa get</span>
-                                                    <span aria-hidden="true">→</span>
-                                                </a>
-                                            </div>
-                                            <div class="text-[11px] font-mono text-neutral-500 mt-1" x-text="formatDateBaku(session.scheduledStartUtc) + ' (' + session.durationMinutes + ' ' + t('lbl_min_unit') + ')'"></div>
-                                        </div>
-                                        <div class="pt-2 border-t border-neutral-200 dark:border-neutral-800/80 space-y-2">
-                                            <div class="flex items-center gap-2">
-                                                <button x-show="getEffectiveSessionStatus(session) !== 3 && getEffectiveSessionStatus(session) !== 4" @click="joinLiveSession(session)" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold transition cursor-pointer">
-                                                    <span x-text="t('btn_start_session')">Dərsə Başla</span>
-                                                </button>
-                                                <button x-show="getEffectiveSessionStatus(session) === 3" @click="syncTeacherRecording(session.id)" class="px-2.5 py-1 rounded-lg bg-neutral-200 hover:bg-neutral-300 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200 text-[11px] font-semibold transition cursor-pointer" :title="t('btn_sync_recording')">
-                                                    <span x-text="t('btn_sync_recording')">Qeydi Sinxronlaşdır</span>
-                                                </button>
-                                                <button x-show="getEffectiveSessionStatus(session) !== 2 && confirmCancelLiveSessionId !== session.id" @click="confirmCancelLiveSessionId = session.id" class="px-2 py-1 rounded-lg hover:bg-red-100 dark:hover:bg-red-950/50 text-red-600 text-[11px] font-semibold transition cursor-pointer" :title="t('btn_delete')">
-                                                    ✕
-                                                </button>
-                                            </div>
-                                            <div x-show="confirmCancelLiveSessionId === session.id" class="p-2 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 space-y-1.5">
-                                                <p class="text-[11px] text-rose-800 dark:text-rose-200 font-medium" x-text="t('live_confirm_delete')"></p>
-                                                <div class="flex items-center gap-1.5">
-                                                    <button type="button" @click="deleteTeacherLiveSession(session.id)" class="px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-[10.5px] font-semibold cursor-pointer" x-text="t('live_confirm_delete_yes')"></button>
-                                                    <button type="button" @click="confirmCancelLiveSessionId = null" class="px-2.5 py-1 rounded-md bg-neutral-200 hover:bg-neutral-300 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200 text-[10.5px] font-semibold cursor-pointer" x-text="t('btn_no')"></button>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </template>
-                            </div>
-                        </div>
-                    </template>
-
-                    <!-- Tələbələr Cədvəli -->
-                    <div class="bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-2xl overflow-hidden shadow-xs">
+                    <!-- Jurnal cədvəli: davamiyyət -->
+                    <div x-show="journalMode === 'attendance' && isJournalCohort()" class="bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-xl overflow-hidden">
                         <div class="overflow-x-auto">
-                            <table class="w-full text-left border-collapse text-xs">
+                            <table class="w-full text-left text-sm">
                                 <thead>
-                                    <tr class="border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-[#111113] text-neutral-500 font-mono">
-                                        <th class="py-3 px-4" x-text="t('th_student')">TƏLƏBƏ</th>
-                                        <th class="py-3 px-4 text-center" x-text="t('th_progress')">TƏRƏQQİ</th>
-                                        <th class="py-3 px-4 text-center" x-text="t('th_quiz_weight')">TEST (30%)</th>
-                                        <th class="py-3 px-4 text-center" x-text="t('th_mini_project_weight')">MİNİ LAYİHƏ (30%)</th>
-                                        <th class="py-3 px-4 text-center" x-text="t('th_final_weight')">FİNAL (40%)</th>
-                                        <th class="py-3 px-4 text-center" x-text="t('th_attendance')">DAVAMİYYƏT (QAYIB)</th>
-                                        <th class="py-3 px-4 text-center" x-text="t('th_overall_score')">YEKUN BAL</th>
-                                        <th class="py-3 px-4 text-center whitespace-nowrap" x-text="t('th_status')">STATUS</th>
-                                        <th class="py-3 px-4 text-right" x-text="t('th_actions')">ƏMƏLİYYAT</th>
+                                    <tr class="border-b border-neutral-200 dark:border-neutral-800 text-xs text-neutral-500 dark:text-neutral-400">
+                                        <th scope="col" class="hidden sm:table-cell py-2.5 pl-4 pr-2 w-10 font-medium">#</th>
+                                        <th scope="col" class="py-2.5 px-3 font-medium" x-text="t('journal_student')">Tələbə</th>
+                                        <th scope="col" class="py-2.5 px-3 font-medium" x-text="t('journal_status_today')">Bu dərs</th>
+                                        <th scope="col" class="py-2.5 px-3 font-medium text-right whitespace-nowrap" x-text="t('journal_absences')">Qayıb</th>
                                     </tr>
                                 </thead>
-                                <tbody class="divide-y divide-neutral-200 dark:divide-neutral-800/60">
-                                    <tr x-show="!teacherStudents || teacherStudents.length === 0">
-                                        <td colspan="9" class="py-8 text-center text-neutral-400 text-xs font-mono" x-text="t('lbl_no_group_students')">
-                                            Bu qrupda hələ heç bir tələbə qeydiyyatdan keçməyib.
-                                        </td>
+                                <tbody class="divide-y divide-neutral-100 dark:divide-neutral-800/70">
+                                    <tr x-show="journalLoading">
+                                        <td colspan="4" class="py-10 text-center text-neutral-400" x-text="t('journal_loading')">Yüklənir…</td>
                                     </tr>
-                                    <template x-for="student in teacherStudents" :key="student.studentId">
-                                        <tr class="hover:bg-neutral-50 dark:hover:bg-neutral-800/40 transition">
-                                            <td class="py-3 px-4">
-                                                <div class="font-bold text-neutral-900 dark:text-white" x-text="student.fullName">Tələbə Adı</div>
-                                                <div class="text-[11px] font-mono text-neutral-400" x-text="student.email">email@pragma.az</div>
-                                                <div x-show="student.teacherFeedback" class="text-[11px] text-emerald-600 dark:text-emerald-400 mt-0.5 italic inline-flex items-center gap-1"><span class="inline-flex shrink-0" aria-hidden="true"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-chat"></use></svg></span><span x-text="student.teacherFeedback"></span></div>
+                                    <tr x-show="!journalLoading && teacherStudents.length === 0">
+                                        <td colspan="4" class="py-10 text-center text-neutral-400" x-text="t('lbl_no_group_students')"></td>
+                                    </tr>
+                                    <template x-for="(student, idx) in teacherStudents" :key="student.studentId">
+                                        <tr x-show="!journalLoading" :class="student.status === 'Dropped' ? 'opacity-55' : ''" class="hover:bg-neutral-50 dark:hover:bg-neutral-800/30">
+                                            <td class="hidden sm:table-cell py-2.5 pl-4 pr-2 text-neutral-400 tabular-nums" x-text="idx + 1"></td>
+                                            <td class="py-2.5 pl-4 sm:pl-3 pr-3 min-w-[7.5rem] sm:min-w-[12rem]">
+                                                <div class="font-medium text-neutral-900 dark:text-white truncate" x-text="student.fullName"></div>
+                                                <div x-show="student.status === 'Dropped'" class="text-xs text-red-600 dark:text-red-400" x-text="t('lbl_status_dropped')"></div>
                                             </td>
-                                            <td class="py-3 px-4 text-center font-mono font-bold" x-text="student.progressPercentage.toFixed(0) + '%'">0%</td>
-                                            <td class="py-3 px-4 text-center font-mono" x-text="student.quizAverage > 0 ? student.quizAverage.toFixed(1) : '-'">-</td>
-                                            <td class="py-3 px-4 text-center font-mono font-semibold" x-text="student.miniProjectGrade !== null ? student.miniProjectGrade : '-'">-</td>
-                                            <td class="py-3 px-4 text-center font-mono">
-                                                <div class="font-semibold" x-text="student.finalGrade !== null ? student.finalGrade : '-'">-</div>
-                                                <div class="mt-1 flex flex-col items-center gap-0.5">
-                                                    <template x-if="student.finalSubmissionUrl">
-                                                        <div class="flex items-center gap-1">
-                                                            <span class="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold"
-                                                                  :class="student.finalGrade !== null ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'"
-                                                                  x-text="student.finalGrade !== null ? t('lbl_graded') : t('lbl_submitted')">
-                                                            </span>
-                                                            <a :href="safeUrl(student.finalSubmissionUrl)" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 font-bold text-[10px] underline inline-flex items-center gap-0.5" :title="student.finalSubmissionUrl">
-                                                                <span class="inline-flex" aria-hidden="true"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-link"></use></svg></span><span x-text="t('lbl_view_link')">Link</span>
-                                                            </a>
-                                                        </div>
-                                                    </template>
-                                                    <template x-if="!student.finalSubmissionUrl">
-                                                        <span class="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold"
-                                                              :class="isCohortDeadlinePassed(currentTeacherGroup) ? 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300' : 'bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400'"
-                                                              x-text="isCohortDeadlinePassed(currentTeacherGroup) ? t('lbl_deadline_overdue') : t('lbl_not_submitted')">
-                                                        </span>
+                                            <td class="py-2 px-3">
+                                                <div class="att-pick" role="group" :aria-label="student.fullName">
+                                                    <template x-for="opt in journalStatusOptions()" :key="opt.value">
+                                                        <button type="button" :data-s="opt.value" @click="setJournalStatus(student.studentId, opt.value)" :disabled="journalAttendanceLocked() || !journalIsLessonDay() || student.status === 'Dropped'" :aria-pressed="journalAttendance[student.studentId] === opt.value ? 'true' : 'false'" :title="opt.label" :aria-label="opt.label" x-text="opt.short"></button>
                                                     </template>
                                                 </div>
+                                                <span x-show="isJournalChanged(student.studentId)" class="ml-2 text-xs text-blue-600 dark:text-blue-400" x-text="t('journal_changed')"></span>
                                             </td>
-                                            <td class="py-3 px-4 text-center font-mono">
-                                                <span :class="student.totalAbsences > 6 ? 'text-red-500 font-bold' : (student.totalAbsences >= 4 ? 'text-amber-500 font-bold' : 'text-neutral-700 dark:text-neutral-300')" x-text="formatAbsences(student.totalAbsences)">0</span>
-                                                <div class="text-[10px] text-neutral-400" x-text="formatLateCount(student.lateCount)"></div>
+                                            <td class="py-2.5 px-3 text-right whitespace-nowrap tabular-nums">
+                                                <span :class="journalAbsenceTone(student.totalAbsences)" x-text="student.totalAbsences + ' / ' + journalAbsenceLimit()"></span>
+                                                <div x-show="student.lateCount > 0" class="text-xs text-neutral-400" x-text="t('journal_s_late') + ': ' + student.lateCount"></div>
                                             </td>
-                                            <td class="py-3 px-4 text-center">
-                                                <div class="font-mono font-extrabold text-sm" :class="student.finalScore >= 70 ? 'text-emerald-600 dark:text-emerald-400' : 'text-neutral-900 dark:text-white'" x-text="student.finalScore != null ? student.finalScore.toFixed(1) : '-'">0.0</div>
-                                                <span x-show="student.isProvisional" class="text-[9px] px-1.5 py-0.2 rounded bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 font-mono" x-text="t('lbl_provisional')">Müvəqqəti</span>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="px-4 py-2.5 border-t border-neutral-200 dark:border-neutral-800 text-xs text-neutral-500 dark:text-neutral-400 flex flex-wrap gap-x-4 gap-y-1">
+                            <template x-for="opt in journalStatusOptions()" :key="'legend-' + opt.value">
+                                <span><span class="font-semibold text-neutral-700 dark:text-neutral-300" x-text="opt.short"></span> — <span x-text="opt.label"></span></span>
+                            </template>
+                            <span x-text="t('journal_rule_hint').replace('{ratio}', journalLateRatio())"></span>
+                        </div>
+                    </div>
+
+                    <!-- Jurnal cədvəli: mini layihə / final balı -->
+                    <div x-show="(journalMode === 'mini' || journalMode === 'final') && isJournalCohort()" class="bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-xl overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-sm">
+                                <thead>
+                                    <tr class="border-b border-neutral-200 dark:border-neutral-800 text-xs text-neutral-500 dark:text-neutral-400">
+                                        <th scope="col" class="hidden sm:table-cell py-2.5 pl-4 pr-2 w-10 font-medium">#</th>
+                                        <th scope="col" class="py-2.5 px-3 font-medium" x-text="t('journal_student')">Tələbə</th>
+                                        <th scope="col" x-show="journalMode === 'final'" class="py-2.5 px-3 font-medium" x-text="t('journal_submission')">Təhvil</th>
+                                        <th scope="col" class="py-2.5 px-3 font-medium text-right whitespace-nowrap" x-text="(journalMode === 'final' ? t('journal_mode_final') : t('journal_mode_mini')) + ' (0–100)'"></th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-neutral-100 dark:divide-neutral-800/70">
+                                    <tr x-show="teacherStudents.length === 0">
+                                        <td colspan="4" class="py-10 text-center text-neutral-400" x-text="t('lbl_no_group_students')"></td>
+                                    </tr>
+                                    <template x-for="(student, idx) in teacherStudents" :key="'score-' + student.studentId">
+                                        <tr :class="student.status === 'Dropped' ? 'opacity-55' : ''" class="hover:bg-neutral-50 dark:hover:bg-neutral-800/30">
+                                            <td class="hidden sm:table-cell py-2.5 pl-4 pr-2 text-neutral-400 tabular-nums" x-text="idx + 1"></td>
+                                            <td class="py-2.5 pl-4 sm:pl-3 pr-3 min-w-[7.5rem] sm:min-w-[12rem]">
+                                                <div class="font-medium text-neutral-900 dark:text-white truncate" x-text="student.fullName"></div>
+                                                <div x-show="student.status === 'Dropped'" class="text-xs text-red-600 dark:text-red-400" x-text="t('lbl_status_dropped')"></div>
                                             </td>
-                                            <td class="py-3 px-4 text-center">
-                                                <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold"
-                                                      :class="student.status === 'Dropped' ? 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300 border border-red-200 dark:border-red-800' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'"
-                                                      x-text="student.status === 'Dropped' ? t('lbl_status_dropped') : t('lbl_status_active')">Aktiv</span>
+                                            <td x-show="journalMode === 'final'" class="py-2.5 px-3 whitespace-nowrap">
+                                                <a x-show="student.finalSubmissionUrl" :href="safeUrl(student.finalSubmissionUrl)" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-1">
+                                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-link"></use></svg>
+                                                    <span x-text="t('journal_open_submission')">Linkə bax</span>
+                                                </a>
+                                                <span x-show="!student.finalSubmissionUrl" :class="isCohortDeadlinePassed(currentTeacherGroup) ? 'text-red-600 dark:text-red-400' : 'text-neutral-400'" x-text="isCohortDeadlinePassed(currentTeacherGroup) ? t('lbl_deadline_overdue') : t('lbl_not_submitted')"></span>
                                             </td>
-                                            <td class="py-3 px-4 text-right">
-                                                <div class="flex items-center justify-end gap-1.5">
-                                                    <button @click="openNotesModal(student.studentId, student.fullName, student.email)" class="px-2.5 py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-xs font-semibold transition cursor-pointer flex items-center gap-1 text-neutral-600 dark:text-neutral-300" :title="t('lbl_student_feedback_title')">
-                                                        <span class="inline-flex" aria-hidden="true"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-chat"></use></svg></span>
+                                            <td class="py-2 px-3 text-right whitespace-nowrap">
+                                                <span x-show="isJournalScoreChanged(student.studentId)" class="mr-2 text-xs text-blue-600 dark:text-blue-400" x-text="t('journal_changed')"></span>
+                                                <input type="number" inputmode="decimal" min="0" max="100" step="0.5" autocomplete="off"
+                                                       :name="'score-' + student.studentId"
+                                                       :aria-label="student.fullName"
+                                                       :value="journalScoreValue(student.studentId)"
+                                                       @input="setJournalScore(student.studentId, $event.target.value)"
+                                                       @keydown.enter.prevent="focusNextJournalScore($event)"
+                                                       :disabled="student.status === 'Dropped' || (journalMode === 'final' && currentTeacherGroup?.status === 'Finished' && !isAdmin)"
+                                                       :class="isJournalScoreInvalid(student.studentId) ? 'border-red-500 focus:border-red-500' : 'border-neutral-300 dark:border-neutral-700 focus:border-blue-500'"
+                                                       class="journal-score h-9 px-2.5 rounded-lg border bg-white dark:bg-[#111113] text-sm font-medium tabular-nums text-neutral-900 dark:text-white focus:outline-none disabled:opacity-50"
+                                                       placeholder="—" />
+                                            </td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="px-4 py-2.5 border-t border-neutral-200 dark:border-neutral-800 text-xs text-neutral-500 dark:text-neutral-400" x-text="t('journal_score_hint')"></div>
+                    </div>
+
+                    <!-- Saxla paneli -->
+                    <div x-show="journalMode !== 'overview' && isJournalCohort() && journalPendingCount() > 0" x-cloak class="sticky bottom-4 z-20">
+                        <div class="mx-auto max-w-3xl flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 shadow-lg">
+                            <span class="text-sm font-medium" x-text="t('journal_pending').replace('{n}', journalPendingCount())"></span>
+                            <div class="flex items-center gap-2">
+                                <button type="button" @click="discardJournalChanges()" :disabled="journalSaving" class="px-3 py-2 rounded-lg text-sm font-medium hover:bg-white/10 dark:hover:bg-neutral-900/10 cursor-pointer" x-text="t('journal_discard')">Ləğv et</button>
+                                <button type="button" @click="saveJournal()" :disabled="journalSaving" class="px-4 py-2 rounded-lg text-sm font-semibold bg-blue-600 hover:bg-blue-500 text-white inline-flex items-center gap-2 cursor-pointer disabled:opacity-70">
+                                    <span x-show="journalSaving" class="w-3.5 h-3.5 border-2 border-white/50 border-t-white rounded-full animate-spin" aria-hidden="true"></span>
+                                    <span x-text="journalSaving ? t('journal_saving') : t('journal_save')">Yadda saxla</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Ümumi baxış -->
+                    <template x-if="journalMode === 'overview' && currentTeacherGroup">
+                        <div class="grid grid-cols-2 sm:grid-cols-4 bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-xl divide-x divide-neutral-200 dark:divide-neutral-800">
+                            <div class="p-4">
+                                <div class="text-xs text-neutral-500 dark:text-neutral-400" x-text="t('lbl_cohort_students')">Tələbələr</div>
+                                <div class="text-xl font-semibold text-neutral-900 dark:text-white mt-1 tabular-nums" x-text="currentTeacherGroup.totalStudents"></div>
+                            </div>
+                            <div class="p-4">
+                                <div class="text-xs text-neutral-500 dark:text-neutral-400" x-text="t('lbl_completed_hours')">Keçilmiş saat</div>
+                                <div class="text-xl font-semibold text-neutral-900 dark:text-white mt-1 tabular-nums" x-text="(currentTeacherGroup.completedHours || 0).toFixed(1)"></div>
+                            </div>
+                            <div class="p-4">
+                                <div class="text-xs text-neutral-500 dark:text-neutral-400" x-text="t('lbl_remaining_hours')">Qalan saat</div>
+                                <div class="text-xl font-semibold text-neutral-900 dark:text-white mt-1 tabular-nums" x-text="(currentTeacherGroup.remainingHours || 0).toFixed(1)"></div>
+                            </div>
+                            <div class="p-4">
+                                <div class="text-xs text-neutral-500 dark:text-neutral-400" x-text="t('lbl_total_plan')">Plan</div>
+                                <div class="text-xl font-semibold text-neutral-900 dark:text-white mt-1 tabular-nums" x-text="(currentTeacherGroup.totalHours || 0)"></div>
+                            </div>
+                        </div>
+                    </template>
+
+                    <div x-show="journalMode === 'overview'" class="bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-xl overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-sm">
+                                <thead>
+                                    <tr class="border-b border-neutral-200 dark:border-neutral-800 text-xs text-neutral-500 dark:text-neutral-400">
+                                        <th scope="col" class="py-2.5 px-4 font-medium" x-text="t('journal_student')">Tələbə</th>
+                                        <th scope="col" class="py-2.5 px-3 font-medium text-right" x-text="t('th_progress')">Tərəqqi</th>
+                                        <th scope="col" class="py-2.5 px-3 font-medium text-right whitespace-nowrap" x-text="t('journal_col_quiz')">Quiz</th>
+                                        <th scope="col" class="py-2.5 px-3 font-medium text-right whitespace-nowrap" x-text="t('journal_mode_mini')">Mini layihə</th>
+                                        <th scope="col" class="py-2.5 px-3 font-medium text-right whitespace-nowrap" x-text="t('journal_mode_final')">Final</th>
+                                        <th scope="col" class="py-2.5 px-3 font-medium text-right whitespace-nowrap" x-text="t('journal_absences')">Qayıb</th>
+                                        <th scope="col" class="py-2.5 px-3 font-medium text-right whitespace-nowrap" x-text="t('journal_col_final_score')">Yekun bal</th>
+                                        <th scope="col" class="py-2.5 px-4 font-medium text-right"><span class="sr-only" x-text="t('th_actions')"></span></th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-neutral-100 dark:divide-neutral-800/70">
+                                    <tr x-show="!teacherStudents || teacherStudents.length === 0">
+                                        <td colspan="8" class="py-10 text-center text-neutral-400" x-text="t('lbl_no_group_students')"></td>
+                                    </tr>
+                                    <template x-for="student in teacherStudents" :key="'ov-' + student.studentId">
+                                        <tr class="hover:bg-neutral-50 dark:hover:bg-neutral-800/30">
+                                            <td class="py-2.5 px-4 min-w-[13rem]">
+                                                <div class="font-medium text-neutral-900 dark:text-white truncate" x-text="student.fullName"></div>
+                                                <div class="text-xs text-neutral-500 truncate" x-text="student.email"></div>
+                                            </td>
+                                            <td class="py-2.5 px-3 text-right tabular-nums text-neutral-700 dark:text-neutral-300" x-text="student.progressPercentage.toFixed(0) + '%'"></td>
+                                            <td class="py-2.5 px-3 text-right tabular-nums text-neutral-700 dark:text-neutral-300" x-text="student.quizAverage > 0 ? student.quizAverage.toFixed(1) : '—'"></td>
+                                            <td class="py-2.5 px-3 text-right tabular-nums text-neutral-700 dark:text-neutral-300" x-text="student.miniProjectGrade !== null ? student.miniProjectGrade : '—'"></td>
+                                            <td class="py-2.5 px-3 text-right tabular-nums text-neutral-700 dark:text-neutral-300" x-text="student.finalGrade !== null ? student.finalGrade : '—'"></td>
+                                            <td class="py-2.5 px-3 text-right tabular-nums whitespace-nowrap"><span :class="journalAbsenceTone(student.totalAbsences)" x-text="student.totalAbsences + ' / ' + journalAbsenceLimit()"></span></td>
+                                            <td class="py-2.5 px-3 text-right whitespace-nowrap">
+                                                <span class="font-semibold tabular-nums" :class="student.finalScore >= 70 ? 'text-green-700 dark:text-green-400' : 'text-neutral-900 dark:text-white'" x-text="student.finalScore != null ? student.finalScore.toFixed(1) : '—'"></span>
+                                                <div x-show="student.isProvisional" class="text-[11px] text-amber-700 dark:text-amber-400" x-text="t('lbl_provisional')"></div>
+                                                <div x-show="student.status === 'Dropped'" class="text-[11px] text-red-600 dark:text-red-400" x-text="t('lbl_status_dropped')"></div>
+                                            </td>
+                                            <td class="py-2 px-4 text-right whitespace-nowrap">
+                                                <div class="inline-flex items-center gap-1.5">
+                                                    <button type="button" @click="openNotesModal(student.studentId, student.fullName, student.email)" class="px-2.5 py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-xs font-medium text-neutral-700 dark:text-neutral-300 inline-flex items-center gap-1.5 cursor-pointer" :title="t('lbl_student_feedback_title')">
+                                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-chat"></use></svg>
                                                         <span x-text="t('tab_note_feedback')">Şərh</span>
                                                     </button>
-                                                    <button @click="openAttendanceModal(student)" class="px-2.5 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700 hover:bg-amber-50 dark:hover:bg-amber-950/40 text-amber-700 dark:text-amber-400 font-semibold text-xs transition cursor-pointer flex items-center gap-1 shadow-xs" :title="t('btn_enter_attendance')">
-                                                        <span class="inline-flex" aria-hidden="true"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-calendar"></use></svg></span>
-                                                        <span x-text="t('btn_enter_attendance')">Qayıb Yaz</span>
-                                                    </button>
-                                                    <button @click="openGradeModal(student)" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition cursor-pointer flex items-center gap-1 shadow-xs" :title="t('btn_enter_grade')">
-                                                        <span class="inline-flex" aria-hidden="true"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-barChart"></use></svg></span>
-                                                        <span x-text="t('btn_enter_grade')">Bal Ver</span>
-                                                    </button>
+                                                    <template x-if="!isJournalCohort()">
+                                                        <button type="button" @click="openGradeModal(student)" class="px-2.5 py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-xs font-medium text-neutral-700 dark:text-neutral-300 cursor-pointer" x-text="t('btn_enter_grade')"></button>
+                                                    </template>
                                                 </div>
                                             </td>
                                         </tr>
@@ -2053,6 +2012,59 @@
                             </table>
                         </div>
                     </div>
+
+                    <!-- Qrupun canlı dərsləri -->
+                    <template x-if="journalMode === 'overview' && currentTeacherGroup">
+                        <div class="bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-xl p-4 space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <h3 class="text-sm font-semibold text-neutral-900 dark:text-white">
+                                    <span x-text="t('nav_live_sessions')">Canlı dərslər</span>
+                                    <span class="ml-1 font-normal text-neutral-400 tabular-nums" x-text="teacherGroupLiveSessions?.length || 0"></span>
+                                </h3>
+                                <button type="button" @click="openCreateLiveSessionModal()" class="px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-200 text-white dark:text-neutral-900 text-sm font-medium inline-flex items-center gap-1.5 cursor-pointer">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-plus"></use></svg>
+                                    <span x-text="t('journal_plan_live')">Canlı dərs planla</span>
+                                </button>
+                            </div>
+
+                            <div x-show="!teacherGroupLiveSessions || teacherGroupLiveSessions.length === 0" class="py-4 text-sm text-neutral-400" x-text="t('lbl_no_live_sessions')"></div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                                <template x-for="session in teacherGroupLiveSessions" :key="session.id">
+                                    <div class="p-3 rounded-lg border border-neutral-200 dark:border-neutral-800 flex flex-col justify-between gap-2">
+                                        <div>
+                                            <div class="flex items-start justify-between gap-2">
+                                                <span class="text-sm font-medium text-neutral-900 dark:text-white min-w-0 break-words" x-text="session.title"></span>
+                                                <span class="text-[11px] px-1.5 py-0.5 rounded font-medium shrink-0"
+                                                      :class="{
+                                                          'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300': getEffectiveSessionStatus(session) === 1,
+                                                          'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300': getEffectiveSessionStatus(session) === 2,
+                                                          'bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300': getEffectiveSessionStatus(session) === 3 || getEffectiveSessionStatus(session) === 4
+                                                      }"
+                                                      x-text="getSessionStatusText(getEffectiveSessionStatus(session))"></span>
+                                            </div>
+                                            <div class="text-xs text-neutral-500 mt-1 tabular-nums" x-text="formatDateBaku(session.scheduledStartUtc) + ' · ' + session.durationMinutes + ' ' + t('lbl_min_unit')"></div>
+                                        </div>
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <button type="button" x-show="getEffectiveSessionStatus(session) !== 3 && getEffectiveSessionStatus(session) !== 4" @click="joinLiveSession(session)" class="px-2.5 py-1 rounded-md bg-red-600 hover:bg-red-700 text-white text-xs font-medium cursor-pointer" x-text="t('btn_start_session')"></button>
+                                            <button type="button" x-show="getEffectiveSessionStatus(session) === 3" @click="syncTeacherRecording(session.id)" class="px-2.5 py-1 rounded-md border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-xs font-medium text-neutral-700 dark:text-neutral-300 cursor-pointer" x-text="t('btn_sync_recording')"></button>
+                                            <a x-show="session.cohortId" :href="'#groups/' + session.cohortId" class="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline" x-text="t('group_go_to')"></a>
+                                            <button type="button" x-show="getEffectiveSessionStatus(session) !== 2 && confirmCancelLiveSessionId !== session.id" @click="confirmCancelLiveSessionId = session.id" class="ml-auto p-1 rounded-md hover:bg-red-50 dark:hover:bg-red-950/40 text-neutral-400 hover:text-red-600 cursor-pointer" :aria-label="t('btn_delete')" :title="t('btn_delete')">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-trash"></use></svg>
+                                            </button>
+                                        </div>
+                                        <div x-show="confirmCancelLiveSessionId === session.id" class="p-2 rounded-md border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 space-y-1.5">
+                                            <p class="text-xs text-red-800 dark:text-red-200" x-text="t('live_confirm_delete')"></p>
+                                            <div class="flex items-center gap-1.5">
+                                                <button type="button" @click="deleteTeacherLiveSession(session.id)" class="px-2.5 py-1 rounded-md bg-red-600 hover:bg-red-700 text-white text-xs font-medium cursor-pointer" x-text="t('live_confirm_delete_yes')"></button>
+                                                <button type="button" @click="confirmCancelLiveSessionId = null" class="px-2.5 py-1 rounded-md border border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 text-xs font-medium cursor-pointer" x-text="t('btn_no')"></button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </template>
                 </div>
 
                 <!-- Tab 3: Testlər Siyahısı -->
@@ -2310,25 +2322,16 @@
                     </div>
                 </div>
 
-                <!-- Instructor Başlıq Banneri -->
-                <div class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-950 via-indigo-950 to-slate-900 border border-blue-800/40 p-6 sm:p-8 text-white shadow-xl">
-                    <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-                        <div class="space-y-2">
-                            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/20 border border-blue-400/30 text-blue-200 text-xs font-mono font-semibold">
-                                <span class="inline-flex" aria-hidden="true"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-briefcase"></use></svg></span>
-                                <span x-text="t('instructor_hero_badge')">INSTRUCTOR KABİNETİ</span>
-                            </div>
-                            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white" x-text="t('instructor_title')">Kurs İdarəetməsi</h1>
-                            <p class="text-sm text-blue-200/80 max-w-2xl" x-text="t('instructor_subtitle')">Yalnız öz müəllif kurslarınız: modul və dərslər, video linklər, 1-kliklə dərc (Publish/Draft) və kursa tələbə əlavə etmək.</p>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-3">
-                            <button @click="instructorTab = 'create'" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-md transition flex items-center gap-1.5 cursor-pointer">
-                                <span class="inline-flex" aria-hidden="true"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-plus"></use></svg></span>
-                                <span x-text="t('instructor_btn_create')">Yeni Kurs Yarat</span>
-                            </button>
-                        </div>
+                <header class="flex flex-wrap items-end justify-between gap-4">
+                    <div class="min-w-0 space-y-1">
+                        <h1 class="text-2xl font-semibold text-neutral-900 dark:text-white" x-text="t('instructor_title')">Kurs idarəetməsi</h1>
+                        <p class="text-sm text-neutral-500 dark:text-neutral-400 max-w-2xl" x-text="t('instructor_subtitle')"></p>
                     </div>
-                </div>
+                    <button type="button" @click="instructorTab = 'create'" class="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm transition-colors inline-flex items-center gap-2 cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-plus"></use></svg>
+                        <span x-text="t('instructor_btn_create')">Yeni kurs</span>
+                    </button>
+                </header>
 
                 <!-- Instructor Tab Keçidləri -->
                 <div class="flex items-center gap-2 border-b border-neutral-200 dark:border-neutral-800 pb-2 text-xs font-semibold overflow-x-auto">
@@ -2627,10 +2630,10 @@
 
             <!-- 2.3.5 ÖZ PROFİL SƏHİFƏM (SPOTIFY TİPLİ ŞƏXSİ PROFİL) -->
             <section x-show="activeView === 'profile' && token" x-cloak class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
-                <div class="relative overflow-hidden rounded-3xl border border-neutral-200 dark:border-neutral-800 bg-gradient-to-br from-emerald-50 via-white to-indigo-50 dark:from-[#0f291e] dark:via-[#141418] dark:to-[#111827] p-6 sm:p-8 shadow-sm">
+                <div class="relative overflow-hidden rounded-3xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#161618] p-6 sm:p-8 shadow-sm">
                     <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-6">
                         <div class="flex flex-col sm:flex-row sm:items-center gap-5 sm:gap-6 min-w-0">
-                            <div class="w-24 h-24 sm:w-32 sm:h-32 md:w-36 md:h-36 rounded-full bg-gradient-to-br from-emerald-600 to-teal-700 text-white font-black text-3xl sm:text-4xl flex items-center justify-center shadow-2xl ring-4 ring-white dark:ring-neutral-900 shrink-0 overflow-hidden font-mono select-none">
+                            <div class="w-24 h-24 sm:w-32 sm:h-32 md:w-36 md:h-36 rounded-full bg-emerald-700 text-white font-semibold text-3xl sm:text-4xl flex items-center justify-center shadow-sm ring-4 ring-white dark:ring-neutral-900 shrink-0 overflow-hidden font-mono select-none">
                                 <img x-show="userAvatarUrl" :src="userAvatarUrl" :alt="userFullName || userEmail" class="w-full h-full object-cover" />
                                 <span x-show="!userAvatarUrl" x-text="getUserInitials()">U</span>
                             </div>
@@ -2883,7 +2886,7 @@
                 <div class="lg:hidden rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#161618] p-3.5 shadow-xs transition-colors">
                     <div class="flex items-center justify-between gap-3">
                         <div class="flex items-center gap-3 min-w-0">
-                            <div class="w-11 h-11 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 text-white font-bold text-sm flex items-center justify-center shrink-0 overflow-hidden font-mono shadow-xs"
+                            <div class="w-11 h-11 rounded-full bg-blue-600 text-white font-semibold text-sm flex items-center justify-center shrink-0 overflow-hidden font-mono shadow-xs"
                                  :class="isPro ? 'ring-2 ring-amber-400 dark:ring-amber-500' : 'ring-1 ring-neutral-200 dark:ring-neutral-700'">
                                 <img x-show="userAvatarUrl" :src="userAvatarUrl" :alt="userFullName || userEmail" class="w-full h-full object-cover" />
                                 <span x-show="!userAvatarUrl" x-text="getUserInitials()">U</span>
@@ -2931,7 +2934,7 @@
                         <!-- Sidebar Üst Yığcam Profil Bloku -->
                         <div class="pb-3 border-b border-neutral-200 dark:border-neutral-800 space-y-3">
                             <div class="flex items-start gap-3 min-w-0">
-                                <div class="w-12 h-12 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 text-white font-bold text-base flex items-center justify-center shrink-0 overflow-hidden font-mono shadow-xs"
+                                <div class="w-12 h-12 rounded-full bg-blue-600 text-white font-semibold text-base flex items-center justify-center shrink-0 overflow-hidden font-mono shadow-xs"
                                      :class="isPro ? 'ring-2 ring-amber-400 dark:ring-amber-500' : 'ring-1 ring-neutral-200 dark:ring-neutral-700'">
                                     <img x-show="userAvatarUrl" :src="userAvatarUrl" :alt="userFullName || userEmail" class="w-full h-full object-cover" />
                                     <span x-show="!userAvatarUrl" x-text="getUserInitials()">U</span>
@@ -4618,7 +4621,7 @@
 
             <!-- Əməliyyat Düymələri -->
             <div class="flex flex-col sm:flex-row items-center gap-3">
-                <button @click="downloadCertificatePdf()" class="w-full sm:flex-1 py-3 px-5 rounded-xl bg-gradient-to-r from-amber-500 via-amber-600 to-amber-700 hover:from-amber-600 hover:to-amber-800 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 transition cursor-pointer">
+                <button @click="downloadCertificatePdf()" class="w-full sm:flex-1 py-3 px-5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs flex items-center justify-center gap-2 transition cursor-pointer">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
                     <span x-text="t('btn_download_pdf')">Rəsmi PDF Sertifikatı Endir</span>
                 </button>
@@ -5861,9 +5864,9 @@
          class="fixed bottom-20 left-4 sm:left-6 z-50 w-96 max-w-[calc(100vw-2rem)] h-[540px] max-h-[calc(100vh-6.5rem)] flex flex-col bg-white/95 dark:bg-[#151518]/95 backdrop-blur-xl border border-neutral-200/90 dark:border-neutral-800 rounded-3xl shadow-2xl overflow-hidden select-none">
         
         <!-- Pəncərə Başlığı -->
-        <div class="px-4 py-3.5 bg-gradient-to-r from-blue-900/40 via-indigo-900/30 to-purple-900/40 border-b border-neutral-200/80 dark:border-neutral-800 flex items-center justify-between">
+        <div class="px-4 py-3.5 bg-neutral-50 dark:bg-[#141416] border-b border-neutral-200/80 dark:border-neutral-800 flex items-center justify-between">
             <div class="flex items-center gap-2.5">
-                <div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 text-white flex items-center justify-center shadow-md" aria-hidden="true"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-sparkles"></use></svg></div>
+                <div class="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center" aria-hidden="true"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-sparkles"></use></svg></div>
                 <div>
                     <div class="flex items-center gap-1.5">
                         <h4 class="text-xs font-bold text-neutral-900 dark:text-white">Pragma AI Mentor</h4>
@@ -5915,7 +5918,7 @@
                             AI
                         </div>
                     </template>
-                    <div :class="msg.isUser ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-2xl rounded-tr-xs shadow-md' : 'bg-neutral-100 text-neutral-900 dark:bg-[#1c1c20] dark:text-neutral-100 rounded-2xl rounded-tl-xs border border-neutral-200/80 dark:border-neutral-800'" class="p-3 max-w-[85%] leading-relaxed whitespace-pre-line text-[11px]">
+                    <div :class="msg.isUser ? 'bg-blue-600 text-white rounded-2xl rounded-tr-xs' : 'bg-neutral-100 text-neutral-900 dark:bg-[#1c1c20] dark:text-neutral-100 rounded-2xl rounded-tl-xs border border-neutral-200/80 dark:border-neutral-800'" class="p-3 max-w-[85%] leading-relaxed whitespace-pre-line text-[11px]">
                         <span x-text="msg.text"></span>
                     </div>
                 </div>
@@ -5955,7 +5958,7 @@
 
     <!-- EKRANIN SOL ALT KÜNCÜNDƏKİ AI DÜYMƏSİ -->
     <div class="fixed bottom-5 left-4 sm:left-6 z-40">
-        <button type="button" x-show="!quizSessionActive" @click="globalAiOpen = !globalAiOpen" :class="globalAiOpen ? 'ring-2 ring-blue-500 shadow-blue-500/30' : ''" class="relative group flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white font-bold text-xs shadow-xl transition-all duration-300 transform hover:-translate-y-0.5 cursor-pointer">
+        <button type="button" x-show="!quizSessionActive" @click="globalAiOpen = !globalAiOpen" :class="globalAiOpen ? 'ring-2 ring-blue-500' : ''" class="relative group flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-lg transition-all duration-300 transform hover:-translate-y-0.5 cursor-pointer">
             <span class="absolute -top-1 -right-1 flex h-3 w-3">
                 <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                 <span class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
@@ -6256,6 +6259,18 @@
                 teacherGroups: [],
                 selectedTeacherGroupId: '',
                 teacherStudents: [],
+                journalMode: 'attendance',
+                journalDate: '',
+                journalAppliedDate: '',
+                journalCohortId: null,
+                journalCohort: null,
+                journalSheets: [],
+                journalAttendance: {},
+                journalAttendanceOriginal: {},
+                journalScores: { mini: {}, final: {} },
+                journalScoresOriginal: { mini: {}, final: {} },
+                journalLoading: false,
+                journalSaving: false,
                 teacherQuizzes: [],
                 teacherLoading: false,
                 teacherTab: 'students', // 'students', 'quizzes', 'groups', 'reviews'
@@ -6445,7 +6460,7 @@
                         "btn_attend_all": "Hamısını İştirak et",
                         "btn_cancel": "Ləğv et",
                         "btn_cancel_edit": "İmtina",
-                        "btn_cancel_pro": "Pro Abunəliyini Dayandır",
+                        "btn_cancel_pro": "Pro-nu dayandır",
                         "btn_cert": "Sertifikata Bax",
                         "btn_cert_short": "Sertifikat",
                         "btn_clear_deadline": "Standarta Qaytar",
@@ -6455,12 +6470,12 @@
                         "btn_confirm_assign": "Təsdiqlə və Göndər",
                         "btn_continue_learning": "Davam et",
                         "btn_create": "Yarat",
-                        "btn_create_course_submit": "Kursu Yarat və Yadda Saxla",
+                        "btn_create_course_submit": "Kursu yarat",
                         "btn_delete_note": "Sil",
                         "btn_delete_option_title": "Variantı sil",
                         "btn_delete_question": "Sil",
-                        "btn_download_cert_pdf": "Sertifikatı Endir (.pdf)",
-                        "btn_download_pdf": "Rəsmi PDF Sertifikatı Endir",
+                        "btn_download_cert_pdf": "PDF-i endir",
+                        "btn_download_pdf": "PDF-i endir",
                         "btn_edit_grade_modal": "Bal / Qayıb Yaz",
                         "btn_edit_note": "Redaktə et",
                         "btn_enroll": "Qeydiyyatdan Keç",
@@ -6468,7 +6483,7 @@
                         "btn_enter_course": "Kursa Daxil Ol",
                         "btn_enter_grade": "Bal Ver",
                         "btn_exit": "Çıxış",
-                        "btn_export_excel": "Qrup Jurnalını Excel (.xlsx) İxrac Et",
+                        "btn_export_excel": "Excel-ə ixrac",
                         "btn_export_excel_title": "Excel (.xlsx) ixrac et",
                         "btn_go_pro": "Pro-ya Keç",
                         "btn_join_session": "Dərsə Qoşul",
@@ -6480,9 +6495,9 @@
                         "btn_new_template": "Yeni Şablon Yarat",
                         "btn_quiz_checking": "Yoxlanılır... ⏳",
                         "btn_register": "Qeydiyyatdan Keç",
-                        "btn_reset_filters": "Bütün Filtrləri Təmizlə",
-                        "btn_resume": "Qaldığın Yerdən Davam Et",
-                        "btn_save_attendance": "Davamiyyəti Yadda Saxla",
+                        "btn_reset_filters": "Filtrləri təmizlə",
+                        "btn_resume": "Davam et",
+                        "btn_save_attendance": "Yadda saxla",
                         "btn_save_deadline": "Müddəti Saxla",
                         "btn_save_grade": "Yadda Saxla",
                         "btn_save_quiz": "Testi Yadda Saxla",
@@ -6492,7 +6507,7 @@
                         "btn_simulate_90": "90% İzləməni Təsdiqlə (YouTube Tamamlama)",
                         "btn_socratic_hint": "Sokratik İpucu Al",
                         "btn_start_assigned_quiz": "İmtahana Başla",
-                        "btn_submit_exam": "İmtahanı Tamamla və Təhvil Ver",
+                        "btn_submit_exam": "Təhvil ver",
                         "btn_submit_link": "Göndər",
                         "btn_submit_quiz": "Testi Təqdim Et",
                         "btn_switch_to_templates": "Şablonlara Keç",
@@ -6501,8 +6516,8 @@
                         "btn_update_link": "Yenilə",
                         "btn_update_student_note": "Qeydi Yenilə",
                         "btn_verify_cert": "Sertifikatı Doğrula ↗",
-                        "btn_view_grades_students": "Ballara və Tələbələrə Bax",
-                        "btn_view_students_grades": "Ballara və Tələbələrə Bax",
+                        "btn_view_grades_students": "Jurnalı aç",
+                        "btn_view_students_grades": "Jurnalı aç",
                         "btn_view_syllabus": "Kurrikulum və Detallar",
                         "btn_watch_recording": "Qeydi İzlə",
                         "card_attendance_title": "Davamiyyət",
@@ -6784,7 +6799,7 @@
                         "modal_assign_sub": "Şablondan seçilmiş sualları fərdi vaxt, bal qaydaları və deadline ilə təyin edin.",
                         "modal_assign_title": "Quizi Qrupa / Tələbələrə Təyin Et (Publish)",
                         "modal_attendance_title": "Davamiyyət Qeydiyyatı",
-                        "modal_create_live_session": "Yeni Canlı Dərs Planlaşdır",
+                        "modal_create_live_session": "Canlı dərs planla",
                         "modal_create_template": "Yeni Quiz Şablonu Tərtib Et",
                         "modal_edit_template": "Quiz Şablonunu Redaktə Et",
                         "modal_grade_title": "Layihə Balı Daxil Et",
@@ -7298,7 +7313,7 @@
                         "btn_attend_all": "Attend All",
                         "btn_cancel": "Cancel",
                         "btn_cancel_edit": "Cancel",
-                        "btn_cancel_pro": "Cancel Pro Subscription",
+                        "btn_cancel_pro": "Cancel Pro",
                         "btn_cert": "View Certificate",
                         "btn_cert_short": "Certificate",
                         "btn_clear_deadline": "Reset to Default",
@@ -7308,12 +7323,12 @@
                         "btn_confirm_assign": "Confirm & Publish",
                         "btn_continue_learning": "Continue Learning",
                         "btn_create": "Create",
-                        "btn_create_course_submit": "Create and Save Course",
+                        "btn_create_course_submit": "Create course",
                         "btn_delete_note": "Delete",
                         "btn_delete_option_title": "Remove option",
                         "btn_delete_question": "Delete",
-                        "btn_download_cert_pdf": "Download Certificate (.pdf)",
-                        "btn_download_pdf": "Download Official PDF Certificate",
+                        "btn_download_cert_pdf": "Download PDF",
+                        "btn_download_pdf": "Download PDF",
                         "btn_edit_grade_modal": "Enter Grades / Attendance",
                         "btn_edit_note": "Edit",
                         "btn_enroll": "Enroll Now",
@@ -7321,7 +7336,7 @@
                         "btn_enter_course": "Go to Course",
                         "btn_enter_grade": "Assign Grade",
                         "btn_exit": "Exit",
-                        "btn_export_excel": "Export Group Journal to Excel (.xlsx)",
+                        "btn_export_excel": "Export to Excel",
                         "btn_export_excel_title": "Export to Excel (.xlsx)",
                         "btn_go_pro": "Go Pro",
                         "btn_join_session": "Join Session",
@@ -7333,9 +7348,9 @@
                         "btn_new_template": "Create New Template",
                         "btn_quiz_checking": "Checking... ⏳",
                         "btn_register": "Register",
-                        "btn_reset_filters": "Reset All Filters",
-                        "btn_resume": "Resume Learning",
-                        "btn_save_attendance": "Save Attendance",
+                        "btn_reset_filters": "Clear filters",
+                        "btn_resume": "Continue",
+                        "btn_save_attendance": "Save",
                         "btn_save_deadline": "Save Deadline",
                         "btn_save_grade": "Save Changes",
                         "btn_save_quiz": "Save Quiz",
@@ -7345,7 +7360,7 @@
                         "btn_simulate_90": "Simulate 90% Watch Time (YouTube Auto-Complete)",
                         "btn_socratic_hint": "Get Socratic Hint",
                         "btn_start_assigned_quiz": "Start Exam",
-                        "btn_submit_exam": "Complete and Submit Exam",
+                        "btn_submit_exam": "Submit",
                         "btn_submit_link": "Submit",
                         "btn_submit_quiz": "Submit Quiz",
                         "btn_switch_to_templates": "Go to Templates",
@@ -7354,8 +7369,8 @@
                         "btn_update_link": "Update",
                         "btn_update_student_note": "Update Note",
                         "btn_verify_cert": "Verify Certificate ↗",
-                        "btn_view_grades_students": "View Grades & Students",
-                        "btn_view_students_grades": "View Grades & Students",
+                        "btn_view_grades_students": "Open journal",
+                        "btn_view_students_grades": "Open journal",
                         "btn_view_syllabus": "Syllabus & Details",
                         "btn_watch_recording": "Watch Recording",
                         "card_attendance_title": "Attendance",
@@ -7637,7 +7652,7 @@
                         "modal_assign_sub": "Publish selected template with custom duration, grading config, and deadlines.",
                         "modal_assign_title": "Assign Quiz to Cohort / Students (Publish)",
                         "modal_attendance_title": "Attendance Record",
-                        "modal_create_live_session": "Schedule New Live Session",
+                        "modal_create_live_session": "Schedule live lesson",
                         "modal_create_template": "Create Quiz Template",
                         "modal_edit_template": "Edit Quiz Template",
                         "modal_grade_title": "Assign Project Grade",
@@ -8151,7 +8166,7 @@
                         "btn_attend_all": "Отметить всех",
                         "btn_cancel": "Отмена",
                         "btn_cancel_edit": "Отмена",
-                        "btn_cancel_pro": "Отменить подписку Pro",
+                        "btn_cancel_pro": "Отменить Pro",
                         "btn_cert": "Посмотреть сертификат",
                         "btn_cert_short": "Сертификат",
                         "btn_clear_deadline": "Сбросить на стандарт",
@@ -8161,12 +8176,12 @@
                         "btn_confirm_assign": "Подтвердить и отправить",
                         "btn_continue_learning": "Продолжить обучение",
                         "btn_create": "Создать",
-                        "btn_create_course_submit": "Создать и сохранить курс",
+                        "btn_create_course_submit": "Создать курс",
                         "btn_delete_note": "Удалить",
                         "btn_delete_option_title": "Удалить вариант",
                         "btn_delete_question": "Удалить",
-                        "btn_download_cert_pdf": "Скачать сертификат (.pdf)",
-                        "btn_download_pdf": "Скачать официальный сертификат (PDF)",
+                        "btn_download_cert_pdf": "Скачать PDF",
+                        "btn_download_pdf": "Скачать PDF",
                         "btn_edit_grade_modal": "Выставить баллы / пропуски",
                         "btn_edit_note": "Редактировать",
                         "btn_enroll": "Записаться",
@@ -8174,7 +8189,7 @@
                         "btn_enter_course": "Перейти к курсу",
                         "btn_enter_grade": "Выставить балл",
                         "btn_exit": "Выход",
-                        "btn_export_excel": "Экспортировать журнал в Excel (.xlsx)",
+                        "btn_export_excel": "Экспорт в Excel",
                         "btn_export_excel_title": "Экспорт в Excel (.xlsx)",
                         "btn_go_pro": "Стать Pro",
                         "btn_join_session": "Присоединиться",
@@ -8186,9 +8201,9 @@
                         "btn_new_template": "Создать шаблон",
                         "btn_quiz_checking": "Проверка... ⏳",
                         "btn_register": "Регистрация",
-                        "btn_reset_filters": "Сбросить все фильтры",
-                        "btn_resume": "Продолжить обучение",
-                        "btn_save_attendance": "Сохранить посещаемость",
+                        "btn_reset_filters": "Сбросить фильтры",
+                        "btn_resume": "Продолжить",
+                        "btn_save_attendance": "Сохранить",
                         "btn_save_deadline": "Сохранить дедлайн",
                         "btn_save_grade": "Сохранить",
                         "btn_save_quiz": "Сохранить квиз",
@@ -8198,7 +8213,7 @@
                         "btn_simulate_90": "Подтвердить 90% просмотра (YouTube автозавершение)",
                         "btn_socratic_hint": "Получить подсказку",
                         "btn_start_assigned_quiz": "Начать тест",
-                        "btn_submit_exam": "Завершить и сдать экзамен",
+                        "btn_submit_exam": "Сдать",
                         "btn_submit_link": "Отправить",
                         "btn_submit_quiz": "Сдать квиз",
                         "btn_switch_to_templates": "Перейти к шаблонам",
@@ -8207,8 +8222,8 @@
                         "btn_update_link": "Обновить",
                         "btn_update_student_note": "Обновить заметку",
                         "btn_verify_cert": "Проверить сертификат ↗",
-                        "btn_view_grades_students": "Просмотр оценок и студентов",
-                        "btn_view_students_grades": "Смотреть оценки и студентов",
+                        "btn_view_grades_students": "Открыть журнал",
+                        "btn_view_students_grades": "Открыть журнал",
                         "btn_view_syllabus": "Учебный план и детали",
                         "btn_watch_recording": "Смотреть запись",
                         "card_attendance_title": "Посещаемость",
@@ -8490,7 +8505,7 @@
                         "modal_assign_sub": "Назначьте вопросы из шаблона с индивидуальным лимитом времени, баллами и дедлайном.",
                         "modal_assign_title": "Назначить квиз группе / студентам",
                         "modal_attendance_title": "Учет посещаемости",
-                        "modal_create_live_session": "Запланировать онлайн-урок",
+                        "modal_create_live_session": "Запланировать урок",
                         "modal_create_template": "Создать шаблон квиза",
                         "modal_edit_template": "Редактировать шаблон квиза",
                         "modal_grade_title": "Выставить балл за проект",
@@ -9686,6 +9701,9 @@
                         this.showUnsavedSettingsModal = true;
                         return;
                     }
+                    if (this.activeView === 'teacher' && this.journalHasUnsaved() && !window.confirm(this.t('journal_unsaved_confirm'))) {
+                        return;
+                    }
                     if (this.activeView === 'groups') {
                         if (this.group && !this.closeGroup()) {
                             return;
@@ -10546,7 +10564,7 @@
                         this.handleHashChange();
                     });
                     window.addEventListener('beforeunload', (e) => {
-                        if ((this.activeView === 'settings' && this.isSettingsDirty()) || this.inCall) {
+                        if ((this.activeView === 'settings' && this.isSettingsDirty()) || (this.activeView === 'teacher' && this.journalHasUnsaved()) || this.inCall) {
                             e.preventDefault();
                             e.returnValue = '';
                         }
@@ -13024,10 +13042,406 @@
                         });
                         if (res.ok) {
                             this.teacherStudents = await res.json();
+                            this.initJournalScores();
+                        }
+                        if (this.journalCohortId !== groupId) {
+                            await this.loadJournalContext(groupId);
                         }
                         await this.loadTeacherLiveSessions(groupId);
                     } catch (e) {
                         console.error('Tələbələr yüklənmədi', e);
+                    }
+                },
+
+                journalModes() {
+                    const modes = [
+                        { id: 'attendance', label: this.t('journal_mode_attendance') },
+                        { id: 'mini', label: this.t('journal_mode_mini') },
+                        { id: 'final', label: this.t('journal_mode_final') },
+                        { id: 'overview', label: this.t('journal_mode_overview') }
+                    ];
+                    return this.isJournalCohort() ? modes : modes.filter(m => m.id === 'overview');
+                },
+
+                setJournalMode(mode) {
+                    this.journalMode = mode;
+                },
+
+                isJournalCohort() {
+                    const group = this.currentTeacherGroup;
+                    return !!(group && group.cohortId);
+                },
+
+                journalAuthHeaders(json = false) {
+                    const headers = { 'Authorization': `Bearer ${this.token}`, 'Accept-Language': this.currentLang || 'az' };
+                    if (json) headers['Content-Type'] = 'application/json';
+                    return headers;
+                },
+
+                async loadJournalContext(groupId) {
+                    this.journalCohortId = groupId;
+                    this.journalAttendance = {};
+                    this.journalAttendanceOriginal = {};
+                    if (!this.isJournalCohort()) {
+                        this.journalCohort = null;
+                        this.journalSheets = [];
+                        this.journalMode = 'overview';
+                        return;
+                    }
+                    this.journalLoading = true;
+                    try {
+                        const [cohortRes, sheetsRes] = await Promise.all([
+                            fetch(`/api/cohorts/${groupId}`, { headers: this.journalAuthHeaders() }),
+                            fetch(`/api/cohorts/${groupId}/attendance`, { headers: this.journalAuthHeaders() })
+                        ]);
+                        if (this.journalCohortId !== groupId) return;
+                        this.journalCohort = cohortRes.ok ? await cohortRes.json() : null;
+                        this.journalSheets = sheetsRes.ok ? await sheetsRes.json() : [];
+                        this.journalDate = this.defaultJournalDate();
+                        this.applyJournalDate();
+                    } catch (e) {
+                        console.error('Jurnal yüklənmədi', e);
+                    } finally {
+                        this.journalLoading = false;
+                    }
+                },
+
+                async reloadJournalSheets() {
+                    const groupId = this.journalCohortId;
+                    if (!groupId) return;
+                    const res = await fetch(`/api/cohorts/${groupId}/attendance`, { headers: this.journalAuthHeaders() });
+                    if (res.ok && this.journalCohortId === groupId) {
+                        this.journalSheets = await res.json();
+                    }
+                },
+
+                onJournalGroupChange() {
+                    if (this.journalHasUnsaved() && !window.confirm(this.t('journal_unsaved_confirm'))) {
+                        this.selectedTeacherGroupId = this.journalCohortId;
+                        return;
+                    }
+                    this.journalAttendance = {};
+                    this.journalAttendanceOriginal = {};
+                    this.journalScores = { mini: {}, final: {} };
+                    this.journalScoresOriginal = { mini: {}, final: {} };
+                    const groupId = this.selectedTeacherGroupId;
+                    this.loadGroupStudents(groupId);
+                    this.loadGroupQuizzes(groupId);
+                    this.loadQuizAssignments(groupId);
+                },
+
+                journalToday() {
+                    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Baku', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+                },
+
+                journalAddDays(dateStr, days) {
+                    const [y, m, d] = dateStr.split('-').map(Number);
+                    const date = new Date(Date.UTC(y, m - 1, d + days));
+                    return date.toISOString().slice(0, 10);
+                },
+
+                journalDayOfWeek(dateStr) {
+                    const [y, m, d] = dateStr.split('-').map(Number);
+                    return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+                },
+
+                journalLessonDays() {
+                    const names = { Sunday: 0, Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6 };
+                    const schedules = this.journalCohort?.schedules || [];
+                    return [...new Set(schedules.map(s => typeof s.dayOfWeek === 'number' ? s.dayOfWeek : names[s.dayOfWeek]))]
+                        .filter(d => d !== undefined)
+                        .sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
+                },
+
+                journalIsLessonDay(dateStr = this.journalDate) {
+                    if (!dateStr) return false;
+                    const days = this.journalLessonDays();
+                    return days.length === 0 || days.includes(this.journalDayOfWeek(dateStr));
+                },
+
+                journalLocale() {
+                    return this.currentLang === 'ru' ? 'ru-RU' : (this.currentLang === 'en' ? 'en-GB' : 'az-Latn-AZ');
+                },
+
+                journalAzNames: {
+                    weekdayShort: ['B.', 'B.e.', 'Ç.a.', 'Ç.', 'C.a.', 'C.', 'Ş.'],
+                    weekdayLong: ['Bazar', 'Bazar ertəsi', 'Çərşənbə axşamı', 'Çərşənbə', 'Cümə axşamı', 'Cümə', 'Şənbə'],
+                    months: ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avqust', 'sentyabr', 'oktyabr', 'noyabr', 'dekabr']
+                },
+
+                journalLessonDaysLabel() {
+                    if ((this.currentLang || 'az') === 'az') {
+                        return this.journalLessonDays().map(d => this.journalAzNames.weekdayShort[d]).join(', ');
+                    }
+                    const fmt = new Intl.DateTimeFormat(this.journalLocale(), { weekday: 'short', timeZone: 'UTC' });
+                    return this.journalLessonDays().map(d => fmt.format(new Date(Date.UTC(2024, 0, 7 + d)))).join(', ');
+                },
+
+                formatJournalDate(dateStr) {
+                    if (!dateStr) return '';
+                    const [y, m, d] = dateStr.split('-').map(Number);
+                    const date = new Date(Date.UTC(y, m - 1, d));
+                    if ((this.currentLang || 'az') === 'az') {
+                        return `${d} ${this.journalAzNames.months[m - 1]}, ${this.journalAzNames.weekdayLong[date.getUTCDay()]}`;
+                    }
+                    return new Intl.DateTimeFormat(this.journalLocale(), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(date);
+                },
+
+                defaultJournalDate() {
+                    let date = this.journalToday();
+                    for (let i = 0; i < 14; i++) {
+                        if (this.journalIsLessonDay(date)) return date;
+                        date = this.journalAddDays(date, -1);
+                    }
+                    return this.journalToday();
+                },
+
+                shiftJournalDate(direction) {
+                    const today = this.journalToday();
+                    let date = this.journalDate || today;
+                    for (let i = 0; i < 14; i++) {
+                        date = this.journalAddDays(date, direction);
+                        if (date > today) return;
+                        if (this.journalIsLessonDay(date)) {
+                            if (this.journalAttendanceDirtyCount() > 0 && !window.confirm(this.t('journal_unsaved_confirm'))) return;
+                            this.journalDate = date;
+                            this.applyJournalDate();
+                            return;
+                        }
+                    }
+                },
+
+                onJournalDateChange() {
+                    if (!this.journalDate) {
+                        this.journalDate = this.journalAppliedDate;
+                        return;
+                    }
+                    if (this.journalAttendanceDirtyCount() > 0 && !window.confirm(this.t('journal_unsaved_confirm'))) {
+                        this.journalDate = this.journalAppliedDate;
+                        return;
+                    }
+                    this.applyJournalDate();
+                },
+
+                normalizeAttendanceStatus(status) {
+                    if (typeof status === 'number') return status;
+                    return { Present: 1, Absent: 2, Excused: 3, Late: 4 }[status] ?? null;
+                },
+
+                findJournalSheet(dateStr) {
+                    return (this.journalSheets || []).find(sheet => String(sheet.date).slice(0, 10) === dateStr) || null;
+                },
+
+                journalSheetExists() {
+                    return !!this.findJournalSheet(this.journalDate);
+                },
+
+                applyJournalDate() {
+                    const sheet = this.findJournalSheet(this.journalDate);
+                    const statuses = {};
+                    (sheet?.records || []).forEach(r => { statuses[r.studentId] = this.normalizeAttendanceStatus(r.status); });
+                    this.journalAttendance = { ...statuses };
+                    this.journalAttendanceOriginal = { ...statuses };
+                    this.journalAppliedDate = this.journalDate;
+                },
+
+                journalAttendanceLocked() {
+                    if (this.isAdmin || !this.journalDate) return false;
+                    const today = this.journalToday();
+                    const [ty, tm, td] = today.split('-').map(Number);
+                    const [y, m, d] = this.journalDate.split('-').map(Number);
+                    return (Date.UTC(ty, tm - 1, td) - Date.UTC(y, m - 1, d)) / 86400000 > 7;
+                },
+
+                journalStatusOptions() {
+                    return [
+                        { value: 1, short: this.t('journal_s_present_short'), label: this.t('journal_s_present') },
+                        { value: 2, short: this.t('journal_s_absent_short'), label: this.t('journal_s_absent') },
+                        { value: 4, short: this.t('journal_s_late_short'), label: this.t('journal_s_late') },
+                        { value: 3, short: this.t('journal_s_excused_short'), label: this.t('journal_s_excused') }
+                    ];
+                },
+
+                setJournalStatus(studentId, status) {
+                    this.journalAttendance = { ...this.journalAttendance, [studentId]: status };
+                },
+
+                markAllPresent() {
+                    const next = { ...this.journalAttendance };
+                    this.teacherStudents
+                        .filter(s => s.status !== 'Dropped' && !next[s.studentId])
+                        .forEach(s => { next[s.studentId] = 1; });
+                    this.journalAttendance = next;
+                },
+
+                isJournalChanged(studentId) {
+                    return (this.journalAttendance[studentId] ?? null) !== (this.journalAttendanceOriginal[studentId] ?? null);
+                },
+
+                journalAttendanceDirtyCount() {
+                    return this.teacherStudents.filter(s => this.isJournalChanged(s.studentId)).length;
+                },
+
+                journalAbsenceLimit() {
+                    return this.journalCohort?.maxAbsenceLimit ?? 6;
+                },
+
+                journalLateRatio() {
+                    return this.journalCohort?.lateToAbsenceRatio ?? 3;
+                },
+
+                journalAbsenceTone(count) {
+                    const limit = this.journalAbsenceLimit();
+                    if (count > limit) return 'text-red-600 dark:text-red-400 font-semibold';
+                    if (count >= limit - 2) return 'text-amber-600 dark:text-amber-400 font-semibold';
+                    return 'text-neutral-700 dark:text-neutral-300';
+                },
+
+                normalizeJournalScore(value) {
+                    if (value === '' || value === null || value === undefined) return '';
+                    const n = Number(value);
+                    return isNaN(n) ? String(value) : String(n);
+                },
+
+                initJournalScores() {
+                    const next = { mini: {}, final: {} };
+                    const original = { mini: {}, final: {} };
+                    this.teacherStudents.forEach(s => {
+                        original.mini[s.studentId] = this.normalizeJournalScore(s.miniProjectGrade);
+                        original.final[s.studentId] = this.normalizeJournalScore(s.finalGrade);
+                        ['mini', 'final'].forEach(mode => {
+                            const current = this.journalScores[mode]?.[s.studentId];
+                            const previous = this.journalScoresOriginal[mode]?.[s.studentId];
+                            const dirty = current !== undefined && this.normalizeJournalScore(current) !== this.normalizeJournalScore(previous);
+                            next[mode][s.studentId] = dirty ? current : original[mode][s.studentId];
+                        });
+                    });
+                    this.journalScores = next;
+                    this.journalScoresOriginal = original;
+                },
+
+                journalScoreValue(studentId) {
+                    const scores = this.journalScores[this.journalMode];
+                    return scores ? (scores[studentId] ?? '') : '';
+                },
+
+                setJournalScore(studentId, value) {
+                    const mode = this.journalMode;
+                    if (mode !== 'mini' && mode !== 'final') return;
+                    this.journalScores = { ...this.journalScores, [mode]: { ...this.journalScores[mode], [studentId]: value } };
+                },
+
+                isJournalScoreChanged(studentId, mode = this.journalMode) {
+                    if (mode !== 'mini' && mode !== 'final') return false;
+                    return this.normalizeJournalScore(this.journalScores[mode]?.[studentId]) !== this.normalizeJournalScore(this.journalScoresOriginal[mode]?.[studentId]);
+                },
+
+                isJournalScoreInvalid(studentId) {
+                    const value = this.journalScores[this.journalMode]?.[studentId];
+                    if (value === '' || value === null || value === undefined) return false;
+                    const n = Number(value);
+                    return isNaN(n) || n < 0 || n > 100;
+                },
+
+                journalScoreDirtyCount(mode) {
+                    return this.teacherStudents.filter(s => this.isJournalScoreChanged(s.studentId, mode)).length;
+                },
+
+                journalPendingCount() {
+                    if (this.journalMode === 'attendance') return this.journalAttendanceDirtyCount();
+                    if (this.journalMode === 'mini' || this.journalMode === 'final') return this.journalScoreDirtyCount(this.journalMode);
+                    return 0;
+                },
+
+                journalHasUnsaved() {
+                    return this.journalAttendanceDirtyCount() + this.journalScoreDirtyCount('mini') + this.journalScoreDirtyCount('final') > 0;
+                },
+
+                discardJournalChanges() {
+                    if (this.journalMode === 'attendance') {
+                        this.journalAttendance = { ...this.journalAttendanceOriginal };
+                    } else if (this.journalMode === 'mini' || this.journalMode === 'final') {
+                        this.journalScores = { ...this.journalScores, [this.journalMode]: { ...this.journalScoresOriginal[this.journalMode] } };
+                    }
+                },
+
+                focusNextJournalScore(event) {
+                    const inputs = [...document.querySelectorAll('.journal-score')].filter(el => !el.disabled && el.offsetParent !== null);
+                    const next = inputs[inputs.indexOf(event.target) + 1];
+                    if (next) { next.focus(); next.select(); }
+                },
+
+                async readProblemMessage(res) {
+                    const body = await res.json().catch(() => null);
+                    return body?.detail || body?.title || res.statusText || '';
+                },
+
+                async saveJournal() {
+                    if (this.journalSaving) return;
+                    if (this.journalMode === 'attendance') return this.saveJournalAttendance();
+                    if (this.journalMode === 'mini' || this.journalMode === 'final') return this.saveJournalScores(this.journalMode);
+                },
+
+                async saveJournalAttendance() {
+                    const cohortId = this.journalCohortId;
+                    const entries = this.teacherStudents
+                        .filter(s => this.isJournalChanged(s.studentId) && this.journalAttendance[s.studentId])
+                        .map(s => ({ studentId: s.studentId, status: this.journalAttendance[s.studentId] }));
+                    if (!cohortId || entries.length === 0) return;
+                    this.journalSaving = true;
+                    try {
+                        const res = await fetch(`/api/cohorts/${cohortId}/attendance`, {
+                            method: 'POST',
+                            headers: this.journalAuthHeaders(true),
+                            body: JSON.stringify({ date: this.journalDate, entries })
+                        });
+                        if (!res.ok) {
+                            this.showToast(this.t('journal_save_failed') + ' ' + await this.readProblemMessage(res), 'error');
+                            return;
+                        }
+                        await this.reloadJournalSheets();
+                        this.applyJournalDate();
+                        await this.loadGroupStudents(cohortId);
+                        this.showToast(this.t('journal_attendance_saved'), 'success');
+                    } catch (e) {
+                        this.showToast(this.t('journal_save_failed') + ' ' + e.message, 'error');
+                    } finally {
+                        this.journalSaving = false;
+                    }
+                },
+
+                async saveJournalScores(mode) {
+                    const cohortId = this.journalCohortId;
+                    const changed = this.teacherStudents.filter(s => this.isJournalScoreChanged(s.studentId, mode));
+                    if (!cohortId || changed.length === 0) return;
+                    if (changed.some(s => { const v = this.journalScores[mode][s.studentId]; return v !== '' && (isNaN(Number(v)) || Number(v) < 0 || Number(v) > 100); })) {
+                        this.showToast(this.t('journal_score_range'), 'error');
+                        return;
+                    }
+                    const parse = v => (v === '' || v === null || v === undefined) ? null : Number(v);
+                    const grades = changed.map(s => ({
+                        studentId: s.studentId,
+                        miniProjectScore: mode === 'mini' ? parse(this.journalScores.mini[s.studentId]) : (s.miniProjectGrade ?? null),
+                        finalScore: mode === 'final' ? parse(this.journalScores.final[s.studentId]) : (s.finalGrade ?? null)
+                    }));
+                    this.journalSaving = true;
+                    try {
+                        const res = await fetch(`/api/cohorts/${cohortId}/grades/bulk`, {
+                            method: 'POST',
+                            headers: this.journalAuthHeaders(true),
+                            body: JSON.stringify({ grades })
+                        });
+                        if (!res.ok) {
+                            this.showToast(this.t('journal_save_failed') + ' ' + await this.readProblemMessage(res), 'error');
+                            return;
+                        }
+                        this.journalScoresOriginal = { ...this.journalScoresOriginal, [mode]: { ...this.journalScores[mode] } };
+                        await this.loadGroupStudents(cohortId);
+                        this.showToast(this.t('journal_scores_saved'), 'success');
+                    } catch (e) {
+                        this.showToast(this.t('journal_save_failed') + ' ' + e.message, 'error');
+                    } finally {
+                        this.journalSaving = false;
                     }
                 },
 
