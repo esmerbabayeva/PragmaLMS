@@ -78,7 +78,7 @@ public class LiveDemoSeedIntegrationTests : IClassFixture<CustomWebApplicationFa
     }
 
     [Fact]
-    public async Task ExtraSeedLessons_AreCreatedOnce_WithTextLessonsAndOpenTextQuiz()
+    public async Task ExtraSeedLessons_AreCreatedOnce_WithCatalogVideosAndOpenTextQuiz()
     {
         _factory.CreateClient();
         await ReseedAsync();
@@ -90,7 +90,7 @@ public class LiveDemoSeedIntegrationTests : IClassFixture<CustomWebApplicationFa
             .Select(m => new { m.Id, Lessons = m.Lessons.Count, VideoLessons = m.Lessons.Count(l => l.VideoUrl != null) })
             .ToListAsync();
         modules.Should().HaveCount(3, "təkrar seed dublikat modul yaratmamalıdır");
-        modules.Should().OnlyContain(m => m.Lessons == 3 && m.VideoLessons == 0);
+        modules.Should().OnlyContain(m => m.Lessons == 3 && m.VideoLessons == 2, "mövzu dərsləri kataloq videosu alır, bölmə testi isə mətn qalır");
 
         var moduleIds = modules.Select(m => m.Id).ToList();
         var quizzes = await db.Quizzes.AsNoTracking()

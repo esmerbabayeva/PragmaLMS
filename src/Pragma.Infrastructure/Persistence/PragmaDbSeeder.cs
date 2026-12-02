@@ -302,8 +302,6 @@ public static class PragmaDbSeeder
                     Title = "1. Onion Architecture qatları və asılılıqların idarəsi",
                     OrderIndex = 1,
                     Type = LessonType.Video,
-                    VideoUrl = "https://www.youtube.com/watch?v=yF_04-o32Ww",
-                    DurationSeconds = 600,
                     IsPreview = true,
                     Content = "Onion Architecture qatları: Domain, Application, Infrastructure və Presentation (API)."
                 };
@@ -313,8 +311,6 @@ public static class PragmaDbSeeder
                     Title = "2. .NET 10 Yenilikləri və Dependency Injection qaydaları",
                     OrderIndex = 2,
                     Type = LessonType.Video,
-                    VideoUrl = "https://www.youtube.com/watch?v=2yJgwwDcgV8",
-                    DurationSeconds = 720,
                     IsPreview = false,
                     Content = "Dependency Injection ilə servislərin qeydiyyatı və zəncirvari zənglər."
                 };
@@ -335,8 +331,6 @@ public static class PragmaDbSeeder
                     Title = "3. QuestPDF ilə A4 Sertifikat və ClosedXML ilə Excel",
                     OrderIndex = 1,
                     Type = LessonType.Video,
-                    VideoUrl = "https://www.youtube.com/watch?v=k3Z3B_e9r4c",
-                    DurationSeconds = 900,
                     IsPreview = false,
                     Content = "Rəsmi sənəd şablonlarının tətbiqi və dinamik QR kod generasiyası."
                 };
@@ -499,8 +493,6 @@ public static class PragmaDbSeeder
                     Title = "1. Alpine.js 3 ilə deklarativ DOM manipulyasiyası",
                     OrderIndex = 1,
                     Type = LessonType.Video,
-                    VideoUrl = "https://www.youtube.com/watch?v=rpe_4oKq6nI",
-                    DurationSeconds = 750,
                     IsPreview = true,
                     Content = "x-data, x-init, x-show və x-model direktivləri ilə tək səhifəlik reaktiv təcrübə."
                 });
@@ -510,8 +502,6 @@ public static class PragmaDbSeeder
                     Title = "2. Tailwind CSS v3 ilə Dark & Light Mode Adaptasiyası",
                     OrderIndex = 2,
                     Type = LessonType.Video,
-                    VideoUrl = "https://www.youtube.com/watch?v=oGq9o2BxL2I",
-                    DurationSeconds = 800,
                     IsPreview = false,
                     Content = "Tailwind darkMode: 'class' konfiqurasiyası və FOUC qarşısının alınması."
                 });
@@ -536,8 +526,6 @@ public static class PragmaDbSeeder
                     Title = "1. Gemini API ilə dialoq mühərriki və RAG arxitekturası",
                     OrderIndex = 1,
                     Type = LessonType.Video,
-                    VideoUrl = "https://www.youtube.com/watch?v=2K37T7Wz0V8",
-                    DurationSeconds = 850,
                     IsPreview = true,
                     Content = "Google Gemini API vasitəsilə dərslik kontekstinin LLM-ə ötürülməsi."
                 });
@@ -547,8 +535,6 @@ public static class PragmaDbSeeder
                     Title = "2. Sokratik Mentor və Tələbə Düşünmə Alqoritmləri",
                     OrderIndex = 2,
                     Type = LessonType.Video,
-                    VideoUrl = "https://www.youtube.com/watch?v=30ph85Wc48o",
-                    DurationSeconds = 920,
                     IsPreview = false,
                     Content = "Birbaşa cavab vermək əvəzinə tələbəyə istiqamətləndirici ipucu vermək sənəti."
                 });
@@ -644,6 +630,9 @@ public static class PragmaDbSeeder
                 (course1.Id, studentAli.Id, 4, "DI və qatların ayrılması bölməsi mənim üçün ən faydalı hissə oldu."),
                 (course2.Id, studentLeyla.Id, 5, "Alpine.js və Tailwind ilə qısa müddətdə tam interfeys qurmağı öyrəndim.")
             });
+
+            // 13.3 Dərs videoları və canlı dərs arxivləri (yoxlanılmış YouTube linkləri)
+            await SeedVideoCatalog.EnsureAsync(context);
 
             // 14. Çoxdilli tərcümələrin doldurulması (Kateqoriyalar və Kurslar üçün AZ, EN, RU)
             await SeedMultilingualTranslationsAsync(context);
@@ -1527,7 +1516,6 @@ public static class PragmaDbSeeder
                     DurationMinutes = 90,
                     Status = LiveSessionStatus.Ended,
                     RoomName = "pragma-cs2026-onion-intro",
-                    RecordingUrl = "https://www.youtube.com/watch?v=yF_04-o32Ww"
                 },
                 new LiveSession
                 {
@@ -1537,7 +1525,6 @@ public static class PragmaDbSeeder
                     DurationMinutes = 120,
                     Status = LiveSessionStatus.Ended,
                     RoomName = "pragma-cs2026-final-defense",
-                    RecordingUrl = "https://www.youtube.com/watch?v=2yJgwwDcgV8"
                 }
             );
 
