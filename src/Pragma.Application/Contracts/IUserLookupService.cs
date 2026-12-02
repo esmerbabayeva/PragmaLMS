@@ -5,7 +5,8 @@ public record UserBasicInfoDto(
     string FullName,
     string Email,
     bool IsPro = false,
-    string? AvatarUrl = null
+    string? AvatarUrl = null,
+    string? PreferredLanguage = null
 );
 
 public record UserNotificationPreferencesDto(

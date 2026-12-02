@@ -3,6 +3,7 @@ using Pragma.Application.Common;
 using Pragma.Application.Contracts;
 using Pragma.Application.DTOs.Progress;
 using Pragma.Domain.Entities;
+using Pragma.Domain.Enums;
 
 namespace Pragma.Application.Services;
 
@@ -13,14 +14,20 @@ public class LearningProgressService : ILearningProgressService
     private readonly ICourseAccessService _accessService;
     private readonly ILessonGatingService? _gating;
     private readonly IGamificationService? _gamification;
+    private readonly ICertificateService? _certificates;
+    private readonly ICourseCompletionMailer? _completionMailer;
 
     public LearningProgressService(
         IAppDbContext context,
         ICurrentUserService currentUserService,
         ICourseAccessService accessService,
         ILessonGatingService? gating = null,
-        IGamificationService? gamification = null)
+        IGamificationService? gamification = null,
+        ICertificateService? certificates = null,
+        ICourseCompletionMailer? completionMailer = null)
     {
+        _certificates = certificates;
+        _completionMailer = completionMailer;
         _context = context;
         _currentUserService = currentUserService;
         _accessService = accessService;
@@ -318,6 +325,7 @@ public class LearningProgressService : ILearningProgressService
             .FirstOrDefaultAsync(e => e.StudentId == studentId && e.CourseId == courseId && !e.IsDeleted, ct);
 
         if (enrollment == null) return;
+        var wasCompleted = enrollment.IsCompleted;
 
         var totalLessons = await _context.Lessons
             .CountAsync(l => l.Module!.CourseId == courseId && !l.IsDeleted && !l.Module.IsDeleted, ct);
@@ -328,6 +336,8 @@ public class LearningProgressService : ILearningProgressService
             enrollment.IsCompleted = true;
             enrollment.CompletedAtUtc = DateTime.UtcNow;
             await _context.SaveChangesAsync(ct);
+            if (!wasCompleted)
+                await OnCourseCompletedAsync(studentId, courseId, ct);
             return;
         }
 
@@ -354,5 +364,27 @@ public class LearningProgressService : ILearningProgressService
 
         enrollment.MarkUpdated();
         await _context.SaveChangesAsync(ct);
+
+        if (!wasCompleted && enrollment.IsCompleted)
+            await OnCourseCompletedAsync(studentId, courseId, ct);
+    }
+
+    private async Task OnCourseCompletedAsync(Guid studentId, Guid courseId, CancellationToken ct)
+    {
+        var mode = await _context.Courses.AsNoTracking()
+            .Where(c => c.Id == courseId)
+            .Select(c => c.DeliveryMode)
+            .FirstOrDefaultAsync(ct);
+        if (mode != DeliveryMode.SelfPaced)
+            return;
+
+        var certificate = _certificates == null ? null : await _certificates.GenerateCertificateForStudentAsync(courseId, studentId, ct);
+        if (_completionMailer == null)
+            return;
+
+        if (certificate is { IsSuccess: true })
+            await _completionMailer.SendOnceAsync(studentId, courseId, certificate.Value.CertificateCode, certificate.Value.Type, ct);
+        else
+            await _completionMailer.SendOnceAsync(studentId, courseId, null, null, ct);
     }
 }

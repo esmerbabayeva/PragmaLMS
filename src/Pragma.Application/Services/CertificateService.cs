@@ -16,6 +16,7 @@ public class CertificateService : ICertificateService
     private readonly IUserLookupService _userLookup;
     private readonly ICertificateGenerator _certificateGenerator;
     private readonly ICertificateEligibilityPolicy _eligibilityPolicy;
+    private readonly ICourseCompletionMailer? _completionMailer;
     private readonly IAuditLogService _auditLog;
     private readonly INotificationService? _notificationService;
     private readonly ICertificatePublicSettings? _publicSettings;
@@ -30,9 +31,11 @@ public class CertificateService : ICertificateService
         IAuditLogService auditLog,
         INotificationService? notificationService = null,
         ICertificatePublicSettings? publicSettings = null,
-        ILessonGatingService? gating = null)
+        ILessonGatingService? gating = null,
+        ICourseCompletionMailer? completionMailer = null)
     {
         _gating = gating;
+        _completionMailer = completionMailer;
         _context = context;
         _currentUserService = currentUserService;
         _userLookup = userLookup;
@@ -70,9 +73,16 @@ public class CertificateService : ICertificateService
 
     public async Task<Result<CertificateDto>> GenerateCertificateAsync(Guid courseId, CancellationToken cancellationToken = default)
     {
-        var studentId = _currentUserService.UserId;
-        if (!studentId.HasValue)
+        var currentUserId = _currentUserService.UserId;
+        if (!currentUserId.HasValue)
             return Result<CertificateDto>.Failure(Error.Unauthorized("İstifadəçi autentifikasiyadan keçməyib."));
+
+        return await GenerateCertificateForStudentAsync(courseId, currentUserId.Value, cancellationToken);
+    }
+
+    public async Task<Result<CertificateDto>> GenerateCertificateForStudentAsync(Guid courseId, Guid studentGuid, CancellationToken cancellationToken = default)
+    {
+        Guid? studentId = studentGuid;
 
         var course = await _context.Courses
             .AsNoTracking()
@@ -146,8 +156,14 @@ public class CertificateService : ICertificateService
         }
         else
         {
-            if (!enrollment.IsCompleted && enrollment.ProgressPercentage < 99.0)
-                return Result<CertificateDto>.Failure(Error.Validation("Certificate.NotEligible", "Sertifikat əldə etmək üçün bütün dərsləri 100% tamamlamalısınız."));
+            var gate = _gating == null ? null : await _gating.GetCourseStateAsync(courseId, studentId.Value, cancellationToken);
+            var selfPaced = _eligibilityPolicy.EvaluateSelfPaced(
+                enrollment.ProgressPercentage,
+                enrollment.IsCompleted,
+                gate?.PassedQuizIds.Count ?? 0,
+                gate?.TotalQuizzes ?? 0);
+            if (selfPaced.Result != CertificateEligibilityResult.Diploma)
+                return Result<CertificateDto>.Failure(Error.Validation(selfPaced.ErrorCode!, selfPaced.Reason));
 
             var existingSelfPacedCert = await _context.Certificates
                 .AsNoTracking()
@@ -157,14 +173,6 @@ public class CertificateService : ICertificateService
             {
                 var baseU = GetPublicBaseUrl() ?? "https://pragma.edu.az";
                 return Result<CertificateDto>.Success(MapToDto(existingSelfPacedCert, instructorName, baseU));
-            }
-
-            if (_gating != null)
-            {
-                var gate = await _gating.GetCourseStateAsync(courseId, studentId.Value, cancellationToken);
-                if (!gate.AllQuizzesPassed)
-                    return Result<CertificateDto>.Failure(Error.Validation("Certificate.QuizzesRequired",
-                        $"Sertifikat üçün kursdakı bütün quizləri keçid balı ilə keçməlisiniz ({gate.PassedQuizIds.Count}/{gate.TotalQuizzes})."));
             }
         }
 
@@ -233,6 +241,9 @@ public class CertificateService : ICertificateService
                 TargetUrl: $"/verify/{cert.CertificateCode}"
             ), cancellationToken);
         }
+
+        if (_completionMailer != null)
+            await _completionMailer.SendOnceAsync(studentId.Value, courseId, cert.CertificateCode, cert.Type, cancellationToken);
 
         return Result<CertificateDto>.Success(MapToDto(cert, instructorName, baseUrl));
     }
@@ -625,6 +636,12 @@ public class CertificateService : ICertificateService
             }).ToList();
 
             await _notificationService.CreateNotificationsAsync(notifDtos, cancellationToken);
+        }
+
+        if (_completionMailer != null)
+        {
+            foreach (var item in issuedCertificates)
+                await _completionMailer.SendOnceAsync(item.StudentId, cohort.CourseId, item.Code, item.Type, cancellationToken);
         }
 
         return Result<int>.Success(issuedCount);

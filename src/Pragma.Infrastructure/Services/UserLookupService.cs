@@ -26,7 +26,8 @@ public class UserLookupService : IUserLookupService
                 u.FullName,
                 u.Email ?? string.Empty,
                 u.IsPro && (u.ProExpiresAtUtc == null || u.ProExpiresAtUtc > now),
-                u.AvatarPath == null ? null : AvatarUrlPrefix + u.AvatarPath))
+                u.AvatarPath == null ? null : AvatarUrlPrefix + u.AvatarPath,
+                u.PreferredLanguage))
             .FirstOrDefaultAsync(ct);
 
         return user;
@@ -50,7 +51,8 @@ public class UserLookupService : IUserLookupService
                 u.FullName,
                 u.Email ?? string.Empty,
                 u.IsPro && (u.ProExpiresAtUtc == null || u.ProExpiresAtUtc > now),
-                u.AvatarPath == null ? null : AvatarUrlPrefix + u.AvatarPath))
+                u.AvatarPath == null ? null : AvatarUrlPrefix + u.AvatarPath,
+                u.PreferredLanguage))
             .ToDictionaryAsync(u => u.Id, u => u, ct);
 
         return users;

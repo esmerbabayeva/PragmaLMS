@@ -22,6 +22,7 @@ public class Enrollment : BaseEntity
 
     public bool IsCompleted { get; set; } = false;
     public DateTime? CompletedAtUtc { get; set; }
+    public DateTime? CompletionEmailSentUtc { get; set; }
 
     /// <summary>
     /// Mini layihə balı (0.00 - 100.00).
