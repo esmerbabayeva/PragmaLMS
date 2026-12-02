@@ -358,6 +358,37 @@ public class GamificationAndCertificateTests
         Assert.True(res.IsSuccess);
         var entry = Assert.Single(res.Value);
         Assert.Equal("/media/avatars/nigar.png", entry.AvatarUrl);
+        Assert.False(entry.IsPro);
+    }
+
+    [Fact]
+    public async Task GetLeaderboardAsync_MarksActiveProStudents()
+    {
+        var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options);
+        var proId = Guid.NewGuid();
+        var freeId = Guid.NewGuid();
+        db.UserStreaks.AddRange(
+            new UserStreak { UserId = proId, TotalXp = 200, LastActivityDateUtc = DateTime.UtcNow.Date },
+            new UserStreak { UserId = freeId, TotalXp = 100, LastActivityDateUtc = DateTime.UtcNow.Date });
+        await db.SaveChangesAsync();
+
+        var ids = new HashSet<Guid> { proId, freeId };
+        var userLookup = new Mock<IUserLookupService>();
+        userLookup.Setup(u => u.GetUserIdsInRoleAsync(UserRoles.Student, It.IsAny<CancellationToken>())).ReturnsAsync(ids);
+        userLookup.Setup(u => u.GetPublicProfileUserIdsAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>())).ReturnsAsync(ids);
+        userLookup.Setup(u => u.GetUsersByIdsAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<Guid, UserBasicInfoDto>
+            {
+                [proId] = new UserBasicInfoDto(proId, "Pro Tələbə", "pro@pragma.az", true),
+                [freeId] = new UserBasicInfoDto(freeId, "Free Tələbə", "free@pragma.az", false)
+            });
+
+        var res = await new GamificationService(db, new Mock<ICurrentUserService>().Object, userLookup.Object).GetLeaderboardAsync(10);
+
+        Assert.True(res.Value.Single(e => e.UserId == proId).IsPro);
+        Assert.False(res.Value.Single(e => e.UserId == freeId).IsPro);
     }
 
     [Fact]

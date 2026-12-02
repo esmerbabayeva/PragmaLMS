@@ -25,5 +25,6 @@ public record LeaderboardEntryDto(
     int CurrentStreak,
     int TotalXp,
     int BadgesCount,
-    string? AvatarUrl = null
+    string? AvatarUrl = null,
+    bool IsPro = false
 );

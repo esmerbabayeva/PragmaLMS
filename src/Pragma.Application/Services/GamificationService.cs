@@ -296,7 +296,8 @@ public class GamificationService : IGamificationService
                 CurrentStreak: s.CurrentStreak,
                 TotalXp: s.TotalXp,
                 BadgesCount: bCount,
-                AvatarUrl: avatarUrl
+                AvatarUrl: avatarUrl,
+                IsPro: hasUser && u != null && u.IsPro
             ));
         }
 
