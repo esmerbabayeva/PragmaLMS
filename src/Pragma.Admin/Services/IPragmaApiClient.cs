@@ -19,6 +19,7 @@ public interface IPragmaApiClient
 {
     // Auth & Dashboard
     Task<AuthResponseDto?> LoginAsync(string email, string password, CancellationToken ct = default);
+    Task<ApiLoginOutcome> LoginDetailedAsync(string email, string password, CancellationToken ct = default);
     Task<SystemStatisticsDto?> GetSystemStatisticsAsync(CancellationToken ct = default);
     Task<(byte[] Bytes, string FileName)?> DownloadSystemReportExcelAsync(CancellationToken ct = default);
 

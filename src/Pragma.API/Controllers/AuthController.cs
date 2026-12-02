@@ -28,6 +28,7 @@ public class AuthController : BaseApiController
     private readonly IWebHostEnvironment _environment;
     private readonly IValidator<RegisterRequestDto> _registerValidator;
     private readonly IValidator<LoginRequestDto> _loginValidator;
+    private readonly PasswordAttemptGuard _passwordGuard;
 
     public AuthController(
         UserManager<ApplicationUser> userManager,
@@ -39,7 +40,8 @@ public class AuthController : BaseApiController
         IConfiguration configuration,
         IWebHostEnvironment environment,
         IValidator<RegisterRequestDto> registerValidator,
-        IValidator<LoginRequestDto> loginValidator)
+        IValidator<LoginRequestDto> loginValidator,
+        PasswordAttemptGuard passwordGuard)
     {
         _userManager = userManager;
         _roleManager = roleManager;
@@ -51,6 +53,7 @@ public class AuthController : BaseApiController
         _environment = environment;
         _registerValidator = registerValidator;
         _loginValidator = loginValidator;
+        _passwordGuard = passwordGuard;
     }
 
     [HttpPost("register")]
@@ -225,24 +228,11 @@ public class AuthController : BaseApiController
             return HandleResult(Result<AuthResponseDto>.Failure(Error.Forbidden("Auth.Deactivated", "Hesab deaktiv edilib.")));
         }
 
-        if (user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTimeOffset.UtcNow)
+        var attempt = await _passwordGuard.VerifyAsync(user, request.Password,
+            Error.Unauthorized("Auth.InvalidCredentials", "Email və ya şifrə yanlışdır."));
+        if (!attempt.Succeeded)
         {
-            return HandleResult(Result<AuthResponseDto>.Failure(Error.Forbidden("Auth.LockedOut", "Hesab təhlükəsizlik səbəbilə müvəqqəti kilidlənib.")));
-        }
-
-        var isPasswordValid = await _userManager.CheckPasswordAsync(user, request.Password);
-        if (!isPasswordValid)
-        {
-            if (user.LockoutEnabled)
-            {
-                await _userManager.AccessFailedAsync(user);
-            }
-            return HandleResult(Result<AuthResponseDto>.Failure(Error.Unauthorized("Auth.InvalidCredentials", "Email və ya şifrə yanlışdır.")));
-        }
-
-        if (user.LockoutEnabled && user.AccessFailedCount > 0)
-        {
-            await _userManager.ResetAccessFailedCountAsync(user);
+            return HandleResult(Result<AuthResponseDto>.Failure(attempt.Error!));
         }
 
         var roles = await _userManager.GetRolesAsync(user);

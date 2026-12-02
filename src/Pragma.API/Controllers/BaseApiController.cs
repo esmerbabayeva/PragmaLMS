@@ -35,6 +35,14 @@ public abstract class BaseApiController : ControllerBase
             Detail = error.Message,
             Instance = HttpContext?.Request?.Path
         };
+        if (HttpContext != null)
+            problemDetails.Extensions["traceId"] = HttpContext.TraceIdentifier;
+        foreach (var (key, value) in error.Metadata)
+            problemDetails.Extensions[key] = value;
+
+        if (error.Type == ErrorType.TooManyRequests && HttpContext != null &&
+            error.Metadata.TryGetValue("retryAfterSeconds", out var retryAfter) && retryAfter != null)
+            HttpContext.Response.Headers.RetryAfter = retryAfter.ToString();
 
         return error.Type switch
         {
@@ -43,6 +51,7 @@ public abstract class BaseApiController : ControllerBase
             ErrorType.Conflict => Conflict(problemDetails),
             ErrorType.Unauthorized => Unauthorized(problemDetails),
             ErrorType.Forbidden => StatusCode(StatusCodes.Status403Forbidden, problemDetails),
+            ErrorType.TooManyRequests => StatusCode(StatusCodes.Status429TooManyRequests, problemDetails),
             _ => BadRequest(problemDetails)
         };
     }

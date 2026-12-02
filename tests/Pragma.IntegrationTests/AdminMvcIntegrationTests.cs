@@ -22,6 +22,17 @@ public class AdminMvcWebApplicationFactory : WebApplicationFactory<AdminAppMarke
 {
     public Mock<IPragmaApiClient> ApiClientMock { get; } = new();
 
+    public AdminMvcWebApplicationFactory()
+    {
+        ApiClientMock
+            .Setup(x => x.LoginDetailedAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(async (string email, string password, CancellationToken ct) =>
+            {
+                var auth = await ApiClientMock.Object.LoginAsync(email, password, ct);
+                return new ApiLoginOutcome(auth, auth == null ? 401 : 200);
+            });
+    }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");

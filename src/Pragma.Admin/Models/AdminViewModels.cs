@@ -24,6 +24,8 @@ public class LoginViewModel
     public string Password { get; set; } = string.Empty;
 
     public string? ErrorMessage { get; set; }
+
+    public int? LockoutSecondsRemaining { get; set; }
 }
 
 public class DashboardViewModel

@@ -58,6 +58,10 @@ public static class DependencyInjection
         .AddEntityFrameworkStores<AppDbContext>()
         .AddDefaultTokenProviders();
 
+        services.AddOptions<IdentityOptions>().Configure<IConfiguration>((options, config) =>
+            LockoutSettings.Apply(options.Lockout, config.GetSection(LockoutSettings.SectionName).Get<LockoutSettings>() ?? new LockoutSettings()));
+        services.AddScoped<PasswordAttemptGuard>();
+
         // 3. JWT Autentifikasiyası
         var envName = environment?.EnvironmentName ?? "Production";
         var secretKey = JwtKeyValidator.ValidateAndGetKey(configuration["Jwt:SecretKey"], envName);
@@ -185,6 +189,7 @@ public static class DependencyInjection
         {
             Provider = configuration["Ai:Provider"] ?? "Gemini",
             GeminiApiKey = configuration["Gemini:ApiKey"] ?? configuration["Ai:GeminiApiKey"],
+            GeminiModel = string.IsNullOrWhiteSpace(configuration["Ai:GeminiModel"]) ? AiSettings.DefaultGeminiModel : configuration["Ai:GeminiModel"]!,
             Local7BEndpoint = configuration["Ai:Local7BEndpoint"] ?? "http://localhost:11434/api/generate",
             Local7BModel = configuration["Ai:Local7BModel"] ?? "llama3:8b",
             FreeDailyLimit = freeDailyAiLimit

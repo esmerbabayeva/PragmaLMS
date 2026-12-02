@@ -47,18 +47,46 @@ public class PragmaApiClient : IPragmaApiClient
     // 1. AUTH & DASHBOARD
     // ==========================================
 
-    public async Task<AuthResponseDto?> LoginAsync(string email, string password, CancellationToken ct = default)
+    public async Task<AuthResponseDto?> LoginAsync(string email, string password, CancellationToken ct = default) =>
+        (await LoginDetailedAsync(email, password, ct)).Auth;
+
+    public async Task<ApiLoginOutcome> LoginDetailedAsync(string email, string password, CancellationToken ct = default)
     {
         var payload = JsonSerializer.Serialize(new { email, password });
-        var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        using var content = new StringContent(payload, Encoding.UTF8, "application/json");
 
-        var response = await _httpClient.PostAsync("auth/login", content, ct);
-        if (!response.IsSuccessStatusCode)
-            return null;
-
+        using var response = await _httpClient.PostAsync("auth/login", content, ct);
         var json = await response.Content.ReadAsStringAsync(ct);
-        return JsonSerializer.Deserialize<AuthResponseDto>(json, JsonOptions);
+        if (response.IsSuccessStatusCode)
+            return new ApiLoginOutcome(JsonSerializer.Deserialize<AuthResponseDto>(json, JsonOptions), (int)response.StatusCode);
+
+        return ParseLoginProblem((int)response.StatusCode, json);
     }
+
+    private static ApiLoginOutcome ParseLoginProblem(int statusCode, string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            return new ApiLoginOutcome(
+                null,
+                statusCode,
+                root.TryGetProperty("title", out var title) ? title.GetString() : null,
+                root.TryGetProperty("detail", out var detail) ? detail.GetString() : null,
+                TryGetInt(root, "retryAfterSeconds"),
+                TryGetInt(root, "remainingAttempts"));
+        }
+        catch (JsonException)
+        {
+            return new ApiLoginOutcome(null, statusCode);
+        }
+    }
+
+    private static int? TryGetInt(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number)
+            ? number
+            : null;
 
     public async Task<SystemStatisticsDto?> GetSystemStatisticsAsync(CancellationToken ct = default)
     {

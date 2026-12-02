@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Caching.Memory;
 using Pragma.Admin.Models;
 using Pragma.Admin.Services;
 using Pragma.Domain.Enums;
@@ -14,12 +13,10 @@ namespace Pragma.Admin.Controllers;
 public class AccountController : Controller
 {
     private readonly IPragmaApiClient _apiClient;
-    private readonly IMemoryCache _memoryCache;
 
-    public AccountController(IPragmaApiClient apiClient, IMemoryCache memoryCache)
+    public AccountController(IPragmaApiClient apiClient)
     {
         _apiClient = apiClient;
-        _memoryCache = memoryCache;
     }
 
     [HttpGet]
@@ -39,36 +36,13 @@ public class AccountController : Controller
         if (!ModelState.IsValid)
             return View(model);
 
-        var emailKey = (model.Email ?? string.Empty).Trim().ToLowerInvariant();
-        var lockKey = $"admin_lock_{emailKey}";
-        if (_memoryCache.TryGetValue(lockKey, out DateTimeOffset lockoutEnd) && lockoutEnd > DateTimeOffset.UtcNow)
-        {
-            var remainingMinutes = Math.Ceiling((lockoutEnd - DateTimeOffset.UtcNow).TotalMinutes);
-            model.ErrorMessage = $"Çox sayda uğursuz cəhd edildi. Hesab müvəqqəti kilidlənib ({remainingMinutes} dəqiqə sonra yenidən cəhd edin).";
-            return View(model);
-        }
-
-        var authResult = await _apiClient.LoginAsync(model.Email!, model.Password!);
+        var outcome = await _apiClient.LoginDetailedAsync(model.Email!, model.Password!, HttpContext.RequestAborted);
+        var authResult = outcome.Auth;
         if (authResult == null)
         {
-            var failKey = $"admin_fails_{emailKey}";
-            var fails = _memoryCache.GetOrCreate(failKey, entry =>
-            {
-                entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(15);
-                return 0;
-            });
-            fails++;
-            _memoryCache.Set(failKey, fails, TimeSpan.FromMinutes(15));
-
-            if (fails >= 5)
-            {
-                _memoryCache.Set(lockKey, DateTimeOffset.UtcNow.AddMinutes(15), TimeSpan.FromMinutes(15));
-                model.ErrorMessage = "5 dəfə yanlış şifrə daxil edildi. Təhlükəsizlik məqsədilə giriş 15 dəqiqə müddətinə kilidləndi.";
-            }
-            else
-            {
-                model.ErrorMessage = $"Email və ya şifrə yanlışdır. (Qalan cəhd sayı: {5 - fails})";
-            }
+            model.Password = string.Empty;
+            model.ErrorMessage = DescribeLoginFailure(outcome);
+            model.LockoutSecondsRemaining = outcome.IsLockedOut ? outcome.RetryAfterSeconds : null;
             return View(model);
         }
 
@@ -78,11 +52,6 @@ public class AccountController : Controller
             model.ErrorMessage = "Bu panelə daxil olmaq üçün yalnız Admin hüququnuz olmalıdır.";
             return View(model);
         }
-
-        // Uğurlu giriş zamanı sayğacları təmizlə
-        var cleanFailKey = $"admin_fails_{emailKey}";
-        _memoryCache.Remove(cleanFailKey);
-        _memoryCache.Remove(lockKey);
 
         var claims = new List<Claim>
         {
@@ -114,6 +83,17 @@ public class AccountController : Controller
             return Redirect(returnUrl);
 
         return RedirectToAction("Index", "Dashboard");
+    }
+
+    public static string DescribeLoginFailure(ApiLoginOutcome outcome)
+    {
+        if (outcome.IsLockedOut)
+            return $"3 dəfə yanlış şifrə daxil edildi. Giriş {outcome.RetryAfterSeconds} saniyəlik kilidləndi.";
+        if (outcome.StatusCode == StatusCodes.Status401Unauthorized && outcome.RemainingAttempts.HasValue)
+            return $"Email və ya şifrə yanlışdır. (Qalan cəhd sayı: {outcome.RemainingAttempts})";
+        if (outcome.StatusCode == StatusCodes.Status403Forbidden && !string.IsNullOrWhiteSpace(outcome.Message))
+            return outcome.Message!;
+        return "Email və ya şifrə yanlışdır.";
     }
 
     [HttpGet]

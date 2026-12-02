@@ -27,6 +27,7 @@ public class AccountService : IAccountService
     private readonly IHostEnvironment? _env;
     private readonly IAvatarStorageService? _avatarStorage;
     private readonly IAppDbContext? _context;
+    private readonly PasswordAttemptGuard _passwordGuard;
 
     public AccountService(
         UserManager<ApplicationUser> userManager,
@@ -38,7 +39,8 @@ public class AccountService : IAccountService
         ILogger<AccountService> logger,
         IHostEnvironment? env = null,
         IAvatarStorageService? avatarStorage = null,
-        IAppDbContext? context = null)
+        IAppDbContext? context = null,
+        PasswordAttemptGuard? passwordGuard = null)
     {
         _userManager = userManager;
         _tokenService = tokenService;
@@ -50,6 +52,7 @@ public class AccountService : IAccountService
         _env = env;
         _avatarStorage = avatarStorage;
         _context = context;
+        _passwordGuard = passwordGuard ?? PasswordAttemptGuard.CreateDefault(userManager);
     }
 
     public async Task<Result<AccountProfileDto>> GetProfileAsync(
@@ -100,26 +103,18 @@ public class AccountService : IAccountService
             return Result<EmailChangeInitiatedDto>.Failure(
                 Error.NotFound("Account.UserNotFound", "İstifadəçi tapılmadı."));
 
-        if (user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTimeOffset.UtcNow)
-            return Result<EmailChangeInitiatedDto>.Failure(
-                Error.Forbidden("Auth.LockedOut", "Hesab təhlükəsizlik səbəbilə müvəqqəti kilidlənib."));
+        var lockout = _passwordGuard.GetLockoutError(user);
+        if (lockout != null)
+            return Result<EmailChangeInitiatedDto>.Failure(lockout);
 
         if (!await _userManager.HasPasswordAsync(user))
             return Result<EmailChangeInitiatedDto>.Failure(
                 Error.Validation("Account.NoPasswordSet", "Bu hesab üçün şifrə təyin edilməyib."));
 
-        var passwordCheck = await _userManager.CheckPasswordAsync(user, request.CurrentPassword);
-        if (!passwordCheck)
-        {
-            if (user.LockoutEnabled)
-                await _userManager.AccessFailedAsync(user);
-
-            return Result<EmailChangeInitiatedDto>.Failure(
-                Error.Validation("Account.WrongCurrentPassword", "Cari şifrə yanlışdır."));
-        }
-
-        if (user.LockoutEnabled && user.AccessFailedCount > 0)
-            await _userManager.ResetAccessFailedCountAsync(user);
+        var passwordCheck = await _passwordGuard.VerifyAsync(user, request.CurrentPassword,
+            Error.Validation("Account.WrongCurrentPassword", "Cari şifrə yanlışdır."));
+        if (!passwordCheck.Succeeded)
+            return Result<EmailChangeInitiatedDto>.Failure(passwordCheck.Error!);
 
         var cleanNewEmail = request.NewEmail.Trim().ToLowerInvariant();
         var normalizedNew = cleanNewEmail.ToUpperInvariant();
@@ -324,27 +319,19 @@ public class AccountService : IAccountService
             return Result<ChangePasswordResultDto>.Failure(
                 Error.NotFound("Account.UserNotFound", "İstifadəçi tapılmadı."));
 
-        if (user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTimeOffset.UtcNow)
-            return Result<ChangePasswordResultDto>.Failure(
-                Error.Forbidden("Auth.LockedOut", "Hesab təhlükəsizlik səbəbilə müvəqqəti kilidlənib."));
+        var lockout = _passwordGuard.GetLockoutError(user);
+        if (lockout != null)
+            return Result<ChangePasswordResultDto>.Failure(lockout);
 
         if (!await _userManager.HasPasswordAsync(user))
             return Result<ChangePasswordResultDto>.Failure(
                 Error.Validation("Account.NoPasswordSet", "Bu hesab üçün şifrə təyin edilməyib."));
 
         // Cari şifrə yoxlanışı
-        var passwordCheck = await _userManager.CheckPasswordAsync(user, request.CurrentPassword);
-        if (!passwordCheck)
-        {
-            if (user.LockoutEnabled)
-                await _userManager.AccessFailedAsync(user);
-
-            return Result<ChangePasswordResultDto>.Failure(
-                Error.Validation("Account.WrongCurrentPassword", "Cari şifrə yanlışdır."));
-        }
-
-        if (user.LockoutEnabled && user.AccessFailedCount > 0)
-            await _userManager.ResetAccessFailedCountAsync(user);
+        var passwordCheck = await _passwordGuard.VerifyAsync(user, request.CurrentPassword,
+            Error.Validation("Account.WrongCurrentPassword", "Cari şifrə yanlışdır."));
+        if (!passwordCheck.Succeeded)
+            return Result<ChangePasswordResultDto>.Failure(passwordCheck.Error!);
 
         var changeResult = await _userManager.ChangePasswordAsync(
             user, request.CurrentPassword, request.NewPassword);
@@ -411,9 +398,9 @@ public class AccountService : IAccountService
             return Result<ChangePasswordResultDto>.Failure(
                 Error.NotFound("Account.UserNotFound", "İstifadəçi tapılmadı."));
 
-        if (user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTimeOffset.UtcNow)
-            return Result<ChangePasswordResultDto>.Failure(
-                Error.Forbidden("Auth.LockedOut", "Hesab təhlükəsizlik səbəbilə müvəqqəti kilidlənib."));
+        var lockout = _passwordGuard.GetLockoutError(user);
+        if (lockout != null)
+            return Result<ChangePasswordResultDto>.Failure(lockout);
 
         if (await _userManager.HasPasswordAsync(user))
             return Result<ChangePasswordResultDto>.Failure(

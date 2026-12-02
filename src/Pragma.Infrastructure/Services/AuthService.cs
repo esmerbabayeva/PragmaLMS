@@ -21,6 +21,7 @@ public class AuthService : IAuthService
     private readonly ITokenService _tokenService;
     private readonly IEmailSender _emailSender;
     private readonly ILogger<AuthService> _logger;
+    private readonly PasswordAttemptGuard _passwordGuard;
 
     public AuthService(
         IAppDbContext context,
@@ -29,7 +30,8 @@ public class AuthService : IAuthService
         IOtpService otpService,
         ITokenService tokenService,
         IEmailSender emailSender,
-        ILogger<AuthService> logger)
+        ILogger<AuthService> logger,
+        PasswordAttemptGuard? passwordGuard = null)
     {
         _context = context;
         _userManager = userManager;
@@ -38,6 +40,7 @@ public class AuthService : IAuthService
         _tokenService = tokenService;
         _emailSender = emailSender;
         _logger = logger;
+        _passwordGuard = passwordGuard ?? PasswordAttemptGuard.CreateDefault(userManager);
     }
 
     public async Task<Result<TokenResultDto>> GoogleLoginAsync(
@@ -106,9 +109,10 @@ public class AuthService : IAuthService
             return Result<TokenResultDto>.Failure(Error.Forbidden("Auth.AccountDeactivated", "Account is deactivated. Please contact support."));
         }
 
-        if (user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTimeOffset.UtcNow)
+        var lockout = _passwordGuard.GetLockoutError(user);
+        if (lockout != null)
         {
-            return Result<TokenResultDto>.Failure(Error.Forbidden("Auth.LockedOut", "Hesab bloklanıb."));
+            return Result<TokenResultDto>.Failure(lockout);
         }
 
         var roles = await _userManager.GetRolesAsync(user);
@@ -275,9 +279,10 @@ public class AuthService : IAuthService
             return Result<TokenResultDto>.Failure(Error.Forbidden("Auth.AccountDeactivated", "Account is deactivated. Please contact support."));
         }
 
-        if (user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTimeOffset.UtcNow)
+        var lockout = _passwordGuard.GetLockoutError(user);
+        if (lockout != null)
         {
-            return Result<TokenResultDto>.Failure(Error.Forbidden("Auth.LockedOut", "Hesab bloklanıb."));
+            return Result<TokenResultDto>.Failure(lockout);
         }
 
         var roles = await _userManager.GetRolesAsync(user);
