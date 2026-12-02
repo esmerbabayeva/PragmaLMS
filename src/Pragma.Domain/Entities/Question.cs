@@ -1,4 +1,5 @@
 using Pragma.Domain.Common;
+using Pragma.Domain.Enums;
 
 namespace Pragma.Domain.Entities;
 
@@ -15,6 +16,9 @@ public class Question : BaseEntity
     /// Sualın düzgün izahı (imtahandan sonra tələbəyə göstərilə bilər).
     /// </summary>
     public string? Explanation { get; set; }
+    public QuestionType Type { get; set; } = QuestionType.SingleChoice;
+    public string? SampleAnswer { get; set; }
+    public string? Rubric { get; set; }
 
     // Quiz əlaqəsi
     public Guid QuizId { get; set; }

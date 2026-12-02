@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Pragma.Application.Common;
 using Pragma.Application.Contracts;
 using Pragma.Application.DTOs.Quizzes;
+using Pragma.Application.DTOs.Notifications;
 using Pragma.Domain.Entities;
 using Pragma.Domain.Enums;
 
@@ -14,8 +15,9 @@ public class QuizService : IQuizService
     private readonly ICourseAccessService _accessService;
     private readonly IValidator<CreateQuizDto> _createValidator;
     private readonly ILessonGatingService? _gating;
-    private readonly ILearningProgressService? _progress;
-    private readonly IGamificationService? _gamification;
+    private readonly IQuizAttemptCompletion _completion;
+    private readonly IOpenAnswerGrader? _grader;
+    private readonly INotificationService? _notifications;
 
     public QuizService(
         IAppDbContext context,
@@ -23,14 +25,18 @@ public class QuizService : IQuizService
         IValidator<CreateQuizDto> createValidator,
         ILessonGatingService? gating = null,
         ILearningProgressService? progress = null,
-        IGamificationService? gamification = null)
+        IGamificationService? gamification = null,
+        IQuizAttemptCompletion? completion = null,
+        IOpenAnswerGrader? grader = null,
+        INotificationService? notifications = null)
     {
         _context = context;
         _accessService = accessService;
         _createValidator = createValidator;
         _gating = gating;
-        _progress = progress;
-        _gamification = gamification;
+        _completion = completion ?? new QuizAttemptCompletion(context, progress, gamification);
+        _grader = grader;
+        _notifications = notifications;
     }
 
     private async Task<Error?> GetLockErrorAsync(Guid lessonId, Guid studentId, CancellationToken ct)
@@ -95,23 +101,8 @@ public class QuizService : IQuizService
 
             foreach (var qDto in dto.Questions)
             {
-                var question = new Question
-                {
-                    Text = qDto.Text.Trim(),
-                    Points = qDto.Points,
-                    OrderIndex = qDto.OrderIndex,
-                    Explanation = qDto.Explanation,
-                    QuizId = existingQuiz.Id
-                };
-
-                foreach (var optDto in qDto.Options)
-                {
-                    question.Options.Add(new AnswerOption
-                    {
-                        Text = optDto.Text.Trim(),
-                        IsCorrect = optDto.IsCorrect
-                    });
-                }
+                var question = BuildQuestion(qDto);
+                question.QuizId = existingQuiz.Id;
 
                 _context.Questions.Add(question);
             }
@@ -132,24 +123,7 @@ public class QuizService : IQuizService
 
         foreach (var qDto in dto.Questions)
         {
-            var question = new Question
-            {
-                Text = qDto.Text.Trim(),
-                Points = qDto.Points,
-                OrderIndex = qDto.OrderIndex,
-                Explanation = qDto.Explanation
-            };
-
-            foreach (var optDto in qDto.Options)
-            {
-                question.Options.Add(new AnswerOption
-                {
-                    Text = optDto.Text.Trim(),
-                    IsCorrect = optDto.IsCorrect
-                });
-            }
-
-            quiz.Questions.Add(question);
+            quiz.Questions.Add(BuildQuestion(qDto));
         }
 
         _context.Quizzes.Add(quiz);
@@ -194,7 +168,10 @@ public class QuizService : IQuizService
                 qu.Points,
                 qu.OrderIndex,
                 qu.Explanation,
-                qu.Options.Select(o => new AnswerOptionDetailDto(o.Id, o.Text, o.IsCorrect)).ToList()
+                qu.Options.Select(o => new AnswerOptionDetailDto(o.Id, o.Text, o.IsCorrect)).ToList(),
+                qu.Type,
+                qu.SampleAnswer,
+                qu.Rubric
             )).ToList()
         );
 
@@ -234,24 +211,7 @@ public class QuizService : IQuizService
 
         foreach (var qDto in dto.Questions)
         {
-            var question = new Question
-            {
-                Text = qDto.Text.Trim(),
-                Points = qDto.Points,
-                OrderIndex = qDto.OrderIndex,
-                Explanation = qDto.Explanation
-            };
-
-            foreach (var optDto in qDto.Options)
-            {
-                question.Options.Add(new AnswerOption
-                {
-                    Text = optDto.Text.Trim(),
-                    IsCorrect = optDto.IsCorrect
-                });
-            }
-
-            quiz.Questions.Add(question);
+            quiz.Questions.Add(BuildQuestion(qDto));
         }
 
         await _context.SaveChangesAsync(cancellationToken);
@@ -313,7 +273,7 @@ public class QuizService : IQuizService
         // Cəhd limiti yoxlanışı
         var attemptCount = await _context.QuizAttempts
             .AsNoTracking()
-            .CountAsync(a => a.QuizId == quizId && a.StudentId == studentId && a.Status == QuizAttemptStatus.Completed, cancellationToken);
+            .CountAsync(a => a.QuizId == quizId && a.StudentId == studentId && (a.Status == QuizAttemptStatus.Completed || a.Status == QuizAttemptStatus.PendingReview), cancellationToken);
 
         if (quiz.MaxAttempts > 0 && attemptCount >= quiz.MaxAttempts)
         {
@@ -326,8 +286,9 @@ public class QuizService : IQuizService
             q.Text,
             q.Points,
             q.OrderIndex,
-            q.Options.Select(o => new AnswerOptionTakingDto(o.Id, o.Text)).ToList(),
-            q.Options.Count(o => o.IsCorrect) > 1
+            q.Type == QuestionType.OpenText ? [] : q.Options.Select(o => new AnswerOptionTakingDto(o.Id, o.Text)).ToList(),
+            q.Type != QuestionType.OpenText && (q.Type == QuestionType.MultipleChoice || q.Options.Count(o => o.IsCorrect) > 1),
+            q.Type
         )).ToList();
 
         var takingDto = new QuizTakingDto(
@@ -361,6 +322,32 @@ public class QuizService : IQuizService
         return await GetQuizForTakingAsync(quizId.Value, studentId, cancellationToken);
     }
 
+    public const int MaxTextAnswerLength = 4000;
+
+    public static Question BuildQuestion(CreateQuestionDto dto)
+    {
+        var options = dto.Options ?? [];
+        var type = dto.Type ?? (options.Count(o => o.IsCorrect) > 1 ? QuestionType.MultipleChoice : QuestionType.SingleChoice);
+        var question = new Question
+        {
+            Text = dto.Text.Trim(),
+            Points = dto.Points,
+            OrderIndex = dto.OrderIndex,
+            Explanation = dto.Explanation,
+            Type = type,
+            SampleAnswer = type == QuestionType.OpenText ? dto.SampleAnswer?.Trim() : null,
+            Rubric = type == QuestionType.OpenText ? dto.Rubric?.Trim() : null
+        };
+
+        if (type != QuestionType.OpenText)
+        {
+            foreach (var optDto in options)
+                question.Options.Add(new AnswerOption { Text = optDto.Text.Trim(), IsCorrect = optDto.IsCorrect });
+        }
+
+        return question;
+    }
+
     public async Task<Result<QuizResultDto>> SubmitQuizAsync(Guid quizId, Guid studentId, SubmitQuizRequestDto dto, CancellationToken cancellationToken = default)
     {
         var quiz = await _context.Quizzes
@@ -385,121 +372,205 @@ public class QuizService : IQuizService
             return Result<QuizResultDto>.Failure(submitLock);
         }
 
+        if (dto.Answers.Any(a => a.TextAnswer?.Length > MaxTextAnswerLength))
+        {
+            return Result<QuizResultDto>.Failure(Error.Validation("Quiz.TextAnswerTooLong", $"Açıq cavab {MaxTextAnswerLength} simvoldan uzun ola bilməz."));
+        }
+
         var attemptCount = await _context.QuizAttempts
-            .CountAsync(a => a.QuizId == quizId && a.StudentId == studentId && a.Status == QuizAttemptStatus.Completed, cancellationToken);
+            .CountAsync(a => a.QuizId == quizId && a.StudentId == studentId
+                && (a.Status == QuizAttemptStatus.Completed || a.Status == QuizAttemptStatus.PendingReview), cancellationToken);
 
         if (quiz.MaxAttempts > 0 && attemptCount >= quiz.MaxAttempts)
         {
             return Result<QuizResultDto>.Failure(Error.Forbidden("Quiz.MaxAttempts", "Maksimum cəhd limitiniz bitmişdir."));
         }
 
-        int totalQuestions = quiz.Questions.Count;
-        int correctAnswers = 0;
-        int earnedPoints = 0;
-        int totalPoints = quiz.Questions.Sum(q => q.Points);
-
-        var reviews = new List<QuestionReviewDto>();
+        var now = DateTime.UtcNow;
         var attempt = new QuizAttempt
         {
             QuizId = quizId,
             StudentId = studentId,
             AttemptNumber = attemptCount + 1,
-            TotalQuestions = totalQuestions,
-            TotalPoints = totalPoints,
-            StartedAtUtc = DateTime.UtcNow,
-            CompletedAtUtc = DateTime.UtcNow,
-            Status = QuizAttemptStatus.Completed
+            TotalQuestions = quiz.Questions.Count,
+            TotalPoints = quiz.Questions.Sum(q => q.Points),
+            StartedAtUtc = now,
+            CompletedAtUtc = now,
+            Status = QuizAttemptStatus.InProgress
         };
 
-        foreach (var question in quiz.Questions)
+        foreach (var question in quiz.Questions.OrderBy(q => q.OrderIndex))
         {
-            var studentAnswer = dto.Answers.FirstOrDefault(a => a.QuestionId == question.Id);
-            var selectedOptionId = studentAnswer?.SelectedOptionId;
-            var selectedOptionIds = studentAnswer?.SelectedOptionIds?.ToHashSet() ?? new HashSet<Guid>();
-            if (selectedOptionId.HasValue)
-            {
-                selectedOptionIds.Add(selectedOptionId.Value);
-            }
+            attempt.Answers.Add(GradeAnswer(question, dto.Answers.FirstOrDefault(a => a.QuestionId == question.Id)));
+        }
 
-            var correctOptionIds = question.Options.Where(o => o.IsCorrect).Select(o => o.Id).ToHashSet();
-            bool isCorrect = correctOptionIds.Count > 0 && correctOptionIds.SetEquals(selectedOptionIds);
+        _context.QuizAttempts.Add(attempt);
 
-            if (isCorrect)
-            {
-                correctAnswers++;
-                earnedPoints += question.Points;
-            }
+        if (attempt.Answers.All(a => a.AwardedPoints.HasValue))
+        {
+            await _completion.CompleteAsync(attempt, quiz, cancellationToken);
+        }
+        else
+        {
+            attempt.Status = QuizAttemptStatus.PendingReview;
+            await _context.SaveChangesAsync(cancellationToken);
+            await ReviewOpenAnswersAsync(attempt, quiz, cancellationToken);
+        }
 
-            attempt.Answers.Add(new QuizAttemptAnswer
+        return Result<QuizResultDto>.Success(BuildResult(attempt, quiz));
+    }
+
+    public static QuizAttemptAnswer GradeAnswer(Question question, SubmitQuizAnswerDto? studentAnswer)
+    {
+        if (question.Type == QuestionType.OpenText)
+        {
+            var text = studentAnswer?.TextAnswer?.Trim();
+            return new QuizAttemptAnswer
             {
                 QuestionId = question.Id,
-                SelectedOptionId = selectedOptionId ?? selectedOptionIds.FirstOrDefault(),
-                IsCorrect = isCorrect
-            });
-
-            reviews.Add(new QuestionReviewDto(
-                question.Id,
-                question.Text,
-                selectedOptionId ?? selectedOptionIds.FirstOrDefault(),
-                correctOptionIds.FirstOrDefault(),
-                isCorrect,
-                question.Explanation
-            ));
+                TextAnswer = string.IsNullOrEmpty(text) ? null : text,
+                AwardedPoints = string.IsNullOrEmpty(text) ? 0 : null,
+                IsCorrect = false
+            };
         }
 
-        double scorePercentage = totalPoints > 0 ? Math.Round((double)earnedPoints / totalPoints * 100, 1) : 0.0;
-        bool isPassed = scorePercentage >= quiz.PassingScorePercentage;
+        var selectedOptionIds = studentAnswer?.SelectedOptionIds?.ToHashSet() ?? new HashSet<Guid>();
+        if (studentAnswer?.SelectedOptionId is Guid single)
+            selectedOptionIds.Add(single);
 
-        attempt.CorrectAnswers = correctAnswers;
-        attempt.EarnedPoints = earnedPoints;
-        attempt.ScorePercentage = scorePercentage;
-        attempt.IsPassed = isPassed;
+        var correctOptionIds = question.Options.Where(o => o.IsCorrect).Select(o => o.Id).ToHashSet();
+        var isCorrect = correctOptionIds.Count > 0 && correctOptionIds.SetEquals(selectedOptionIds);
 
-        var alreadyPassed = await _context.QuizAttempts.AnyAsync(a => a.QuizId == quizId && a.StudentId == studentId && a.IsPassed, cancellationToken);
-        _context.QuizAttempts.Add(attempt);
-        await _context.SaveChangesAsync(cancellationToken);
-
-        if (isPassed && _progress != null)
+        return new QuizAttemptAnswer
         {
-            await _progress.MarkLessonCompletedAsync(studentId, quiz.LessonId, cancellationToken);
-        }
+            QuestionId = question.Id,
+            SelectedOptionId = studentAnswer?.SelectedOptionId ?? selectedOptionIds.FirstOrDefault(),
+            IsCorrect = isCorrect,
+            AwardedPoints = isCorrect ? question.Points : 0
+        };
+    }
 
-        // XP yalnız quiz ilk dəfə keçiləndə verilir (limitsiz cəhdlərlə XP yığmaq mümkün olmasın)
-        if (isPassed && !alreadyPassed && _gamification != null)
+    private async Task ReviewOpenAnswersAsync(QuizAttempt attempt, Quiz quiz, CancellationToken ct)
+    {
+        var course = await _context.Lessons
+            .AsNoTracking()
+            .Where(l => l.Id == quiz.LessonId)
+            .Select(l => new { l.Module!.CourseId, l.Module.Course!.DeliveryMode, l.Module.Course.InstructorId, l.Module.Course.Title })
+            .FirstAsync(ct);
+
+        var aiGradedAll = await SuggestOpenAnswerGradesAsync(attempt, quiz, ct);
+        if (course.DeliveryMode == DeliveryMode.SelfPaced && aiGradedAll)
         {
-            await _gamification.RecordActivityAsync(studentId, cancellationToken);
+            foreach (var answer in attempt.Answers.Where(a => !a.AwardedPoints.HasValue))
+            {
+                answer.AwardedPoints = answer.AiSuggestedPoints;
+                answer.ReviewerComment = answer.AiFeedback;
+            }
+            attempt.ReviewedAtUtc = DateTime.UtcNow;
+            await _completion.CompleteAsync(attempt, quiz, ct);
+            return;
         }
 
-        var resultDto = new QuizResultDto(
+        await _context.SaveChangesAsync(ct);
+        await NotifyReviewersAsync(attempt, quiz, course.CourseId, course.InstructorId, course.Title, ct);
+    }
+
+    private async Task<bool> SuggestOpenAnswerGradesAsync(QuizAttempt attempt, Quiz quiz, CancellationToken ct)
+    {
+        if (_grader == null)
+            return false;
+
+        var allGraded = true;
+        foreach (var answer in attempt.Answers.Where(a => !a.AwardedPoints.HasValue))
+        {
+            var question = quiz.Questions.First(q => q.Id == answer.QuestionId);
+            var grade = await _grader.GradeAsync(new OpenAnswerGradingRequest(
+                question.Text, question.SampleAnswer, question.Rubric, answer.TextAnswer ?? string.Empty, question.Points), ct);
+            if (grade == null)
+            {
+                allGraded = false;
+                continue;
+            }
+            answer.AiSuggestedPoints = grade.Points;
+            answer.AiFeedback = grade.Feedback;
+        }
+        return allGraded;
+    }
+
+    private async Task NotifyReviewersAsync(QuizAttempt attempt, Quiz quiz, Guid courseId, Guid instructorId, string courseTitle, CancellationToken ct)
+    {
+        if (_notifications == null)
+            return;
+
+        var cohortTeachers = await _context.CohortEnrollments
+            .AsNoTracking()
+            .Where(e => e.StudentId == attempt.StudentId && !e.IsDeleted && e.Cohort!.CourseId == courseId && !e.Cohort.IsDeleted)
+            .Select(e => e.Cohort!.TeacherId)
+            .ToListAsync(ct);
+
+        foreach (var reviewerId in cohortTeachers.Append(instructorId).Where(id => id != Guid.Empty).Distinct())
+        {
+            await _notifications.CreateNotificationAsync(new CreateNotificationDto(
+                reviewerId,
+                "Yoxlanmalı açıq cavab",
+                $"«{quiz.Title}» ({courseTitle}) testində yoxlanmalı açıq cavab var.",
+                NotificationType.QuizReview,
+                "/portal/index.html#teacher-reviews"), ct);
+        }
+    }
+
+    public static QuizResultDto BuildResult(QuizAttempt attempt, Quiz quiz)
+    {
+        var questions = quiz.Questions.ToDictionary(q => q.Id);
+        var reviews = attempt.Answers
+            .Where(a => questions.ContainsKey(a.QuestionId))
+            .OrderBy(a => questions[a.QuestionId].OrderIndex)
+            .Select(a =>
+            {
+                var q = questions[a.QuestionId];
+                return new QuestionReviewDto(
+                    q.Id,
+                    q.Text,
+                    a.SelectedOptionId,
+                    q.Options.Where(o => o.IsCorrect).Select(o => (Guid?)o.Id).FirstOrDefault(),
+                    a.IsCorrect,
+                    q.Explanation,
+                    a.TextAnswer,
+                    a.AwardedPoints,
+                    a.ReviewerComment,
+                    !a.AwardedPoints.HasValue);
+            })
+            .ToList();
+
+        return new QuizResultDto(
             attempt.Id,
             quiz.Id,
             attempt.AttemptNumber,
-            totalQuestions,
-            correctAnswers,
-            earnedPoints,
-            totalPoints,
-            scorePercentage,
-            isPassed,
+            attempt.TotalQuestions,
+            attempt.CorrectAnswers,
+            attempt.EarnedPoints,
+            attempt.TotalPoints,
+            attempt.ScorePercentage,
+            attempt.IsPassed,
             attempt.Status,
-            attempt.CompletedAtUtc.Value,
-            reviews
-        );
-
-        return Result<QuizResultDto>.Success(resultDto);
+            attempt.CompletedAtUtc ?? attempt.StartedAtUtc,
+            reviews);
     }
 
     public async Task<IReadOnlyCollection<QuizAttemptSummaryDto>> GetMyAttemptsAsync(Guid quizId, Guid studentId, CancellationToken cancellationToken = default)
     {
         return await _context.QuizAttempts
             .AsNoTracking()
-            .Where(a => a.QuizId == quizId && a.StudentId == studentId && a.Status == QuizAttemptStatus.Completed)
+            .Where(a => a.QuizId == quizId && a.StudentId == studentId
+                && (a.Status == QuizAttemptStatus.Completed || a.Status == QuizAttemptStatus.PendingReview))
             .OrderByDescending(a => a.AttemptNumber)
             .Select(a => new QuizAttemptSummaryDto(
                 a.Id,
                 a.AttemptNumber,
                 a.ScorePercentage,
                 a.IsPassed,
-                a.CompletedAtUtc ?? a.CreatedAtUtc
+                a.CompletedAtUtc ?? a.CreatedAtUtc,
+                a.Status
             ))
             .ToListAsync(cancellationToken);
     }

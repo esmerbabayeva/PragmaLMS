@@ -85,7 +85,7 @@ public class StudentGradeService : IStudentGradeService
 
         var attempts = await _context.QuizAttempts
             .AsNoTracking()
-            .Where(qa => quizzes.Contains(qa.QuizId) && qa.StudentId == currentStudentId && !qa.IsDeleted)
+            .Where(qa => quizzes.Contains(qa.QuizId) && qa.StudentId == currentStudentId && !qa.IsDeleted && qa.Status == QuizAttemptStatus.Completed)
             .ToListAsync(ct);
 
         decimal? quizAvg = null;

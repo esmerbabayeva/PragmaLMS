@@ -20,7 +20,10 @@ public record QuestionDetailDto(
     int Points,
     int OrderIndex,
     string? Explanation,
-    IReadOnlyCollection<AnswerOptionDetailDto> Options
+    IReadOnlyCollection<AnswerOptionDetailDto> Options,
+    QuestionType Type = QuestionType.SingleChoice,
+    string? SampleAnswer = null,
+    string? Rubric = null
 );
 
 public record AnswerOptionDetailDto(
@@ -44,7 +47,10 @@ public record CreateQuestionDto(
     int Points,
     int OrderIndex,
     string? Explanation,
-    IReadOnlyCollection<CreateAnswerOptionDto> Options
+    IReadOnlyCollection<CreateAnswerOptionDto> Options,
+    QuestionType? Type = null,
+    string? SampleAnswer = null,
+    string? Rubric = null
 );
 
 public record CreateAnswerOptionDto(
@@ -80,7 +86,8 @@ public record QuestionTakingDto(
     int Points,
     int OrderIndex,
     IReadOnlyCollection<AnswerOptionTakingDto> Options,
-    bool IsMultipleChoice = false
+    bool IsMultipleChoice = false,
+    QuestionType Type = QuestionType.SingleChoice
 );
 
 public record AnswerOptionTakingDto(
@@ -92,7 +99,8 @@ public record AnswerOptionTakingDto(
 public record SubmitQuizAnswerDto(
     Guid QuestionId,
     Guid? SelectedOptionId,
-    IReadOnlyCollection<Guid>? SelectedOptionIds = null
+    IReadOnlyCollection<Guid>? SelectedOptionIds = null,
+    string? TextAnswer = null
 );
 
 public record SubmitQuizRequestDto(
@@ -120,7 +128,11 @@ public record QuestionReviewDto(
     Guid? SelectedOptionId,
     Guid? CorrectOptionId,
     bool IsCorrect,
-    string? Explanation
+    string? Explanation,
+    string? TextAnswer = null,
+    int? AwardedPoints = null,
+    string? ReviewerComment = null,
+    bool IsPendingReview = false
 );
 
 public record QuizAttemptSummaryDto(
@@ -128,5 +140,6 @@ public record QuizAttemptSummaryDto(
     int AttemptNumber,
     double ScorePercentage,
     bool IsPassed,
-    DateTime CompletedAtUtc
+    DateTime CompletedAtUtc,
+    QuizAttemptStatus Status = QuizAttemptStatus.Completed
 );

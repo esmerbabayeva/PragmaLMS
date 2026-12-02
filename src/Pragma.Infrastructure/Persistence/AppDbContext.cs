@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Pragma.Application.Contracts;
 using Pragma.Domain.Common;
 using Pragma.Domain.Entities;
+using Pragma.Domain.Enums;
 using Pragma.Infrastructure.Identity;
 
 namespace Pragma.Infrastructure.Persistence;
@@ -49,6 +50,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public DbSet<QuizAssignment> QuizAssignments => Set<QuizAssignment>();
     public DbSet<FinalSubmission> FinalSubmissions => Set<FinalSubmission>();
     public DbSet<LiveSession> LiveSessions => Set<LiveSession>();
+    public DbSet<QuizSession> QuizSessions => Set<QuizSession>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -114,6 +116,9 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
 
         builder.Entity<Question>(entity =>
         {
+            entity.Property(qu => qu.Type).HasDefaultValue(QuestionType.SingleChoice).HasSentinel((QuestionType)0);
+            entity.Property(qu => qu.SampleAnswer).HasMaxLength(4000);
+            entity.Property(qu => qu.Rubric).HasMaxLength(4000);
             entity.HasMany(qu => qu.Options)
                   .WithOne(o => o.Question)
                   .HasForeignKey(o => o.QuestionId)
@@ -136,6 +141,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
 
         builder.Entity<QuizAttempt>(entity =>
         {
+            entity.HasIndex(qa => qa.Status);
             entity.HasOne(qa => qa.Quiz)
                   .WithMany(q => q.Attempts)
                   .HasForeignKey(qa => qa.QuizId)
@@ -460,6 +466,21 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
         builder.Entity<QuizAssignment>().HasQueryFilter(e => !e.IsDeleted);
         builder.Entity<FinalSubmission>().HasQueryFilter(e => !e.IsDeleted);
         builder.Entity<LiveSession>().HasQueryFilter(e => !e.IsDeleted);
+        builder.Entity<QuizSession>().HasQueryFilter(e => !e.IsDeleted);
+
+        builder.Entity<QuizAttemptAnswer>(entity =>
+        {
+            entity.Property(a => a.TextAnswer).HasMaxLength(4000);
+            entity.Property(a => a.ReviewerComment).HasMaxLength(2000);
+            entity.Property(a => a.AiFeedback).HasMaxLength(2000);
+        });
+
+        builder.Entity<QuizSession>(entity =>
+        {
+            entity.HasIndex(s => new { s.StudentId, s.Status, s.ExpiresAtUtc });
+            entity.HasIndex(s => s.QuizId);
+            entity.HasIndex(s => s.QuizAssignmentId);
+        });
 
         builder.Entity<AuthChallenge>(entity =>
         {

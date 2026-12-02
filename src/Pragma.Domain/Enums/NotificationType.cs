@@ -7,5 +7,6 @@ public enum NotificationType
     GradePosted = 3,
     CertificateReady = 4,
     Announcement = 5,
-    LessonQa = 6
+    LessonQa = 6,
+    QuizReview = 7
 }

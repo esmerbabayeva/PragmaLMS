@@ -18,13 +18,16 @@ public class QuizAssignmentsController : BaseApiController
 {
     private readonly IQuizAssignmentService _assignmentService;
     private readonly ICurrentUserService _currentUserService;
+    private readonly IQuizSessionService _quizSessions;
 
     public QuizAssignmentsController(
         IQuizAssignmentService assignmentService,
-        ICurrentUserService currentUserService)
+        ICurrentUserService currentUserService,
+        IQuizSessionService quizSessions)
     {
         _assignmentService = assignmentService;
         _currentUserService = currentUserService;
+        _quizSessions = quizSessions;
     }
 
     /// <summary>
@@ -126,6 +129,8 @@ public class QuizAssignmentsController : BaseApiController
         if (!currentUserId.HasValue) return Unauthorized();
 
         var result = await _assignmentService.GetAssignmentForTakingAsync(id, currentUserId.Value, ct);
+        if (result.IsSuccess && _currentUserService.IsInRole(UserRoles.Student))
+            await _quizSessions.StartAsync(currentUserId.Value, null, id, result.Value.TimeLimitMinutes, ct);
         return HandleResult(result);
     }
 
@@ -140,6 +145,8 @@ public class QuizAssignmentsController : BaseApiController
         if (!currentUserId.HasValue) return Unauthorized();
 
         var result = await _assignmentService.SubmitAssignmentAsync(id, currentUserId.Value, dto, ct);
+        if (result.IsSuccess)
+            await _quizSessions.EndAsync(currentUserId.Value, null, id, ct);
         return HandleResult(result);
     }
 }

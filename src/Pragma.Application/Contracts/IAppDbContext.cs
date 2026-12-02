@@ -41,6 +41,7 @@ public interface IAppDbContext
     DbSet<QuizAssignment> QuizAssignments { get; }
     DbSet<FinalSubmission> FinalSubmissions { get; }
     DbSet<LiveSession> LiveSessions { get; }
+    DbSet<QuizSession> QuizSessions { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

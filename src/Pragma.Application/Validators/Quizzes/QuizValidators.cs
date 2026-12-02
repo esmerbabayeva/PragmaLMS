@@ -1,5 +1,6 @@
 using FluentValidation;
 using Pragma.Application.DTOs.Quizzes;
+using Pragma.Domain.Enums;
 
 namespace Pragma.Application.Validators.Quizzes;
 
@@ -28,13 +29,30 @@ public class CreateQuizValidator : AbstractValidator<CreateQuizDto>
             q.RuleFor(x => x.Points)
                 .GreaterThan(0).WithMessage("Sualın balı 0-dan böyük olmalıdır.");
 
-            q.RuleFor(x => x.Options)
-                .Must(opts => opts != null && opts.Count >= 2)
-                .WithMessage("Hər sual üçün ən azı 2 cavab variantı olmalıdır.");
+            q.When(x => x.Type != QuestionType.OpenText, () =>
+            {
+                q.RuleFor(x => x.Options)
+                    .Must(opts => opts != null && opts.Count >= 2)
+                    .WithMessage("Hər sual üçün ən azı 2 cavab variantı olmalıdır.");
 
-            q.RuleFor(x => x.Options)
-                .Must(opts => opts != null && opts.Count(o => o.IsCorrect) >= 1)
-                .WithMessage("Hər sualda ən azı 1 düzgün cavab variantı seçilməlidir.");
+                q.RuleFor(x => x.Options)
+                    .Must(opts => opts != null && opts.Count(o => o.IsCorrect) >= 1)
+                    .WithMessage("Hər sualda ən azı 1 düzgün cavab variantı seçilməlidir.");
+            });
+
+            q.When(x => x.Type == QuestionType.OpenText, () =>
+            {
+                q.RuleFor(x => x.Options)
+                    .Must(opts => opts == null || opts.Count == 0)
+                    .WithMessage("Açıq sualda cavab variantı olmamalıdır.");
+
+                q.RuleFor(x => x)
+                    .Must(x => !string.IsNullOrWhiteSpace(x.SampleAnswer) || !string.IsNullOrWhiteSpace(x.Rubric))
+                    .WithMessage("Açıq sual üçün nümunə cavab və ya rubrika daxil edilməlidir.");
+            });
+
+            q.RuleFor(x => x.SampleAnswer).MaximumLength(4000);
+            q.RuleFor(x => x.Rubric).MaximumLength(4000);
         });
     }
 }
@@ -103,6 +121,24 @@ public class CreateQuizAssignmentValidator : AbstractValidator<CreateQuizAssignm
             RuleFor(x => x)
                 .Must(x => x.EndDateUtc > x.StartDateUtc)
                 .WithMessage("İmtahanın bitmə tarixi (Deadline) başlama tarixindən sonra olmalıdır.");
+        });
+    }
+}
+
+public class GradeQuizAttemptValidator : AbstractValidator<GradeQuizAttemptDto>
+{
+    public GradeQuizAttemptValidator()
+    {
+        RuleFor(x => x.Answers)
+            .NotEmpty().WithMessage("Ən azı bir açıq cavab qiymətləndirilməlidir.")
+            .Must(a => a == null || a.Select(g => g.QuestionId).Distinct().Count() == a.Count)
+            .WithMessage("Eyni sual iki dəfə qiymətləndirilə bilməz.");
+
+        RuleForEach(x => x.Answers).ChildRules(g =>
+        {
+            g.RuleFor(x => x.QuestionId).NotEmpty();
+            g.RuleFor(x => x.Points).GreaterThanOrEqualTo(0).WithMessage("Bal mənfi ola bilməz.");
+            g.RuleFor(x => x.Comment).MaximumLength(2000);
         });
     }
 }

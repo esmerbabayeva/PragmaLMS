@@ -26,6 +26,12 @@ public static class DependencyInjection
         services.AddScoped<ILessonGatingService, LessonGatingService>();
         services.AddScoped<ICertificateService, CertificateService>();
         services.AddScoped<IGamificationService, GamificationService>();
+        services.AddScoped<IAiStudentContextBuilder, AiStudentContextBuilder>();
+        services.AddScoped<IQuizSessionService, QuizSessionService>();
+        services.AddScoped<IQuizAttemptCompletion, QuizAttemptCompletion>();
+        services.AddScoped<IOpenAnswerGrader, GeminiOpenAnswerGrader>();
+        services.AddScoped<IQuizReviewService, QuizReviewService>();
+        services.AddScoped<ICourseCompletionMailer, CourseCompletionMailer>();
         services.AddScoped<IAiMentorService, AiMentorService>();
         services.AddScoped<ILiveSessionService, LiveSessionService>();
         services.AddScoped<IGroupService, GroupService>();

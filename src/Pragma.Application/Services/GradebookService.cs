@@ -76,8 +76,13 @@ public class GradebookService : IGradebookService
             var email = user?.Email ?? "Məlumat yoxdur";
 
             var studentAttempts = attemptsByStudent.TryGetValue(enr.StudentId, out var atts) ? atts : [];
-            var quizzesTaken = studentAttempts.Select(a => a.QuizId).Distinct().Count();
-            var avgScore = studentAttempts.Count > 0 ? studentAttempts.Average(a => a.ScorePercentage) : 0;
+            var bestPerQuiz = studentAttempts
+                .Where(a => a.Status == QuizAttemptStatus.Completed)
+                .GroupBy(a => a.QuizId)
+                .Select(g => g.Max(a => a.ScorePercentage))
+                .ToList();
+            var quizzesTaken = bestPerQuiz.Count;
+            var avgScore = bestPerQuiz.Count > 0 ? bestPerQuiz.Average() : 0;
 
             studentSummaries.Add(new StudentGradeSummaryDto(
                 StudentId: enr.StudentId,

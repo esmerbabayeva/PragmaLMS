@@ -3,6 +3,7 @@ using Pragma.Application.Common;
 using Pragma.Application.Contracts;
 using Pragma.Application.DTOs.Gamification;
 using Pragma.Domain.Entities;
+using Pragma.Domain.Enums;
 
 namespace Pragma.Application.Services;
 
@@ -139,7 +140,7 @@ public class GamificationService : IGamificationService
         if (!existingSet.Contains("QUIZ_MASTER"))
         {
             var hasPerfectQuiz = await _context.QuizAttempts
-                .AnyAsync(a => a.StudentId == userId && a.ScorePercentage >= 100.0 && !a.IsDeleted, cancellationToken);
+                .AnyAsync(a => a.StudentId == userId && a.ScorePercentage >= 100.0 && !a.IsDeleted && a.Status == QuizAttemptStatus.Completed, cancellationToken);
 
             if (hasPerfectQuiz)
             {

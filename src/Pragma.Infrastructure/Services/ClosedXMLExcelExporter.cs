@@ -75,7 +75,7 @@ public class ClosedXMLExcelExporter : IExcelExporter
         var quizIds = quizzes.Select(q => q.Id).ToList();
         var attempts = await _context.QuizAttempts
             .AsNoTracking()
-            .Where(a => quizIds.Contains(a.QuizId) && !a.IsDeleted)
+            .Where(a => quizIds.Contains(a.QuizId) && !a.IsDeleted && a.Status == QuizAttemptStatus.Completed)
             .OrderByDescending(a => a.CompletedAtUtc)
             .ToListAsync(ct);
 

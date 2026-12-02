@@ -213,8 +213,8 @@
 
             <!-- Əsas Menyu Düymələri -->
             <div class="px-3 py-4 space-y-6">
-                <!-- 0. QRUPLARIM (BÜTÜN ROLLAR ÜÇÜN: STUDENT, TEACHER, INSTRUCTOR, ADMIN) -->
-                <template x-if="token">
+                <!-- 0. QRUPLARIM (TƏLƏBƏ VƏ MÜƏLLİM ÜÇÜN; ADMIN VƏ INSTRUCTOR YALNIZ İDARƏ EDİR) -->
+                <template x-if="token && !isAdmin && !isInstructor">
                     <div>
                         <nav class="space-y-1">
                             <button type="button"
@@ -334,12 +334,24 @@
                                 </div>
                                 <span class="px-1.5 py-0.2 text-[9px] font-mono font-bold rounded bg-teal-200 text-teal-800 dark:bg-teal-900/80 dark:text-teal-200" x-text="t('badge_hours')">SAAT</span>
                             </button>
+
+                            <!-- Yoxlanmalı açıq cavablar -->
+                            <button @click="guardNavigation(() => setTeacherSection('reviews'))"
+                                    :class="activeView === 'teacher' && teacherTab === 'reviews' ? 'bg-emerald-100 text-emerald-900 border-l-2 border-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-200 dark:border-emerald-400 font-semibold shadow-xs' : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:text-white dark:hover:bg-neutral-900/60'"
+                                    :aria-current="activeView === 'teacher' && teacherTab === 'reviews' ? 'page' : 'false'"
+                                    class="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs transition text-left cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="shrink-0 inline-flex text-indigo-600 dark:text-indigo-400" aria-hidden="true"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-sparkles"></use></svg></span>
+                                    <span x-text="t('nav_teacher_reviews')">Yoxlanmalı cavablar</span>
+                                </div>
+                                <span x-show="quizReviewTotal > 0" class="px-1.5 py-0.2 text-[9px] font-mono font-bold rounded bg-indigo-200 text-indigo-800 dark:bg-indigo-900/80 dark:text-indigo-200" x-text="quizReviewTotal"></span>
+                            </button>
                         </nav>
                     </div>
                 </template>
 
                 <!-- 5. PROFİLİM VƏ AYARLAR (BÜTÜN DAXİL OLMUŞ İSTİFADƏÇİLƏR ÜÇÜN) -->
-                <template x-if="token">
+                <template x-if="token && !isAdmin">
                     <div>
                         <div class="text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-400 dark:text-neutral-500 px-3 mb-2" x-text="t('acc_tab_profile')">Profil</div>
                         <nav class="space-y-1">
@@ -362,22 +374,6 @@
                     </div>
                 </template>
 
-                <!-- 4. ADMİN PANELİ (YALNIZ ADMİN ÜÇÜN) -->
-                <template x-if="isAdmin">
-                    <div>
-                        <div class="text-[10px] font-mono font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400/80 px-3 mb-2" x-text="t('nav_admin')">Admin Paneli</div>
-                        <nav class="space-y-1">
-                            <!-- İnteraktiv SPA Admin İdarəetmə Görünüşü -->
-                            <button @click="guardNavigation(() => { activeView = 'admin'; sidebarOpen = false; history.replaceState(null, '', '#admin'); loadAdminData(); })" :class="activeView === 'admin' ? 'bg-purple-100 text-purple-900 border-l-2 border-purple-600 dark:bg-purple-950/60 dark:text-purple-200 dark:border-purple-400 font-semibold shadow-xs' : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:text-white dark:hover:bg-neutral-900/60'" class="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs transition text-left cursor-pointer">
-                                <div class="flex items-center gap-2.5">
-                                    <span class="shrink-0 inline-flex text-purple-600 dark:text-purple-400" aria-hidden="true"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-shield"></use></svg></span>
-                                    <span x-text="t('nav_admin')">Admin Paneli</span>
-                                </div>
-                                <span class="px-1.5 py-0.2 text-[9px] font-mono font-bold rounded bg-purple-200 text-purple-800 dark:bg-purple-900/80 dark:text-purple-200">SPA</span>
-                            </button>
-                            </nav>
-                    </div>
-                </template>
             </div>
 
             <!-- Gamifikasiya Streak Widget (Yan Panel Daxilində - Yalnız Tələbə Üçün) -->
@@ -401,7 +397,7 @@
         <!-- YAN PANEL AŞAĞI BLOKU: İSTİFADƏÇİ & TƏNZİMLƏMƏLƏR -->
         <div class="p-3 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-[#0e0e10] space-y-3">
             <!-- Qlobal AI Mentor Yan Menyu Düyməsi -->
-            <button type="button" @click="globalAiOpen = !globalAiOpen" class="w-full flex items-center justify-between p-2.5 rounded-xl bg-gradient-to-r from-blue-600/10 via-indigo-600/10 to-purple-600/10 border border-blue-500/20 hover:border-blue-500/40 text-blue-600 dark:text-blue-400 text-xs font-bold transition cursor-pointer">
+            <button type="button" x-show="!quizSessionActive" @click="globalAiOpen = !globalAiOpen" class="w-full flex items-center justify-between p-2.5 rounded-xl bg-gradient-to-r from-blue-600/10 via-indigo-600/10 to-purple-600/10 border border-blue-500/20 hover:border-blue-500/40 text-blue-600 dark:text-blue-400 text-xs font-bold transition cursor-pointer">
                 <span class="flex items-center gap-2">
                     <span class="inline-flex text-blue-600 dark:text-blue-400" aria-hidden="true"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-sparkles"></use></svg></span>
                     <span>Pragma AI Mentor</span>
@@ -487,13 +483,12 @@
                         <template x-if="activeView === 'myGrades'"><span x-text="t('nav_my_grades')">Qiymətlərim</span></template>
                         <template x-if="activeView === 'catalog'"><span x-text="t('nav_catalog')">Kurslar Kataloqu</span></template>
                         <template x-if="activeView === 'leaderboard'"><span x-text="t('nav_leaderboard')">Liderlər Cədvəli</span></template>
-                        <template x-if="activeView === 'admin'"><span x-text="t('nav_admin')">Admin Paneli</span></template>
                         <template x-if="activeView === 'instructor'"><span x-text="t('nav_instructor')">Instructor Kabineti</span></template>
                         <template x-if="activeView === 'teacher'">
                             <span>
                                 <span x-text="t('nav_teacher')">Müəllim Kabineti</span>
                                 <span class="text-neutral-400 font-normal"> / </span>
-                                <span class="text-emerald-600 dark:text-emerald-400" x-text="teacherTab === 'students' ? t('nav_teacher_journal') : (teacherTab === 'quizzes' ? t('nav_teacher_quizzes') : t('nav_teacher_groups'))"></span>
+                                <span class="text-emerald-600 dark:text-emerald-400" x-text="teacherTab === 'students' ? t('nav_teacher_journal') : (teacherTab === 'quizzes' ? t('nav_teacher_quizzes') : (teacherTab === 'reviews' ? t('nav_teacher_reviews') : t('nav_teacher_groups')))"></span>
                             </span>
                         </template>
                         <template x-if="activeView === 'profile'"><span x-text="t('nav_my_profile')">Profilim</span></template>
@@ -1664,150 +1659,6 @@
                 </div>
             </div>
 
-            <!-- 2.5 ADMİN İDARƏETMƏ PANƏLİ (ADMIN MANAGEMENT CONSOLE - YALNIZ ADMİN ÜÇÜN) -->
-            <div x-show="activeView === 'admin' && isAdmin" x-cloak class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-                <!-- Admin Başlıq və MVC Link Banneri -->
-                <div class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-purple-900 via-indigo-900 to-slate-900 border border-purple-800/40 p-6 sm:p-8 text-white shadow-xl">
-                    <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-                        <div class="space-y-2">
-                            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-500/20 border border-purple-400/30 text-purple-200 text-xs font-mono font-semibold">
-                                <span class="inline-flex" aria-hidden="true"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-shield"></use></svg></span>
-                                <span x-text="t('admin_hero_badge')">SİSTEM İDARƏETMƏSİ & MODERASİYA</span>
-                            </div>
-                            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white" x-text="t('admin_title')">Pragma LMS İdarəetmə Paneli</h1>
-                            <p class="text-sm text-purple-200/80 max-w-2xl" x-text="t('admin_subtitle')">Sistem göstəriciləri, kursların moderasiyası və kateqoriyaların idarə edilməsi.</p>
-                        </div>
-                        
-                    </div>
-                </div>
-
-                <!-- 4 Əsas KPI Göstəricisi -->
-                <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-                    <div class="bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-2xl p-5 shadow-xs transition-colors">
-                        <div class="text-[10px] font-mono uppercase tracking-wider text-neutral-500 dark:text-neutral-400 mb-1" x-text="t('admin_total_courses')">Bütün Kurslar</div>
-                        <div class="text-2xl sm:text-3xl font-extrabold text-neutral-900 dark:text-white" x-text="adminCourses.length">0</div>
-                        <div class="text-[11px] text-neutral-400 mt-1" x-text="t('admin_total_courses_sub')">Platformadakı ümumi kurs</div>
-                    </div>
-                    <div class="bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-2xl p-5 shadow-xs transition-colors">
-                        <div class="text-[10px] font-mono uppercase tracking-wider text-emerald-600 dark:text-emerald-400 mb-1" x-text="t('admin_published')">Dərc Edilmiş</div>
-                        <div class="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400" x-text="adminCourses.filter(c => c.status === 1 || c.status === 'Published').length">0</div>
-                        <div class="text-[11px] text-neutral-400 mt-1" x-text="t('admin_published_sub')">Kataloqda aktiv olan</div>
-                    </div>
-                    <div class="bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-2xl p-5 shadow-xs transition-colors">
-                        <div class="text-[10px] font-mono uppercase tracking-wider text-purple-600 dark:text-purple-400 mb-1" x-text="t('admin_categories')">Kateqoriyalar</div>
-                        <div class="text-2xl sm:text-3xl font-extrabold text-purple-600 dark:text-purple-400" x-text="adminCategories.length">0</div>
-                        <div class="text-[11px] text-neutral-400 mt-1" x-text="t('admin_categories_sub')">Fəal tədris istiqaməti</div>
-                    </div>
-                    <div class="bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-2xl p-5 shadow-xs transition-colors">
-                        <div class="text-[10px] font-mono uppercase tracking-wider text-blue-600 dark:text-blue-400 mb-1" x-text="t('admin_students')">Qeydiyyatlı Tələbələr</div>
-                        <div class="text-2xl sm:text-3xl font-extrabold text-blue-600 dark:text-blue-400" x-text="leaderboard.length || 5">5</div>
-                        <div class="text-[11px] text-neutral-400 mt-1" x-text="t('admin_students_sub')">Lider tələbə və məzunlar</div>
-                    </div>
-                </div>
-
-                <!-- Kursların Moderasiyası və Dərc İdarəsi Cədvəli -->
-                <div class="bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-2xl overflow-hidden shadow-xs transition-colors">
-                    <div class="p-5 border-b border-neutral-200 dark:border-neutral-800">
-                        <h3 class="text-base font-bold text-neutral-900 dark:text-white" x-text="t('admin_course_management')">Kurs Moderasiyası və Dərc İdarəsi</h3>
-                        <p class="text-xs text-neutral-500" x-text="t('admin_course_management_sub')">Kataloqa kursların əlavə edilməsi, 1-kliklə dərci (Publish) və qaralamaya qaytarılması (Draft).</p>
-                    </div>
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left border-collapse text-xs">
-                            <thead>
-                                <tr class="border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-[#111113] text-neutral-500 font-mono">
-                                    <th class="py-3 px-4" x-text="t('th_course')">KURS</th>
-                                    <th class="py-3 px-4" x-text="t('th_category')">KATEQORİYA</th>
-                                    <th class="py-3 px-4" x-text="t('th_instructor')">INSTRUCTOR</th>
-                                    <th class="py-3 px-4" x-text="t('th_price')">QİYMƏT</th>
-                                    <th class="py-3 px-4 text-center" x-text="t('th_status')">STATUS</th>
-                                    <th class="py-3 px-4 text-right" x-text="t('th_moderation_actions')">MODERASİYA ƏMƏLİYYATI</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-neutral-200 dark:divide-neutral-800/60">
-                                <template x-for="course in adminCourses" :key="course.id">
-                                    <tr class="hover:bg-neutral-50 dark:hover:bg-neutral-800/40 transition">
-                                        <td class="py-3 px-4">
-                                            <div class="flex items-center gap-3">
-                                                <div class="w-10 h-10 rounded-lg bg-neutral-200 dark:bg-neutral-800 shrink-0 overflow-hidden flex items-center justify-center font-bold text-neutral-500" aria-hidden="true"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-graduationCap"></use></svg></div>
-                                                <div>
-                                                    <div class="font-bold text-neutral-900 dark:text-white" x-text="getCourseTitle(course)">Kurs Adı</div>
-                                                    <div class="text-[11px] font-mono text-neutral-400" x-text="course.slug">slug</div>
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td class="py-3 px-4">
-                                            <span class="px-2 py-0.5 rounded bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300 font-mono text-[11px]" x-text="getCategoryName(course.categoryName)">Proqramlaşdırma</span>
-                                        </td>
-                                        <td class="py-3 px-4 text-neutral-700 dark:text-neutral-300" x-text="course.instructorName || 'Rəşad Əliyev'">Rəşad Əliyev</td>
-                                        <td class="py-3 px-4 font-mono font-semibold text-neutral-900 dark:text-white" x-text="course.isFree ? t('badge_free') : (course.price + ' AZN')">Pulsuz</td>
-                                        <td class="py-3 px-4 text-center">
-                                            <span x-show="course.status === 1 || course.status === 'Published'" class="px-2.5 py-1 rounded-full text-[10.5px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800/60">
-                                                <span x-text="t('badge_published')">✓ Dərc Edilib</span>
-                                            </span>
-                                            <span x-show="course.status === 0 || course.status === 'Draft'" class="px-2.5 py-1 rounded-full text-[10.5px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300 dark:border-amber-800/60">
-                                                <span x-text="t('badge_draft')">⏳ Qaralama</span>
-                                            </span>
-                                        </td>
-                                        <td class="py-3 px-4 text-right">
-                                            <button @click="toggleCoursePublish(course)" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer" :class="(course.status === 1 || course.status === 'Published') ? 'bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60' : 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs'">
-                                                <span x-text="(course.status === 1 || course.status === 'Published') ? t('admin_btn_unpublish') : t('admin_btn_publish')">Dərc Et</span>
-                                            </button>
-                                        </td>
-                                    </tr>
-                                </template>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <!-- Kateqoriyaların İdarə Edilməsi Bölməsi -->
-                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                    <!-- Kateqoriya Yaratma Formu -->
-                    <div class="bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-2xl p-5 shadow-xs transition-colors">
-                        <div class="flex items-center gap-2 mb-4">
-                            <span class="inline-flex text-purple-600 dark:text-purple-400" aria-hidden="true"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-folder"></use></svg></span>
-                            <h3 class="text-sm font-bold text-neutral-900 dark:text-white" x-text="t('admin_create_category')">Yeni Kateqoriya Yarat</h3>
-                        </div>
-                        <form @submit.prevent="createNewCategory()" class="space-y-4">
-                            <div>
-                                <label class="block text-[11px] font-mono text-neutral-500 uppercase mb-1" x-text="t('admin_cat_name')">Kateqoriya Adı</label>
-                                <input x-model="newCategoryName" type="text" :placeholder="t('placeholder_cat_name')" placeholder="məs: Mobil Proqramlaşdırma" required class="w-full px-3 py-2 text-xs rounded-xl bg-neutral-50 border border-neutral-200 dark:bg-neutral-900 dark:border-neutral-800 dark:text-white focus:outline-none focus:border-purple-500" />
-                            </div>
-                            <div>
-                                <label class="block text-[11px] font-mono text-neutral-500 uppercase mb-1" x-text="t('admin_cat_desc')">Qısa Təsvir</label>
-                                <textarea x-model="newCategoryDesc" rows="2" :placeholder="t('placeholder_cat_desc')" placeholder="Flutter, Swift və Android dərsləri..." class="w-full px-3 py-2 text-xs rounded-xl bg-neutral-50 border border-neutral-200 dark:bg-neutral-900 dark:border-neutral-800 dark:text-white focus:outline-none focus:border-purple-500"></textarea>
-                            </div>
-                            <button type="submit" class="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-semibold text-xs transition cursor-pointer shadow-sm" x-text="t('admin_btn_add_cat')">
-                                Kateqoriya Əlavə Et
-                            </button>
-                        </form>
-                    </div>
-
-                    <!-- Kateqoriyalar Siyahısı -->
-                    <div class="lg:col-span-2 bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-2xl p-5 shadow-xs transition-colors">
-                        <div class="flex items-center justify-between mb-4">
-                            <div class="flex items-center gap-2">
-                                <span class="inline-flex text-purple-600 dark:text-purple-400" aria-hidden="true"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-tag"></use></svg></span>
-                                <h3 class="text-sm font-bold text-neutral-900 dark:text-white" x-text="t('admin_category_management')">Mövcud Kateqoriyalar</h3>
-                            </div>
-                            <span class="text-xs font-mono text-neutral-400" x-text="adminCategories.length + ' ' + t('label_categories_count')">0 kateqoriya</span>
-                        </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <template x-for="cat in adminCategories" :key="cat.id">
-                                <div class="p-3.5 rounded-xl bg-neutral-50 dark:bg-[#111113] border border-neutral-200 dark:border-neutral-800/80 flex items-center justify-between gap-3">
-                                    <div>
-                                        <div class="font-bold text-xs text-neutral-900 dark:text-white" x-text="cat.name">Kateqoriya</div>
-                                        <div class="text-[11px] text-neutral-400 font-mono mt-0.5"><span x-text="cat.activeCourseCount || 0">0</span> <span x-text="t('label_active_courses')">aktiv kurs</span></div>
-                                    </div>
-                                    <button @click="deleteAdminCategory(cat.id, cat.name)" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40 transition cursor-pointer" :title="t('title_delete_category')" title="Kateqoriyanı sil">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                                    </button>
-                                </div>
-                            </template>
-                        </div>
-                    </div>
-                </div>
-            </div>
 
             <!-- 2.5.2 MÜƏLLİM KABİNETİ (TEACHER MANAGEMENT CONSOLE) -->
             <div x-show="activeView === 'teacher' && (isTeacher || isAdmin)" x-cloak class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -1849,6 +1700,17 @@
                                     </div>
                                     <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white" x-text="t('teacher_title_groups')">Təhkim Olunmuş Qruplar və Saat Hesabatı</h1>
                                     <p class="text-sm text-emerald-200/80 max-w-2xl" x-text="t('teacher_subtitle_groups')">Sizə təhkim olunmuş aktiv qrupların siyahısı, keçilmiş və qalan dərs saatları və tədris planının icra vəziyyəti.</p>
+                                </div>
+                            </template>
+
+                            <!-- Section: Yoxlanmalı cavablar -->
+                            <template x-if="teacherTab === 'reviews'">
+                                <div class="space-y-2">
+                                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 text-xs font-mono font-semibold">
+                                        <span x-text="t('teacher_badge_reviews')">AÇIQ CAVABLAR</span>
+                                    </div>
+                                    <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white" x-text="t('teacher_title_reviews')">Yoxlanmalı cavablar</h1>
+                                    <p class="text-sm text-emerald-200/80 max-w-2xl" x-text="t('teacher_subtitle_reviews')"></p>
                                 </div>
                             </template>
                         </div>
@@ -2113,7 +1975,7 @@
                                         <th class="py-3 px-4 text-center" x-text="t('th_final_weight')">FİNAL (40%)</th>
                                         <th class="py-3 px-4 text-center" x-text="t('th_attendance')">DAVAMİYYƏT (QAYIB)</th>
                                         <th class="py-3 px-4 text-center" x-text="t('th_overall_score')">YEKUN BAL</th>
-                                        <th class="py-3 px-4 text-center" x-text="t('th_status')">STATUS</th>
+                                        <th class="py-3 px-4 text-center whitespace-nowrap" x-text="t('th_status')">STATUS</th>
                                         <th class="py-3 px-4 text-right" x-text="t('th_actions')">ƏMƏLİYYAT</th>
                                     </tr>
                                 </thead>
@@ -2160,7 +2022,7 @@
                                                 <div class="text-[10px] text-neutral-400" x-text="formatLateCount(student.lateCount)"></div>
                                             </td>
                                             <td class="py-3 px-4 text-center">
-                                                <div class="font-mono font-extrabold text-sm" :class="student.finalScore >= 70 ? 'text-emerald-600 dark:text-emerald-400' : 'text-neutral-900 dark:text-white'" x-text="student.finalScore.toFixed(1)">0.0</div>
+                                                <div class="font-mono font-extrabold text-sm" :class="student.finalScore >= 70 ? 'text-emerald-600 dark:text-emerald-400' : 'text-neutral-900 dark:text-white'" x-text="student.finalScore != null ? student.finalScore.toFixed(1) : '-'">0.0</div>
                                                 <span x-show="student.isProvisional" class="text-[9px] px-1.5 py-0.2 rounded bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 font-mono" x-text="t('lbl_provisional')">Müvəqqəti</span>
                                             </td>
                                             <td class="py-3 px-4 text-center">
@@ -2193,6 +2055,98 @@
                 </div>
 
                 <!-- Tab 3: Testlər Siyahısı -->
+                <!-- Tab: Yoxlanmalı açıq cavablar (OpenText) -->
+                <div x-show="teacherTab === 'reviews'" class="space-y-4">
+                    <div x-show="quizReviewLoading" class="space-y-3 animate-pulse" aria-hidden="true">
+                        <div class="h-16 rounded-2xl bg-neutral-100 dark:bg-neutral-800"></div>
+                        <div class="h-16 rounded-2xl bg-neutral-100 dark:bg-neutral-800"></div>
+                    </div>
+                    <div x-show="!quizReviewLoading && quizReviews.length === 0" class="p-8 text-center rounded-2xl border border-dashed border-neutral-300 dark:border-neutral-700 text-xs text-neutral-500" x-text="t('quiz_reviews_empty')"></div>
+
+                    <div x-show="!quizReviewLoading && quizReviews.length > 0" class="bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-2xl overflow-hidden shadow-xs">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs min-w-[560px]">
+                                <thead>
+                                    <tr class="border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-[#111113] text-neutral-500 font-mono">
+                                        <th scope="col" class="py-3 px-4" x-text="t('reviews_student')"></th>
+                                        <th scope="col" class="py-3 px-4" x-text="t('reviews_quiz')"></th>
+                                        <th scope="col" class="py-3 px-4 text-center" x-text="t('reviews_open_count')"></th>
+                                        <th scope="col" class="py-3 px-4" x-text="t('reviews_submitted')"></th>
+                                        <th scope="col" class="py-3 px-4"></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <template x-for="item in quizReviews" :key="item.attemptId">
+                                        <tr class="border-b border-neutral-100 dark:border-neutral-800/60 last:border-0">
+                                            <td class="py-3 px-4 font-semibold text-neutral-900 dark:text-white" x-text="item.studentFullName"></td>
+                                            <td class="py-3 px-4">
+                                                <div class="font-semibold text-neutral-800 dark:text-neutral-200" x-text="item.quizTitle"></div>
+                                                <div class="text-[10.5px] text-neutral-500" x-text="item.courseTitle"></div>
+                                            </td>
+                                            <td class="py-3 px-4 text-center font-mono">
+                                                <span x-text="item.openAnswersCount"></span>
+                                                <span x-show="item.hasAiSuggestion" class="ml-1 px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 text-[9px] font-bold">AI</span>
+                                            </td>
+                                            <td class="py-3 px-4 font-mono text-neutral-500" x-text="formatDateBaku(item.submittedAtUtc)"></td>
+                                            <td class="py-3 px-4 text-right">
+                                                <button type="button" @click="openQuizReview(item)" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px] cursor-pointer" x-text="t('reviews_open')"></button>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="flex items-center justify-between px-4 py-3 border-t border-neutral-100 dark:border-neutral-800 text-xs">
+                            <span class="font-mono text-neutral-500" x-text="quizReviewPage + ' / ' + quizReviewTotalPages + ' · ' + quizReviewTotal"></span>
+                            <div class="flex gap-2">
+                                <button type="button" :disabled="quizReviewPage <= 1" @click="loadQuizReviews(quizReviewPage - 1)" class="px-3 py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 disabled:opacity-40 cursor-pointer" x-text="t('reviews_prev')"></button>
+                                <button type="button" :disabled="quizReviewPage >= quizReviewTotalPages" @click="loadQuizReviews(quizReviewPage + 1)" class="px-3 py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 disabled:opacity-40 cursor-pointer" x-text="t('reviews_next')"></button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Qiymətləndirmə paneli -->
+                    <template x-if="activeQuizReview">
+                        <div class="bg-white border border-emerald-300 dark:bg-[#161618] dark:border-emerald-800 rounded-2xl p-5 shadow-xs space-y-4">
+                            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 dark:border-neutral-800 pb-3">
+                                <div>
+                                    <h3 class="text-sm font-bold text-neutral-900 dark:text-white" x-text="activeQuizReview.quizTitle + ' — ' + activeQuizReview.studentFullName"></h3>
+                                    <p class="text-[11px] text-neutral-500" x-text="activeQuizReview.courseTitle + ' · ' + t('lbl_passing_score_prefix') + ' ' + activeQuizReview.passingScorePercentage + '%'"></p>
+                                </div>
+                                <button type="button" @click="activeQuizReview = null" class="text-xs text-neutral-500 hover:text-neutral-800 dark:hover:text-white cursor-pointer" x-text="t('title_close')"></button>
+                            </div>
+                            <template x-for="ans in activeQuizReview.answers.filter(a => a.needsReview)" :key="ans.questionId">
+                                <div class="p-4 rounded-xl bg-neutral-50 dark:bg-[#111113] border border-neutral-200 dark:border-neutral-800 space-y-2 text-xs">
+                                    <div class="font-semibold text-neutral-900 dark:text-white" x-text="ans.questionText"></div>
+                                    <div x-show="ans.sampleAnswer" class="text-[11px] text-neutral-500"><span class="font-bold" x-text="t('lbl_sample_answer') + ': '"></span><span x-text="ans.sampleAnswer"></span></div>
+                                    <div x-show="ans.rubric" class="text-[11px] text-neutral-500"><span class="font-bold" x-text="t('lbl_rubric') + ': '"></span><span x-text="ans.rubric"></span></div>
+                                    <div class="p-3 rounded-lg bg-white dark:bg-[#161618] border border-neutral-200 dark:border-neutral-700 whitespace-pre-wrap break-words">
+                                        <div class="text-[10px] font-mono uppercase text-neutral-400 mb-1" x-text="t('reviews_student_answer')"></div>
+                                        <span x-text="ans.textAnswer"></span>
+                                    </div>
+                                    <div x-show="ans.aiSuggestedPoints !== null && ans.aiSuggestedPoints !== undefined" class="p-2.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900 text-indigo-900 dark:text-indigo-200 flex flex-wrap items-center justify-between gap-2">
+                                        <span><strong x-text="t('reviews_ai_suggestion') + ': ' + ans.aiSuggestedPoints + '/' + ans.maxPoints"></strong> <span x-text="ans.aiFeedback || ''"></span></span>
+                                        <button type="button" @click="quizReviewGrades[ans.questionId].points = ans.aiSuggestedPoints; quizReviewGrades[ans.questionId].comment = ans.aiFeedback || ''" class="px-2 py-1 rounded bg-indigo-600 hover:bg-indigo-700 text-white text-[10.5px] font-semibold cursor-pointer" x-text="t('reviews_use_ai')"></button>
+                                    </div>
+                                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 items-start">
+                                        <label class="sm:col-span-1 space-y-1">
+                                            <span class="text-[10.5px] font-mono text-neutral-500" x-text="t('reviews_points') + ' (0–' + ans.maxPoints + ')'"></span>
+                                            <input type="number" min="0" :max="ans.maxPoints" x-model.number="quizReviewGrades[ans.questionId].points" class="w-full px-2 py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#161618] font-mono text-center">
+                                        </label>
+                                        <label class="sm:col-span-3 space-y-1">
+                                            <span class="text-[10.5px] font-mono text-neutral-500" x-text="t('reviews_comment')"></span>
+                                            <textarea rows="2" maxlength="2000" x-model="quizReviewGrades[ans.questionId].comment" class="w-full px-2 py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#161618]"></textarea>
+                                        </label>
+                                    </div>
+                                </div>
+                            </template>
+                            <div class="flex justify-end">
+                                <button type="button" @click="submitQuizReview()" :disabled="quizReviewSaving" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-xs cursor-pointer" x-text="quizReviewSaving ? t('lbl_loading') : t('reviews_save')"></button>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+
                 <div x-show="teacherTab === 'quizzes'" class="space-y-6">
                     <!-- Üst Başlıq & Alt-Tab Keçidi -->
                     <div class="bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-2xl p-5 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -3709,7 +3663,7 @@
                                 <button @click="playerTab = 'notes'" :class="playerTab === 'notes' ? 'text-blue-600 border-b-2 border-blue-600 dark:text-blue-400 dark:border-blue-500 font-bold' : 'text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white'" class="px-3 py-1.5 text-xs transition cursor-pointer">
                                     <span x-text="t('tab_notes')">Ağıllı Zaman Qeydləri</span>
                                 </button>
-                                <button @click="playerTab = 'ai'" :class="playerTab === 'ai' ? 'text-blue-600 border-b-2 border-blue-600 dark:text-blue-400 dark:border-blue-500 font-bold' : 'text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white'" class="px-3 py-1.5 text-xs transition cursor-pointer">
+                                <button x-show="!quizSessionActive" @click="playerTab = 'ai'" :class="playerTab === 'ai' ? 'text-blue-600 border-b-2 border-blue-600 dark:text-blue-400 dark:border-blue-500 font-bold' : 'text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white'" class="px-3 py-1.5 text-xs transition cursor-pointer">
                                     <span x-text="t('tab_ai')">Gemini AI Mentor</span>
                                 </button>
                                 <button @click="playerTab = 'quiz'" :class="playerTab === 'quiz' ? 'text-blue-600 border-b-2 border-blue-600 dark:text-blue-400 dark:border-blue-500 font-bold' : 'text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white'" class="px-3 py-1.5 text-xs transition cursor-pointer">
@@ -3808,7 +3762,7 @@
                             </div>
 
                             <!-- Tab 2: Gemini AI Mentor Grounded Chat -->
-                            <div x-show="playerTab === 'ai'" class="space-y-4">
+                            <div x-show="playerTab === 'ai' && !quizSessionActive" class="space-y-4">
                                 <div class="bg-neutral-50 border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-xl p-4 max-h-64 overflow-y-auto space-y-3">
                                     <div class="flex gap-2.5">
                                         <div class="w-6 h-6 rounded-lg bg-blue-50 border border-blue-200 text-blue-700 dark:bg-blue-500/20 dark:border-blue-500/30 dark:text-blue-400 flex items-center justify-center text-[10px] font-mono font-bold shrink-0">AI</div>
@@ -3862,11 +3816,11 @@
                                                     <tr class="border-b border-neutral-100 dark:border-neutral-800/60 last:border-0">
                                                         <td class="py-1.5 font-mono" x-text="'#' + a.attemptNumber"></td>
                                                         <td class="py-1.5 font-mono text-neutral-500" x-text="formatDateBaku(a.completedAtUtc)"></td>
-                                                        <td class="py-1.5 text-right font-mono font-bold" x-text="Number(a.scorePercentage).toFixed(1) + '%'"></td>
+                                                        <td class="py-1.5 text-right font-mono font-bold" x-text="a.status === 4 ? '—' : Number(a.scorePercentage).toFixed(1) + '%'"></td>
                                                         <td class="py-1.5 text-right">
                                                             <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold"
-                                                                  :class="a.isPassed ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300' : 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'"
-                                                                  x-text="a.isPassed ? t('cg_status_passed') : t('cg_status_failed')"></span>
+                                                                  :class="a.status === 4 ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300' : a.isPassed ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300' : 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'"
+                                                                  x-text="a.status === 4 ? t('quiz_pending_review_title') : (a.isPassed ? t('cg_status_passed') : t('cg_status_failed'))"></span>
                                                         </td>
                                                     </tr>
                                                 </template>
@@ -3880,7 +3834,7 @@
                                             <h3 class="font-bold text-sm text-neutral-900 dark:text-white" x-text="t('quiz_title')">Bilik Yoxlama Sınağı</h3>
                                             <p class="text-xs text-neutral-500 dark:text-neutral-400" x-text="t('quiz_subtitle')">Sokratik ipucu köməyi ilə biliyinizi möhkəmləndirin.</p>
                                         </div>
-                                        <button @click="getSocraticHint()" class="px-3 py-1.5 rounded-xl bg-amber-50 text-amber-700 border border-amber-300 hover:bg-amber-100 dark:bg-amber-500/20 dark:hover:bg-amber-500/30 dark:text-amber-300 dark:border-amber-500/40 font-semibold text-xs flex items-center gap-1.5 transition cursor-pointer">
+                                        <button x-show="!isStudent" @click="getSocraticHint()" class="px-3 py-1.5 rounded-xl bg-amber-50 text-amber-700 border border-amber-300 hover:bg-amber-100 dark:bg-amber-500/20 dark:hover:bg-amber-500/30 dark:text-amber-300 dark:border-amber-500/40 font-semibold text-xs flex items-center gap-1.5 transition cursor-pointer">
                                             <span class="inline-flex" aria-hidden="true"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-lightbulb"></use></svg></span>
                                             <span x-text="t('btn_socratic_hint')">Sokratik İpucu Al</span>
                                         </button>
@@ -3909,14 +3863,15 @@
 
                                             <!-- İMTAHAN NƏTİCƏSİ BANNERİ (Təqdim edildikdən sonra) -->
                                             <template x-if="quizResult">
-                                                <div class="p-4 rounded-xl border text-xs space-y-3" :class="quizResult.isPassed ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800/80 text-emerald-900 dark:text-emerald-200' : 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800/80 text-rose-900 dark:text-rose-200'">
+                                                <div class="p-4 rounded-xl border text-xs space-y-3" :class="quizResult.status === 4 ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800/80 text-amber-900 dark:text-amber-200' : quizResult.isPassed ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800/80 text-emerald-900 dark:text-emerald-200' : 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800/80 text-rose-900 dark:text-rose-200'">
                                                     <div class="flex items-center justify-between">
                                                         <div class="font-bold text-sm flex items-center gap-1.5">
                                                             <span class="inline-flex" aria-hidden="true"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use :href="'#icon-' + (quizResult.isPassed ? 'award' : 'alert')"></use></svg></span>
-                                                            <span x-text="quizResult.isPassed ? 'Testi uğurla keçdiniz (+20 XP)' : 'Keçid balını toplaya bilmədiniz'"></span>
+                                                            <span x-text="quizResult.status === 4 ? t('quiz_pending_review_title') : (quizResult.isPassed ? 'Testi uğurla keçdiniz (+20 XP)' : 'Keçid balını toplaya bilmədiniz')"></span>
                                                         </div>
                                                         <div class="font-mono font-extrabold text-sm" x-text="quizResult.scorePercentage + '%'"></div>
                                                     </div>
+                                                    <p x-show="quizResult.status === 4" role="status" class="text-[11px] font-semibold text-amber-700 dark:text-amber-300" x-text="t('quiz_pending_review_msg')"></p>
                                                     <div class="grid grid-cols-3 gap-2 text-[11px] font-mono text-center pt-1 border-t border-emerald-200/50 dark:border-emerald-800/50">
                                                         <div><span x-text="t('lbl_score_earned')">Toplanan bal:</span> <strong x-text="quizResult.earnedPoints + '/' + quizResult.totalPoints"></strong></div>
                                                         <div><span x-text="t('lbl_correct_answers')">Düzgün cavab:</span> <strong x-text="quizResult.correctAnswers + '/' + quizResult.totalQuestions"></strong></div>
@@ -3939,13 +3894,20 @@
                                                             </div>
                                                             <div class="flex items-center gap-2">
                                                                 <!-- Tək cavablı / Çox cavablı etiketi -->
-                                                                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded" :class="q.isMultipleChoice ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' : 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300'" x-text="q.isMultipleChoice ? 'Çox cavablı' : 'Tək cavablı'"></span>
+                                                                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded" :class="q.isMultipleChoice ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' : 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300'" x-text="q.type === 3 ? t('lbl_open_text') : (q.isMultipleChoice ? t('lbl_multiple_choice') : t('lbl_single_choice'))"></span>
                                                                 <span class="text-[10px] font-mono text-neutral-400" x-text="q.points + ' ' + t('lbl_points_unit')"></span>
                                                             </div>
                                                         </div>
 
+                                                        <!-- Açıq sual: mətn cavabı -->
+                                                        <template x-if="q.type === 3">
+                                                            <div class="pt-1 space-y-1">
+                                                                <textarea x-model="quizAnswers[q.id]" rows="4" maxlength="4000" :aria-label="q.text" :placeholder="t('ph_open_answer')" class="w-full px-3 py-2 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#161618] text-xs text-neutral-900 dark:text-white focus:outline-none focus:border-blue-500"></textarea>
+                                                                <div class="text-[10px] text-neutral-400 text-right font-mono" x-text="((quizAnswers[q.id] || '').length) + '/4000'"></div>
+                                                            </div>
+                                                        </template>
                                                         <!-- Cavab Variantları -->
-                                                        <div class="space-y-2 pt-1">
+                                                        <div x-show="q.type !== 3" class="space-y-2 pt-1">
                                                             <template x-for="(opt, optIdx) in q.options" :key="opt.id">
                                                                 <label @click="toggleStudentQuizOption(q.id, opt.id, q.isMultipleChoice)" class="flex items-center gap-2.5 p-2.5 rounded-lg border text-xs cursor-pointer transition" :class="isQuizOptionSelected(q.id, opt.id, q.isMultipleChoice) ? 'bg-blue-50 border-blue-500 text-blue-900 dark:bg-blue-950/40 dark:border-blue-500 dark:text-blue-200 font-semibold' : 'bg-neutral-50/50 border-neutral-200 hover:bg-neutral-100 dark:bg-[#161618] dark:border-neutral-800 dark:hover:bg-neutral-800/80 text-neutral-800 dark:text-neutral-300'">
                                                                     <!-- Tək cavablı: Radio -->
@@ -5029,7 +4991,8 @@
                 </div>
             </div>
 
-            <button type="submit" :disabled="loginLoading" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-bold text-xs shadow-md transition cursor-pointer" x-text="loginLoading ? t('lbl_loading') : t('btn_login')">
+            <p x-show="loginLockoutSeconds > 0" x-cloak role="status" aria-live="polite" class="text-xs font-semibold text-amber-600 dark:text-amber-400 text-center" x-text="t('login_retry_in').replace('{0}', String(loginLockoutSeconds))"></p>
+            <button type="submit" :disabled="loginLoading || loginLockoutSeconds > 0" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-bold text-xs shadow-md transition cursor-pointer" x-text="loginLoading ? t('lbl_loading') : t('btn_login')">
                 Daxil Ol
             </button>
 
@@ -5368,6 +5331,9 @@
                                         <button type="button" @click="setQuestionType(q, 'multiple')" :class="q.type === 'multiple' ? 'bg-white text-emerald-700 shadow-xs dark:bg-neutral-900 dark:text-emerald-400' : 'text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white'" class="px-2.5 py-1 rounded-md transition cursor-pointer flex items-center gap-1">
                                             <span x-text="t('lbl_multiple_choice')">Çox cavablı</span>
                                         </button>
+                                        <button type="button" @click="setQuestionType(q, 'open')" :class="q.type === 'open' ? 'bg-white text-emerald-700 shadow-xs dark:bg-neutral-900 dark:text-emerald-400' : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'" class="px-2.5 py-1 rounded-md transition cursor-pointer">
+                                            <span x-text="t('lbl_open_text')">Açıq sual</span>
+                                        </button>
                                     </div>
                                 </div>
                                 <div class="flex items-center gap-2">
@@ -5380,7 +5346,7 @@
                             <input type="text" x-model="q.text" :placeholder="t('ph_question_text')" class="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#161618] text-xs font-semibold focus:outline-none focus:border-emerald-500">
                             
                             <!-- Variantlar -->
-                            <div class="space-y-2 pt-1">
+                            <div x-show="q.type !== 'open'" class="space-y-2 pt-1">
                                 <div class="flex items-center justify-between">
                                     <span class="text-[11px] font-mono" :class="q.type === 'multiple' ? 'text-emerald-600 dark:text-emerald-400 font-bold' : 'text-neutral-400'">
                                         <span x-show="q.type !== 'multiple'" x-text="t('lbl_options_single_hint')">Cavab Variantları (Düzgün 1 cavabı radio ilə seçin):</span>
@@ -5405,6 +5371,14 @@
                                         <button type="button" x-show="q.options.length > 2" @click="removeOptionFromQuestion(q, optIndex)" class="text-neutral-400 hover:text-rose-500 px-1 text-xs cursor-pointer" :title="t('btn_delete_option_title')">✕</button>
                                     </div>
                                 </template>
+                            </div>
+                            <!-- Açıq sual: nümunə cavab və rubrika (AI və müəllim qiymətləndirməsi üçün) -->
+                            <div x-show="q.type === 'open'" class="space-y-2 pt-1">
+                                <label class="block text-[11px] font-mono text-neutral-500" x-text="t('lbl_sample_answer')">Nümunə cavab</label>
+                                <textarea x-model="q.sampleAnswer" rows="2" maxlength="4000" class="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#161618] text-xs text-neutral-900 dark:text-white focus:outline-none focus:border-emerald-500"></textarea>
+                                <label class="block text-[11px] font-mono text-neutral-500" x-text="t('lbl_rubric')">Rubrika</label>
+                                <textarea x-model="q.rubric" rows="2" maxlength="4000" :placeholder="t('ph_rubric')" class="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#161618] text-xs text-neutral-900 dark:text-white focus:outline-none focus:border-emerald-500"></textarea>
+                                <p class="text-[10.5px] text-neutral-400" x-text="t('hint_open_question_review')"></p>
                             </div>
                         </div>
                     </template>
@@ -5666,7 +5640,7 @@
     <!-- 4. QLOBAL AI AKADEMİK KÖMƏKÇİ (EKRANIN SOL ALT KÜNCÜNDƏ VİDCET) -->
     <!-- ========================================================= -->
     <!-- AI Söhbət Pəncərəsi (Açıldıqda) -->
-    <div x-show="globalAiOpen" x-cloak
+    <div x-show="globalAiOpen && !quizSessionActive" x-cloak
          x-transition:enter="transition ease-out duration-300"
          x-transition:enter-start="opacity-0 translate-y-4 scale-95"
          x-transition:enter-end="opacity-100 translate-y-0 scale-100"
@@ -5770,7 +5744,7 @@
 
     <!-- EKRANIN SOL ALT KÜNCÜNDƏKİ AI DÜYMƏSİ -->
     <div class="fixed bottom-5 left-4 sm:left-6 z-40">
-        <button type="button" @click="globalAiOpen = !globalAiOpen" :class="globalAiOpen ? 'ring-2 ring-blue-500 shadow-blue-500/30' : ''" class="relative group flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white font-bold text-xs shadow-xl transition-all duration-300 transform hover:-translate-y-0.5 cursor-pointer">
+        <button type="button" x-show="!quizSessionActive" @click="globalAiOpen = !globalAiOpen" :class="globalAiOpen ? 'ring-2 ring-blue-500 shadow-blue-500/30' : ''" class="relative group flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white font-bold text-xs shadow-xl transition-all duration-300 transform hover:-translate-y-0.5 cursor-pointer">
             <span class="absolute -top-1 -right-1 flex h-3 w-3">
                 <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                 <span class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
@@ -5982,6 +5956,8 @@
                 confirmCancelLiveSessionId: null,
                 loginError: '',
                 loginLoading: false,
+                loginLockoutSeconds: 0,
+                loginLockoutTimer: null,
                 _refreshPromise: null,
                 themePreference: localStorage.getItem('pragma-theme') || 'system',
                 prefSaving: false,
@@ -6015,6 +5991,9 @@
 
                 // Global Floating AI Mentor
                 globalAiOpen: false,
+                adminPanelUrl: '',
+                quizSessionActive: false,
+                quizSessionTimer: null,
                 globalAiQuestion: '',
                 globalAiLoading: false,
                 globalAiMessages: [
@@ -6026,10 +6005,7 @@
                 ],
 
                 // Admin Management Data
-                adminCourses: [],
                 adminCategories: [],
-                newCategoryName: '',
-                newCategoryDesc: '',
                 adminLoading: false,
 
                 // Instructor Management Data
@@ -6060,7 +6036,15 @@
                 teacherStudents: [],
                 teacherQuizzes: [],
                 teacherLoading: false,
-                teacherTab: 'students', // 'students', 'quizzes', 'groups'
+                teacherTab: 'students', // 'students', 'quizzes', 'groups', 'reviews'
+                quizReviews: [],
+                quizReviewTotal: 0,
+                quizReviewPage: 1,
+                quizReviewTotalPages: 1,
+                quizReviewLoading: false,
+                activeQuizReview: null,
+                quizReviewGrades: {},
+                quizReviewSaving: false,
                 showGradeModal: false,
                 selectedStudentForGrade: null,
                 teacherDeadlineDate: '',
@@ -6660,7 +6644,7 @@
                         "pro_contact_admin": "Pro üzvlük üçün platforma administratoru ilə əlaqə saxlayın.",
                         "progress_label": "Tərəqqi",
                         "quiz_none_for_lesson": "Bu dərs üçün hələlik sınaq testi təyin edilməyib.",
-                        "quiz_subtitle": "Sokratik ipucu köməyi ilə biliyinizi möhkəmləndirin.",
+                        "quiz_subtitle": "Biliyinizi yoxlayın. Test zamanı AI köməkçisi bağlıdır.",
                         "quiz_title": "Bilik Yoxlama Sınağı",
                         "register_subtitle": "Yeni tələbə hesabı yaradın.",
                         "register_title": "Pragma LMS Qeydiyyat",
@@ -6687,7 +6671,42 @@
                         "tab_note_feedback": "Tələbəyə Şərh",
                         "tab_note_private": "Daxili Qeyd",
                         "tab_notes": "Ağıllı Zaman Qeydləri",
-                        "tab_quiz": "Test & Sokratik İpucu",
+                        "tab_quiz": "Test",
+                        "login_attempts_left": "Email və ya şifrə yanlışdır. Qalan cəhd sayı: {0}.",
+                        "login_locked_wait": "3 dəfə yanlış şifrə daxil edildi. {0} saniyə gözləyin.",
+                        "login_retry_in": "Yenidən cəhd: {0} san",
+                        "badge_pending_approval": "Təsdiq gözləyir",
+                        "badge_rejected": "Rədd edilib",
+                        "admin_course_published": "Kurs dərc edildi.",
+                        "admin_course_unpublished": "Kurs qaralamaya qaytarıldı.",
+                        "lbl_open_text": "Açıq sual",
+                        "lbl_sample_answer": "Nümunə cavab",
+                        "lbl_rubric": "Rubrika",
+                        "ph_rubric": "Məs: 5 bal — anlayışın tərifi, 5 bal — nümunə",
+                        "hint_open_question_review": "Cohort kurslarında AI bal təklif edir, müəllim təsdiqləyir. SelfPaced kurslarda AI avtomatik qiymətləndirir.",
+                        "msg_open_question_sample_req": "{0}-ci açıq sual üçün nümunə cavab və ya rubrika daxil edin.",
+                        "quiz_pending_review_title": "Cavablarınız yoxlanılır",
+                        "quiz_pending_review_msg": "Açıq sualların cavabı müəllim (və ya AI) tərəfindən qiymətləndiriləndən sonra nəticə, XP və növbəti dərs açılacaq.",
+                        "ph_open_answer": "Cavabınızı yazın...",
+                        "nav_teacher_reviews": "Yoxlanmalı cavablar",
+                        "teacher_badge_reviews": "AÇIQ CAVABLAR",
+                        "teacher_title_reviews": "Yoxlanmalı cavablar",
+                        "teacher_subtitle_reviews": "Tələbələrin açıq suallara yazdığı cavabları qiymətləndirin. AI təklifini qəbul edə və ya öz balınızı verə bilərsiniz.",
+                        "quiz_reviews_empty": "Yoxlanmalı cavab yoxdur.",
+                        "reviews_student": "Tələbə",
+                        "reviews_quiz": "Test",
+                        "reviews_open_count": "Açıq cavab",
+                        "reviews_submitted": "Təhvil vaxtı",
+                        "reviews_open": "Yoxla",
+                        "reviews_prev": "Əvvəlki",
+                        "reviews_next": "Növbəti",
+                        "reviews_student_answer": "Tələbənin cavabı",
+                        "reviews_ai_suggestion": "AI təklifi",
+                        "reviews_use_ai": "AI təklifini qəbul et",
+                        "reviews_points": "Bal",
+                        "reviews_comment": "Şərh",
+                        "reviews_save": "Qiyməti təsdiqlə",
+                        "reviews_saved": "Qiymətləndirildi: {0}%",
                         "tab_quiz_assignments": "Təyin Edilmiş Testlər (Assignments)",
                         "tab_quiz_templates": "Quiz Şablonlarım (Sual Bankı)",
                         "teacher_assignments_sub": "Qruplara və tələbələrə təyin edilmiş aktiv və keçmiş imtahanlar.",
@@ -7478,7 +7497,7 @@
                         "pro_contact_admin": "Contact your platform administrator to activate Pro membership.",
                         "progress_label": "Progress",
                         "quiz_none_for_lesson": "No quiz has been assigned for this lesson yet.",
-                        "quiz_subtitle": "Reinforce your knowledge with Socratic AI hints.",
+                        "quiz_subtitle": "Check your knowledge. The AI assistant is disabled during the test.",
                         "quiz_title": "Knowledge Check Quiz",
                         "register_subtitle": "Create a new student account.",
                         "register_title": "Pragma LMS Registration",
@@ -7505,7 +7524,42 @@
                         "tab_note_feedback": "Student Feedback",
                         "tab_note_private": "Private Note",
                         "tab_notes": "Smart Timestamp Notes",
-                        "tab_quiz": "Quiz & Socratic Hint",
+                        "tab_quiz": "Test",
+                        "login_attempts_left": "Invalid email or password. Attempts left: {0}.",
+                        "login_locked_wait": "Too many failed attempts. Please wait {0} seconds.",
+                        "login_retry_in": "Try again in {0}s",
+                        "badge_pending_approval": "Pending approval",
+                        "badge_rejected": "Rejected",
+                        "admin_course_published": "Course published.",
+                        "admin_course_unpublished": "Course moved to draft.",
+                        "lbl_open_text": "Open question",
+                        "lbl_sample_answer": "Sample answer",
+                        "lbl_rubric": "Rubric",
+                        "ph_rubric": "E.g. 5 pts — definition, 5 pts — example",
+                        "hint_open_question_review": "In cohort courses AI suggests a score and the teacher confirms. In self-paced courses AI grades automatically.",
+                        "msg_open_question_sample_req": "Enter a sample answer or rubric for open question {0}.",
+                        "quiz_pending_review_title": "Your answers are being reviewed",
+                        "quiz_pending_review_msg": "The result, XP and next lesson unlock after the open answers are graded by the teacher (or AI).",
+                        "ph_open_answer": "Write your answer...",
+                        "nav_teacher_reviews": "Answers to review",
+                        "teacher_badge_reviews": "OPEN ANSWERS",
+                        "teacher_title_reviews": "Answers to review",
+                        "teacher_subtitle_reviews": "Grade students' open-question answers. Accept the AI suggestion or give your own score.",
+                        "quiz_reviews_empty": "Nothing to review.",
+                        "reviews_student": "Student",
+                        "reviews_quiz": "Quiz",
+                        "reviews_open_count": "Open answers",
+                        "reviews_submitted": "Submitted",
+                        "reviews_open": "Review",
+                        "reviews_prev": "Previous",
+                        "reviews_next": "Next",
+                        "reviews_student_answer": "Student answer",
+                        "reviews_ai_suggestion": "AI suggestion",
+                        "reviews_use_ai": "Accept AI suggestion",
+                        "reviews_points": "Points",
+                        "reviews_comment": "Comment",
+                        "reviews_save": "Confirm grade",
+                        "reviews_saved": "Graded: {0}%",
                         "tab_quiz_assignments": "Quiz Assignments (Publishing)",
                         "tab_quiz_templates": "Quiz Templates (Question Bank)",
                         "teacher_assignments_sub": "Active and archived exams assigned to cohorts and students.",
@@ -8296,7 +8350,7 @@
                         "pro_contact_admin": "Свяжитесь с администратором платформы для активации подписки Pro.",
                         "progress_label": "Прогресс",
                         "quiz_none_for_lesson": "Для этого урока тест пока не назначен.",
-                        "quiz_subtitle": "Закрепите материал с помощью наводящих подсказок Сократа.",
+                        "quiz_subtitle": "Проверьте свои знания. Во время теста AI-помощник отключён.",
                         "quiz_title": "Проверка знаний",
                         "register_subtitle": "Создайте новую учетную запись студента.",
                         "register_title": "Регистрация в Pragma LMS",
@@ -8323,7 +8377,42 @@
                         "tab_note_feedback": "Отзыв студенту",
                         "tab_note_private": "Личная заметка",
                         "tab_notes": "Умные временные заметки",
-                        "tab_quiz": "Тест и подсказка Сократа",
+                        "tab_quiz": "Тест",
+                        "login_attempts_left": "Неверный email или пароль. Осталось попыток: {0}.",
+                        "login_locked_wait": "Слишком много неудачных попыток. Подождите {0} секунд.",
+                        "login_retry_in": "Повторить через {0} сек",
+                        "badge_pending_approval": "Ожидает одобрения",
+                        "badge_rejected": "Отклонён",
+                        "admin_course_published": "Курс опубликован.",
+                        "admin_course_unpublished": "Курс переведён в черновик.",
+                        "lbl_open_text": "Открытый вопрос",
+                        "lbl_sample_answer": "Образец ответа",
+                        "lbl_rubric": "Рубрика",
+                        "ph_rubric": "Напр.: 5 баллов — определение, 5 баллов — пример",
+                        "hint_open_question_review": "В когортных курсах AI предлагает балл, преподаватель подтверждает. В самостоятельных курсах AI оценивает автоматически.",
+                        "msg_open_question_sample_req": "Укажите образец ответа или рубрику для открытого вопроса {0}.",
+                        "quiz_pending_review_title": "Ваши ответы проверяются",
+                        "quiz_pending_review_msg": "Результат, XP и следующий урок откроются после проверки открытых ответов преподавателем (или AI).",
+                        "ph_open_answer": "Напишите ваш ответ...",
+                        "nav_teacher_reviews": "Ответы на проверку",
+                        "teacher_badge_reviews": "ОТКРЫТЫЕ ОТВЕТЫ",
+                        "teacher_title_reviews": "Ответы на проверку",
+                        "teacher_subtitle_reviews": "Оцените ответы студентов на открытые вопросы. Примите предложение AI или поставьте свой балл.",
+                        "quiz_reviews_empty": "Нет ответов на проверку.",
+                        "reviews_student": "Студент",
+                        "reviews_quiz": "Тест",
+                        "reviews_open_count": "Открытые ответы",
+                        "reviews_submitted": "Отправлено",
+                        "reviews_open": "Проверить",
+                        "reviews_prev": "Назад",
+                        "reviews_next": "Далее",
+                        "reviews_student_answer": "Ответ студента",
+                        "reviews_ai_suggestion": "Предложение AI",
+                        "reviews_use_ai": "Принять предложение AI",
+                        "reviews_points": "Баллы",
+                        "reviews_comment": "Комментарий",
+                        "reviews_save": "Подтвердить оценку",
+                        "reviews_saved": "Оценено: {0}%",
                         "tab_quiz_assignments": "Назначенные квизы (Assignments)",
                         "tab_quiz_templates": "Шаблоны квизов (Банк вопросов)",
                         "teacher_assignments_sub": "Активные и завершенные тесты, назначенные группам и студентам.",
@@ -9097,11 +9186,6 @@
                         // Instructor kabineti
                         if (this.isInstructor) {
                             await this.loadInstructorData();
-                        }
-                        // Admin kabineti
-                        if (this.isAdmin) {
-                            await this.loadAdminCategories();
-                            await this.loadAdminCourses();
                         }
                     }
                 },
@@ -10209,6 +10293,7 @@
                             this.isDevelopment = !!cfg.isDevelopment;
                             this.showDevHelpers = !!cfg.isDevelopment;
                             this.allowDemoUpgrade = !!cfg.allowDemoUpgrade;
+                            this.adminPanelUrl = cfg.adminPanelUrl || '';
                         }
                     } catch { }
                     const savedTheme = localStorage.getItem('pragma-theme');
@@ -10232,6 +10317,8 @@
                     document.cookie = `pragma-lang=${this.currentLang}; path=/; max-age=31536000`;
 
                     // Hash dinləyicisi (deep link / bookmark üçün)
+                    this.$watch('playerTab', (tab) => { if (tab === 'quiz') this.beginLessonQuizSession(); });
+                    this.$watch('token', () => this.refreshQuizSession());
                     window.addEventListener('hashchange', () => {
                         this.handleHashChange();
                     });
@@ -10264,6 +10351,10 @@
                         await this.loadAccountProfile();
                         await this.checkSubscriptionStatus();
                         this.startPortalNotificationPolling();
+                        if (this.isAdmin) {
+                            this.redirectAdminToMvcPanel();
+                            return;
+                        }
                         const hashHandled = this.handleHashChange();
                         if (hashHandled && this.activeView === 'profile') {
                             await this.openMyProfile(true);
@@ -10280,10 +10371,7 @@
                         } else if (!hashHandled && viewParam === 'profile') {
                             await this.openMyProfile();
                         } else if (!hashHandled) {
-                            if (this.isAdmin) {
-                                this.activeView = (viewParam === 'admin' || !viewParam) ? 'admin' : viewParam;
-                                await this.loadAdminData();
-                            } else if (this.isInstructor) {
+                            if (this.isInstructor) {
                                 this.activeView = 'instructor';
                                 await this.loadInstructorData();
                             } else if (this.isTeacher) {
@@ -10314,6 +10402,19 @@
                 },
 
 
+                startLoginLockout(seconds) {
+                    this.loginLockoutSeconds = Math.max(1, parseInt(seconds, 10) || 30);
+                    if (this.loginLockoutTimer) clearInterval(this.loginLockoutTimer);
+                    this.loginLockoutTimer = setInterval(() => {
+                        this.loginLockoutSeconds--;
+                        if (this.loginLockoutSeconds <= 0) {
+                            clearInterval(this.loginLockoutTimer);
+                            this.loginLockoutTimer = null;
+                            this.loginError = '';
+                        }
+                    }, 1000);
+                },
+
                 async login() {
                     this.loginError = '';
                     this.loginLoading = true;
@@ -10328,7 +10429,12 @@
                         });
                         if (!res.ok) {
                             const err = await res.json().catch(() => ({}));
-                            const msg = this.extractProblemMessage(err, this.t('err_login_failed') || 'Email və ya şifrə yanlışdır.');
+                            if (res.status === 429 && err.retryAfterSeconds) this.startLoginLockout(err.retryAfterSeconds);
+                            const msg = res.status === 429 && err.retryAfterSeconds
+                                ? this.t('login_locked_wait').replace('{0}', String(this.loginLockoutSeconds))
+                                : (typeof err.remainingAttempts === 'number'
+                                    ? this.t('login_attempts_left').replace('{0}', String(err.remainingAttempts))
+                                    : this.extractProblemMessage(err, this.t('err_login_failed') || 'Email və ya şifrə yanlışdır.'));
                             this.loginError = msg;
                             this.showToast(msg, 'error');
                             return;
@@ -10376,8 +10482,8 @@
                         }
 
                         if (this.isAdmin) {
-                            this.activeView = 'admin';
-                            await this.loadAdminData();
+                            this.redirectAdminToMvcPanel();
+                            return;
                         } else if (this.isInstructor) {
                             this.activeView = 'instructor';
                             await this.loadInstructorData();
@@ -10611,7 +10717,7 @@
                         console.error('Subscription status xətası:', e);
                     }
                     if (this.isStudent) {
-                        await Promise.all([this.loadEnrollmentLimits(), this.loadAiQuota()]);
+                        await Promise.all([this.loadEnrollmentLimits(), this.loadAiQuota(), this.refreshQuizSession()]);
                     }
                 },
 
@@ -11582,9 +11688,12 @@
                         if (res.ok) {
                             this.lessonQuiz = await res.json();
                             this.loadQuizHistory(this.lessonQuiz && this.lessonQuiz.id);
+                            if (this.playerTab === 'quiz') this.beginLessonQuizSession();
                             if (this.lessonQuiz && this.lessonQuiz.questions) {
                                 this.lessonQuiz.questions.forEach(q => {
-                                    if (q.isMultipleChoice) {
+                                    if (q.type === 3) {
+                                        this.quizAnswers[q.id] = '';
+                                    } else if (q.isMultipleChoice) {
                                         this.quizAnswers[q.id] = [];
                                     } else {
                                         this.quizAnswers[q.id] = null;
@@ -11626,6 +11735,9 @@
                     try {
                         const answers = this.lessonQuiz.questions.map(q => {
                             const val = this.quizAnswers[q.id];
+                            if (q.type === 3) {
+                                return { questionId: q.id, selectedOptionId: null, selectedOptionIds: [], textAnswer: (val || '').trim() };
+                            }
                             if (q.isMultipleChoice) {
                                 return {
                                     questionId: q.id,
@@ -11653,6 +11765,7 @@
                         if (res.ok) {
                             this.quizResult = await res.json();
                             this.loadQuizHistory(this.lessonQuiz && this.lessonQuiz.id);
+                            this.refreshQuizSession();
                             if (this.quizResult.isPassed) {
                                 await this.loadGamificationStats();
                                 const lockedBefore = (this.activeCourse?.modules || []).flatMap(m => m.lessons || []).filter(l => l.isLocked).length;
@@ -11675,10 +11788,13 @@
                 },
 
                 resetStudentQuiz() {
+                    this.$nextTick(() => this.beginLessonQuizSession());
                     this.quizResult = null;
                     if (this.lessonQuiz && this.lessonQuiz.questions) {
                         this.lessonQuiz.questions.forEach(q => {
-                            if (q.isMultipleChoice) {
+                            if (q.type === 3) {
+                                this.quizAnswers[q.id] = '';
+                            } else if (q.isMultipleChoice) {
                                 this.quizAnswers[q.id] = [];
                             } else {
                                 this.quizAnswers[q.id] = null;
@@ -11808,12 +11924,9 @@
                     this.aiLoading = true;
 
                     try {
-                        const res = await fetch(`/api/lessons/${this.activeLesson.id}/ai-ask`, {
+                        const res = await this.apiFetch(`/api/lessons/${this.activeLesson.id}/ai-ask`, {
                             method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'Authorization': `Bearer ${this.token}`
-                            },
+                            headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({ question: q })
                         });
                         if (res.ok) {
@@ -11847,12 +11960,9 @@
                     });
 
                     try {
-                        const headers = { 'Content-Type': 'application/json' };
-                        if (this.token) headers['Authorization'] = `Bearer ${this.token}`;
-
-                        const res = await fetch('/api/ai/ask', {
+                        const res = await this.apiFetch('/api/ai/ask', {
                             method: 'POST',
-                            headers: headers,
+                            headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({ question: q })
                         });
 
@@ -11893,6 +12003,41 @@
                             text: "Söhbət tarixçəsi təmizləndi. Kurslar, dərs cədvəli, QB limitləri, qiymətləndirmə və sertifikatlar barədə yeni sualınızı buyura bilərsiniz!"
                         }
                     ];
+                },
+
+                setQuizSession(session) {
+                    if (this.quizSessionTimer) {
+                        clearTimeout(this.quizSessionTimer);
+                        this.quizSessionTimer = null;
+                    }
+                    const raw = session && session.expiresAtUtc ? String(session.expiresAtUtc) : '';
+                    const expiresMs = raw ? new Date(/Z$|[+-]\d\d:\d\d$/.test(raw) ? raw : raw + 'Z').getTime() - Date.now() : 0;
+                    this.quizSessionActive = !!session && expiresMs > 0;
+                    if (!this.quizSessionActive) return;
+                    this.globalAiOpen = false;
+                    if (this.playerTab === 'ai') this.playerTab = 'quiz';
+                    this.quizSessionTimer = setTimeout(() => this.refreshQuizSession(), Math.min(expiresMs + 1000, 2147000000));
+                },
+
+                async refreshQuizSession() {
+                    if (!this.token || !this.isStudent) {
+                        this.setQuizSession(null);
+                        return;
+                    }
+                    try {
+                        const res = await this.apiFetch('/api/quizzes/session/active');
+                        this.setQuizSession(res.status === 200 ? await res.json() : null);
+                    } catch {
+                        this.setQuizSession(null);
+                    }
+                },
+
+                async beginLessonQuizSession() {
+                    if (!this.lessonQuiz || !this.isStudent || this.quizResult) return;
+                    try {
+                        const res = await this.apiFetch(`/api/quizzes/${this.lessonQuiz.id}/for-taking`);
+                        if (res.ok) await this.refreshQuizSession();
+                    } catch { }
                 },
 
                 async getSocraticHint() {
@@ -12004,132 +12149,6 @@
                 },
 
                 // ADMİN İDARƏETMƏ METODLARI
-                async loadAdminData() {
-                    if (!this.isAdmin) return;
-                    this.adminLoading = true;
-                    try {
-                        await Promise.all([
-                            this.loadAdminCourses(),
-                            this.loadAdminCategories()
-                        ]);
-                    } finally {
-                        this.adminLoading = false;
-                    }
-                },
-
-                async loadAdminCourses() {
-                    this.refreshingAdminCourses = true;
-                    try {
-                        const langParam = `lang=${encodeURIComponent(this.currentLang || 'az')}`;
-                        const res = await fetch(`/api/courses?pageSize=50&includeAllStatuses=true&${langParam}`, {
-                            headers: {
-                                ...(this.token ? { 'Authorization': `Bearer ${this.token}` } : {}),
-                                'Accept-Language': this.currentLang || 'az',
-                                'X-Language': this.currentLang || 'az'
-                            }
-                        });
-                        if (res.ok) {
-                            const data = await res.json();
-                            this.adminCourses = data.items || [];
-                        }
-                        await this.loadCourses();
-                    } catch (e) {
-                        console.error('Admin kurslar yüklənmədi', e);
-                    } finally {
-                        setTimeout(() => { this.refreshingAdminCourses = false; }, 400);
-                    }
-                },
-
-                async loadAdminCategories() {
-                    try {
-                        const res = await fetch(`/api/categories?lang=${encodeURIComponent(this.currentLang || 'az')}`, {
-                            headers: {
-                                'Accept-Language': this.currentLang || 'az',
-                                'X-Language': this.currentLang || 'az'
-                            }
-                        });
-                        if (res.ok) {
-                            this.adminCategories = await res.json();
-                        }
-                    } catch (e) {
-                        console.error('Admin kateqoriyalar yüklənmədi', e);
-                    }
-                },
-
-                async toggleCoursePublish(course) {
-                    if (!this.token) return;
-                    const isCurrentlyPublished = course.status === 1 || course.status === 'Published';
-                    const endpoint = isCurrentlyPublished 
-                        ? `/api/courses/${course.id}/unpublish` 
-                        : `/api/courses/${course.id}/publish`;
-                    
-                    try {
-                        const res = await fetch(endpoint, {
-                            method: 'PUT',
-                            headers: { 'Authorization': `Bearer ${this.token}` }
-                        });
-                        if (res.ok) {
-                            await this.loadAdminCourses();
-                            await this.loadCourses(); // Kataloqu da yeniləyir
-                        } else {
-                            const err = await res.json().catch(() => ({}));
-                            this.showToast(this.extractProblemMessage(err, res.statusText), 'error');
-                        }
-                    } catch (e) {
-                        this.showToast('Əməliyyat yerinə yetirilmədi: ' + e.message, 'error');
-                    }
-                },
-
-                async createNewCategory() {
-                    if (!this.newCategoryName.trim()) {
-                        this.showToast('Kateqoriya adını daxil edin', 'error');
-                        return;
-                    }
-                    try {
-                        const res = await fetch('/api/categories', {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'Authorization': `Bearer ${this.token}`
-                            },
-                            body: JSON.stringify({
-                                name: this.newCategoryName.trim(),
-                                description: this.newCategoryDesc ? this.newCategoryDesc.trim() : null,
-                                iconName: 'folder',
-                                sortOrder: (this.adminCategories.length + 1) * 10
-                            })
-                        });
-                        if (res.ok) {
-                            this.newCategoryName = '';
-                            this.newCategoryDesc = '';
-                            await this.loadAdminCategories();
-                        } else {
-                            const err = await res.text();
-                            this.showToast('Kateqoriya yaradılmadı: ' + err, 'error');
-                        }
-                    } catch (e) {
-                        this.showToast('Xəta: ' + e.message, 'error');
-                    }
-                },
-
-                async deleteAdminCategory(id, name) {
-                    if (!confirm(`'${name}' kateqoriyasını silmək istədiyinizdən əminsiniz?`)) return;
-                    try {
-                        const res = await fetch(`/api/categories/${id}`, {
-                            method: 'DELETE',
-                            headers: { 'Authorization': `Bearer ${this.token}` }
-                        });
-                        if (res.ok) {
-                            await this.loadAdminCategories();
-                        } else {
-                            const err = await res.text();
-                            this.showToast('Kateqoriya silinmədi: ' + err, 'error');
-                        }
-                    } catch (e) {
-                        this.showToast('Xəta: ' + e.message, 'error');
-                    }
-                },
-
                 // ==========================================
                 // INSTRUCTOR İDARƏETMƏ METODLARI
                 // ==========================================
@@ -12173,7 +12192,7 @@
                             const data = await courseRes.json();
                             this.instructorCourses = (data.items || []).map(c => ({
                                 ...c,
-                                isPublished: c.isPublished ?? (c.status === 1 || c.status === 'Published')
+                                isPublished: c.isPublished ?? (c.status === 3 || c.status === 'Published')
                             }));
                             if (this.instructorCourses.length > 0 && !this.selectedInstructorCourseId) {
                                 this.selectedInstructorCourseId = this.instructorCourses[0].id;
@@ -12336,8 +12355,88 @@
                 // ==========================================
                 // MÜƏLLİM (TEACHER) İDARƏETMƏ METODLARI
                 // ==========================================
+                async loadQuizReviews(page = 1) {
+                    if (!this.isTeacher && !this.isAdmin) return;
+                    this.quizReviewLoading = true;
+                    try {
+                        const res = await this.apiFetch(`/api/quiz-reviews/pending?pageNumber=${page}&pageSize=20`);
+                        if (!res.ok) {
+                            const err = await res.json().catch(() => ({}));
+                            this.showToast(this.extractProblemMessage(err, this.t('lbl_generic_error')), 'error');
+                            return;
+                        }
+                        const data = await res.json();
+                        this.quizReviews = data.items || [];
+                        this.quizReviewTotal = data.totalCount || 0;
+                        this.quizReviewPage = data.pageNumber || page;
+                        this.quizReviewTotalPages = Math.max(1, data.totalPages || 1);
+                    } catch {
+                        this.showToast(this.t('lbl_generic_error'), 'error');
+                    } finally {
+                        this.quizReviewLoading = false;
+                    }
+                },
+
+                async openQuizReview(item) {
+                    try {
+                        const res = await this.apiFetch(`/api/quiz-reviews/${item.attemptId}`);
+                        if (!res.ok) {
+                            const err = await res.json().catch(() => ({}));
+                            this.showToast(this.extractProblemMessage(err, this.t('lbl_generic_error')), 'error');
+                            return;
+                        }
+                        const detail = await res.json();
+                        const grades = {};
+                        (detail.answers || []).filter(a => a.needsReview).forEach(a => {
+                            grades[a.questionId] = { points: a.aiSuggestedPoints ?? 0, comment: a.aiFeedback || '' };
+                        });
+                        this.quizReviewGrades = grades;
+                        this.activeQuizReview = detail;
+                    } catch {
+                        this.showToast(this.t('lbl_generic_error'), 'error');
+                    }
+                },
+
+                async submitQuizReview() {
+                    if (!this.activeQuizReview) return;
+                    const answers = Object.entries(this.quizReviewGrades).map(([questionId, g]) => ({
+                        questionId,
+                        points: parseInt(g.points, 10) || 0,
+                        comment: (g.comment || '').trim() || null
+                    }));
+                    this.quizReviewSaving = true;
+                    try {
+                        const res = await this.apiFetch(`/api/quiz-reviews/${this.activeQuizReview.attemptId}/grade`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ answers })
+                        });
+                        if (!res.ok) {
+                            const err = await res.json().catch(() => ({}));
+                            this.showToast(this.extractProblemMessage(err, this.t('lbl_generic_error')), 'error');
+                            return;
+                        }
+                        const result = await res.json();
+                        this.showToast(this.t('reviews_saved').replace('{0}', String(result.scorePercentage)), 'success');
+                        this.activeQuizReview = null;
+                        await this.loadQuizReviews(this.quizReviewPage);
+                    } catch {
+                        this.showToast(this.t('lbl_generic_error'), 'error');
+                    } finally {
+                        this.quizReviewSaving = false;
+                    }
+                },
+
+                redirectAdminToMvcPanel() {
+                    const base = (this.adminPanelUrl || 'http://localhost:5089').replace(/\/+$/, '');
+                    ['pragma-token', 'pragma-refresh-token', 'pragma-user-id', 'pragma-user-email', 'pragma-user-fullname', 'pragma-user-roles', 'pragma-user-avatar', 'pragma-is-pro']
+                        .forEach(k => localStorage.removeItem(k));
+                    ['pragma_token', 'pragma_user_id', 'pragma_user'].forEach(k => sessionStorage.removeItem(k));
+                    window.location.replace(`${base}/Account/Login`);
+                },
+
                 setTeacherSection(section, pushHash = true) {
-                    const validSections = ['students', 'quizzes', 'groups'];
+                    const validSections = ['students', 'quizzes', 'groups', 'reviews'];
                     const resolved = validSections.includes(section) ? section : 'students';
                     this.activeView = 'teacher';
                     this.teacherTab = resolved;
@@ -12346,13 +12445,15 @@
                     const hashMap = {
                         'students': '#teacher-journal',
                         'quizzes': '#teacher-quizzes',
-                        'groups': '#teacher-groups'
+                        'groups': '#teacher-groups',
+                        'reviews': '#teacher-reviews'
                     };
                     const targetHash = hashMap[resolved] || '#teacher-journal';
                     if (pushHash && window.location.hash !== targetHash) {
                         window.location.hash = targetHash;
                     }
                     this.loadTeacherData();
+                    this.loadQuizReviews(resolved === 'reviews' ? 1 : this.quizReviewPage);
                 },
 
                 handleHashChange() {
@@ -12380,6 +12481,11 @@
                             this._pendingAuthHash = rawOriginal;
                             this.activeView = 'catalog';
                             this.showLoginModal = true;
+                            return true;
+                        }
+                        if ((this.isInstructor || this.isAdmin) && !this.isTeacher && !this.isStudent) {
+                            history.replaceState(null, '', this.isAdmin ? window.location.pathname : '#instructor');
+                            this.activeView = this.isAdmin ? 'catalog' : 'instructor';
                             return true;
                         }
                         this.activeView = 'groups';
@@ -12417,6 +12523,10 @@
                         }
                         if (hash === '#teacher-groups') {
                             this.setTeacherSection('groups', false);
+                            return true;
+                        }
+                        if (hash === '#teacher-reviews') {
+                            this.setTeacherSection('reviews', false);
                             return true;
                         }
 
@@ -12466,8 +12576,7 @@
                         '#leaderboard': 'leaderboard',
                         '#my-grades': 'myGrades',
                         '#profile': 'profile',
-                        '#instructor': 'instructor',
-                        '#admin': 'admin'
+                        '#instructor': 'instructor'
                     };
                     if (standardRoutes[hash]) {
                         this.activeView = standardRoutes[hash];
@@ -12813,6 +12922,8 @@
                         text: this.t('ph_question_text') || 'Yeni sual mətni...',
                         type: 'single',
                         points: 10,
+                        sampleAnswer: '',
+                        rubric: '',
                         options: [
                             { text: `${optWord} 1`, isCorrect: true },
                             { text: `${optWord} 2`, isCorrect: false },
@@ -12889,6 +13000,13 @@
                             this.showToast(this.t('msg_quiz_question_text_req').replace('{0}', i + 1), 'error');
                             return;
                         }
+                        if (q.type === 'open') {
+                            if (!(q.sampleAnswer || '').trim() && !(q.rubric || '').trim()) {
+                                this.showToast(this.t('msg_open_question_sample_req').replace('{0}', i + 1), 'error');
+                                return;
+                            }
+                            continue;
+                        }
                         for (let j = 0; j < q.options.length; j++) {
                             if (!q.options[j].text || !q.options[j].text.trim()) {
                                 this.showToast(this.t('msg_quiz_option_text_req').replace('{0}', i + 1).replace('{1}', j + 1), 'error');
@@ -12913,7 +13031,10 @@
                             text: q.text,
                             orderIndex: idx + 1,
                             points: parseInt(q.points) || 10,
-                            options: q.options.map((opt, oIdx) => ({
+                            type: q.type === 'open' ? 3 : (q.type === 'multiple' ? 2 : 1),
+                            sampleAnswer: q.type === 'open' ? ((q.sampleAnswer || '').trim() || null) : null,
+                            rubric: q.type === 'open' ? ((q.rubric || '').trim() || null) : null,
+                            options: q.type === 'open' ? [] : q.options.map((opt, oIdx) => ({
                                 text: opt.text,
                                 isCorrect: !!opt.isCorrect,
                                 orderIndex: oIdx + 1
@@ -13504,6 +13625,7 @@
                             }
 
                             this.showAssignmentTakingModal = true;
+                            this.refreshQuizSession();
                         } else {
                             const err = await res.json().catch(() => ({}));
                             this.showToast(err.detail || 'İmtahana başlamaq mümkün olmadı.', 'error');
@@ -13540,6 +13662,7 @@
 
                         if (res.ok) {
                             this.assignmentResultData = await res.json();
+                            this.refreshQuizSession();
                             this.showAssignmentTakingModal = false;
                             this.assignmentResultModal = true;
                             await this.loadStudentAssignedQuizzes();

@@ -476,8 +476,9 @@ public class Stage7IntegrationTests : IClassFixture<CustomWebApplicationFactory>
         (await _client.PostAsJsonAsync($"/api/lessons/{lockedLessonId}/ai-ask", new { question = "Explain" })).StatusCode.Should().Be(HttpStatusCode.OK);
 
         var hintRes = await _client.GetAsync($"/api/quizzes/{quizId}/questions/{questionId}/hint");
-        hintRes.StatusCode.Should().Be(HttpStatusCode.OK);
+        hintRes.StatusCode.Should().Be(HttpStatusCode.Forbidden, "Sokratik ipucu tələbəyə həmişə bağlıdır");
         var hintJson = await hintRes.Content.ReadAsStringAsync();
+        hintJson.Should().Contain("Ai.BlockedDuringQuiz");
         hintJson.ToLowerInvariant().Should().NotContain("iscorrect");
         hintJson.ToLowerInvariant().Should().NotContain("dependency injection");
 

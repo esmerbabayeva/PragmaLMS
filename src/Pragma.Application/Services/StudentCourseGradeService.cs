@@ -55,7 +55,7 @@ public class StudentCourseGradeService : IStudentCourseGradeService
 
         var attempts = await _context.QuizAttempts
             .AsNoTracking()
-            .Where(a => a.StudentId == studentId && quizIds.Contains(a.QuizId) && a.Status != QuizAttemptStatus.InProgress)
+            .Where(a => a.StudentId == studentId && quizIds.Contains(a.QuizId) && a.Status == QuizAttemptStatus.Completed)
             .GroupBy(a => a.QuizId)
             .Select(g => new
             {
