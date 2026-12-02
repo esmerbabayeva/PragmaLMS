@@ -6,6 +6,28 @@ namespace Pragma.Application.Services;
 
 public class CertificateEligibilityPolicy : ICertificateEligibilityPolicy
 {
+    public const double SelfPacedCompletionThreshold = 99.0;
+    public const string LessonsRequiredCode = "Certificate.NotEligible";
+    public const string QuizzesRequiredCode = "Certificate.QuizzesRequired";
+
+    public SelfPacedEligibilityEvaluation EvaluateSelfPaced(
+        double progressPercentage,
+        bool isEnrollmentCompleted,
+        int passedQuizzes,
+        int totalQuizzes)
+    {
+        if (!isEnrollmentCompleted && progressPercentage < SelfPacedCompletionThreshold)
+            return new SelfPacedEligibilityEvaluation(CertificateEligibilityResult.Pending, LessonsRequiredCode,
+                "Sertifikat əldə etmək üçün bütün dərsləri 100% tamamlamalısınız.");
+
+        if (passedQuizzes < totalQuizzes)
+            return new SelfPacedEligibilityEvaluation(CertificateEligibilityResult.Pending, QuizzesRequiredCode,
+                $"Sertifikat üçün kursdakı bütün quizləri keçid balı ilə keçməlisiniz ({passedQuizzes}/{totalQuizzes}).");
+
+        return new SelfPacedEligibilityEvaluation(CertificateEligibilityResult.Diploma, null,
+            "Bütün dərslər tamamlanıb və bütün quizlər keçilib: kurs tamamlama sertifikatı verilir.");
+    }
+
     public CertificateEligibilityEvaluation Evaluate(
         CohortEnrollment enrollment,
         decimal officialGrade,

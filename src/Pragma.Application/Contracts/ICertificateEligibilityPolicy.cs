@@ -17,8 +17,20 @@ public record CertificateEligibilityEvaluation(
 /// Sertifikat hüququ qərarı üçün tək siyasət mərkəzi (Single Point of Truth).
 /// Controller, UI, Excel və servislər yalnız bu siyasəti çağırır.
 /// </summary>
+public record SelfPacedEligibilityEvaluation(
+    CertificateEligibilityResult Result,
+    string? ErrorCode,
+    string Reason
+);
+
 public interface ICertificateEligibilityPolicy
 {
+    SelfPacedEligibilityEvaluation EvaluateSelfPaced(
+        double progressPercentage,
+        bool isEnrollmentCompleted,
+        int passedQuizzes,
+        int totalQuizzes);
+
     CertificateEligibilityEvaluation Evaluate(
         CohortEnrollment enrollment,
         decimal officialGrade,
