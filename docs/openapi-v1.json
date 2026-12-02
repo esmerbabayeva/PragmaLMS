@@ -14436,6 +14436,310 @@
         ]
       }
     },
+    "/api/quiz-reviews/pending": {
+      "get": {
+        "tags": [
+          "QuizReviews"
+        ],
+        "parameters": [
+          {
+            "name": "pageNumber",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          },
+          {
+            "name": "api-version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Version",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfPendingQuizReviewItemDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfPendingQuizReviewItemDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfPendingQuizReviewItemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autentifikasiya tələb olunur (Token daxil edilməyib, etibarsızdır və ya vaxtı bitib)."
+          },
+          "403": {
+            "description": "Giriş qadağandır (İstifadəçinin tələb olunan rolu və ya resurs mülkiyyəti hüququ çatmır)."
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/quiz-reviews/{attemptId}": {
+      "get": {
+        "tags": [
+          "QuizReviews"
+        ],
+        "parameters": [
+          {
+            "name": "attemptId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "api-version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Version",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizReviewDetailDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizReviewDetailDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizReviewDetailDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autentifikasiya tələb olunur (Token daxil edilməyib, etibarsızdır və ya vaxtı bitib)."
+          },
+          "403": {
+            "description": "Giriş qadağandır (İstifadəçinin tələb olunan rolu və ya resurs mülkiyyəti hüququ çatmır)."
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/quiz-reviews/{attemptId}/grade": {
+      "post": {
+        "tags": [
+          "QuizReviews"
+        ],
+        "parameters": [
+          {
+            "name": "attemptId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "api-version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Version",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GradeQuizAttemptDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GradeQuizAttemptDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/GradeQuizAttemptDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizResultDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizResultDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autentifikasiya tələb olunur (Token daxil edilməyib, etibarsızdır və ya vaxtı bitib)."
+          },
+          "403": {
+            "description": "Giriş qadağandır (İstifadəçinin tələb olunan rolu və ya resurs mülkiyyəti hüququ çatmır)."
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/quiz-templates": {
       "post": {
         "tags": [
@@ -15342,6 +15646,102 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autentifikasiya tələb olunur (Token daxil edilməyib, etibarsızdır və ya vaxtı bitib)."
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/quizzes/session/active": {
+      "get": {
+        "tags": [
+          "Quizzes"
+        ],
+        "parameters": [
+          {
+            "name": "api-version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Version",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActiveQuizSessionDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActiveQuizSessionDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActiveQuizSessionDto"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
           },
           "401": {
             "description": "Autentifikasiya tələb olunur (Token daxil edilməyib, etibarsızdır və ya vaxtı bitib)."
@@ -17097,6 +17497,40 @@
           "hasPassword": {
             "type": "boolean",
             "default": true
+          }
+        }
+      },
+      "ActiveQuizSessionDto": {
+        "required": [
+          "sessionId",
+          "quizId",
+          "quizAssignmentId",
+          "startedAtUtc",
+          "expiresAtUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quizId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "quizAssignmentId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "startedAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAtUtc": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -19485,6 +19919,19 @@
             "items": {
               "$ref": "#/components/schemas/CreateAnswerOptionDto"
             }
+          },
+          "type": {
+            "$ref": "#/components/schemas/NullableOfQuestionType"
+          },
+          "sampleAnswer": {
+            "type": "string",
+            "default": null,
+            "nullable": true
+          },
+          "rubric": {
+            "type": "string",
+            "default": null,
+            "nullable": true
           }
         }
       },
@@ -19722,6 +20169,9 @@
         "type": "integer",
         "default": 1
       },
+      "DeliveryMode2": {
+        "type": "integer"
+      },
       "EmailChangeInitiatedDto": {
         "required": [
           "confirmationSent",
@@ -19925,6 +20375,42 @@
       },
       "GradeComponentType": {
         "type": "integer"
+      },
+      "GradeOpenAnswerDto": {
+        "required": [
+          "questionId",
+          "points"
+        ],
+        "type": "object",
+        "properties": {
+          "questionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "points": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "comment": {
+            "type": "string",
+            "default": null,
+            "nullable": true
+          }
+        }
+      },
+      "GradeQuizAttemptDto": {
+        "required": [
+          "answers"
+        ],
+        "type": "object",
+        "properties": {
+          "answers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GradeOpenAnswerDto"
+            }
+          }
+        }
       },
       "GrantProDto": {
         "required": [
@@ -20844,6 +21330,11 @@
         "default": null,
         "nullable": true
       },
+      "NullableOfQuestionType": {
+        "type": "integer",
+        "default": null,
+        "nullable": true
+      },
       "PagedResultOfAdminUserListItemDto": {
         "required": [
           "items",
@@ -21195,6 +21686,45 @@
           }
         }
       },
+      "PagedResultOfPendingQuizReviewItemDto": {
+        "required": [
+          "items",
+          "pageNumber",
+          "pageSize",
+          "totalCount"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PendingQuizReviewItemDto"
+            }
+          },
+          "pageNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hasPreviousPage": {
+            "type": "boolean"
+          },
+          "hasNextPage": {
+            "type": "boolean"
+          }
+        }
+      },
       "PagedResultOfReviewDto": {
         "required": [
           "items",
@@ -21257,6 +21787,64 @@
           },
           "code": {
             "type": "string"
+          }
+        }
+      },
+      "PendingQuizReviewItemDto": {
+        "required": [
+          "attemptId",
+          "quizId",
+          "quizTitle",
+          "courseId",
+          "courseTitle",
+          "studentId",
+          "studentFullName",
+          "attemptNumber",
+          "openAnswersCount",
+          "hasAiSuggestion",
+          "submittedAtUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "attemptId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quizId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quizTitle": {
+            "type": "string"
+          },
+          "courseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "courseTitle": {
+            "type": "string"
+          },
+          "studentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "studentFullName": {
+            "type": "string"
+          },
+          "attemptNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "openAnswersCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hasAiSuggestion": {
+            "type": "boolean"
+          },
+          "submittedAtUtc": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -21393,6 +21981,19 @@
             "items": {
               "$ref": "#/components/schemas/AnswerOptionDetailDto"
             }
+          },
+          "type": {
+            "$ref": "#/components/schemas/QuestionType"
+          },
+          "sampleAnswer": {
+            "type": "string",
+            "default": null,
+            "nullable": true
+          },
+          "rubric": {
+            "type": "string",
+            "default": null,
+            "nullable": true
           }
         }
       },
@@ -21430,6 +22031,26 @@
           "explanation": {
             "type": "string",
             "nullable": true
+          },
+          "textAnswer": {
+            "type": "string",
+            "default": null,
+            "nullable": true
+          },
+          "awardedPoints": {
+            "type": "integer",
+            "format": "int32",
+            "default": null,
+            "nullable": true
+          },
+          "reviewerComment": {
+            "type": "string",
+            "default": null,
+            "nullable": true
+          },
+          "isPendingReview": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -21467,8 +22088,18 @@
           "isMultipleChoice": {
             "type": "boolean",
             "default": false
+          },
+          "type": {
+            "$ref": "#/components/schemas/QuestionType"
           }
         }
+      },
+      "QuestionType": {
+        "type": "integer",
+        "default": 1
+      },
+      "QuestionType2": {
+        "type": "integer"
       },
       "QuizAssignmentDto": {
         "required": [
@@ -21599,6 +22230,10 @@
       "QuizAttemptStatus": {
         "type": "integer"
       },
+      "QuizAttemptStatus2": {
+        "type": "integer",
+        "default": 2
+      },
       "QuizAttemptSummaryDto": {
         "required": [
           "id",
@@ -21627,6 +22262,9 @@
           "completedAtUtc": {
             "type": "string",
             "format": "date-time"
+          },
+          "status": {
+            "$ref": "#/components/schemas/QuizAttemptStatus2"
           }
         }
       },
@@ -21742,6 +22380,140 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/QuestionReviewDto"
+            }
+          }
+        }
+      },
+      "QuizReviewAnswerDto": {
+        "required": [
+          "questionId",
+          "questionText",
+          "type",
+          "maxPoints",
+          "sampleAnswer",
+          "rubric",
+          "textAnswer",
+          "isCorrect",
+          "awardedPoints",
+          "aiSuggestedPoints",
+          "aiFeedback",
+          "reviewerComment",
+          "needsReview"
+        ],
+        "type": "object",
+        "properties": {
+          "questionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "questionText": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/QuestionType2"
+          },
+          "maxPoints": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sampleAnswer": {
+            "type": "string",
+            "nullable": true
+          },
+          "rubric": {
+            "type": "string",
+            "nullable": true
+          },
+          "textAnswer": {
+            "type": "string",
+            "nullable": true
+          },
+          "isCorrect": {
+            "type": "boolean"
+          },
+          "awardedPoints": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "aiSuggestedPoints": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "aiFeedback": {
+            "type": "string",
+            "nullable": true
+          },
+          "reviewerComment": {
+            "type": "string",
+            "nullable": true
+          },
+          "needsReview": {
+            "type": "boolean"
+          }
+        }
+      },
+      "QuizReviewDetailDto": {
+        "required": [
+          "attemptId",
+          "quizId",
+          "quizTitle",
+          "courseTitle",
+          "deliveryMode",
+          "studentId",
+          "studentFullName",
+          "attemptNumber",
+          "status",
+          "passingScorePercentage",
+          "submittedAtUtc",
+          "answers"
+        ],
+        "type": "object",
+        "properties": {
+          "attemptId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quizId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quizTitle": {
+            "type": "string"
+          },
+          "courseTitle": {
+            "type": "string"
+          },
+          "deliveryMode": {
+            "$ref": "#/components/schemas/DeliveryMode2"
+          },
+          "studentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "studentFullName": {
+            "type": "string"
+          },
+          "attemptNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "$ref": "#/components/schemas/QuizAttemptStatus"
+          },
+          "passingScorePercentage": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "submittedAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "answers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuizReviewAnswerDto"
             }
           }
         }
@@ -23107,6 +23879,11 @@
             },
             "default": null,
             "nullable": true
+          },
+          "textAnswer": {
+            "type": "string",
+            "default": null,
+            "nullable": true
           }
         }
       },
@@ -24027,6 +24804,9 @@
     },
     {
       "name": "QuizAssignments"
+    },
+    {
+      "name": "QuizReviews"
     },
     {
       "name": "QuizTemplates"
