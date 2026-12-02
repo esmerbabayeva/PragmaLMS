@@ -274,6 +274,26 @@ public class LiveSessionsUnitTests
     }
 
     [Fact]
+    public async Task JoinLiveSession_AdminWhoIsNotCohortTeacher_IsForbidden()
+    {
+        using var context = CreateInMemoryContext();
+        var cohort = new Cohort { Name = "Admin Join", CourseId = Guid.NewGuid(), TeacherId = Guid.NewGuid(), Status = CohortStatus.Active };
+        var session = new LiveSession { Cohort = cohort, Title = "Canlı", ScheduledStartUtc = DateTime.UtcNow, Status = LiveSessionStatus.Live, MeetingUrl = "https://meet.jit.si/admin-join" };
+        context.Cohorts.Add(cohort);
+        context.LiveSessions.Add(session);
+        await context.SaveChangesAsync();
+        var providerMock = new Mock<ILiveRoomProvider>();
+        providerMock.Setup(p => p.IsEnabled).Returns(false);
+        var service = new LiveSessionService(context, Mock.Of<ICurrentUserService>(), Mock.Of<ICourseAccessService>(), providerMock.Object, Mock.Of<ILogger<LiveSessionService>>());
+
+        var result = await service.JoinLiveSessionAsync(session.Id, Guid.NewGuid(), isAdmin: true);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("LiveSession.AdminCannotJoin", result.Error.Code);
+        Assert.Equal(ErrorType.Forbidden, result.Error.Type);
+    }
+
+    [Fact]
     public async Task CreateLiveSession_WhenDailyDisabledAndNoMeetingUrl_ReturnsValidationFailure()
     {
         // Arrange

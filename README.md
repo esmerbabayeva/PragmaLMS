@@ -57,7 +57,7 @@ flowchart TD
 ## 🔑 Test Hesabları və İlkin Məlumatlar (**Yalnız Development / Demo**)
 
 > [!CAUTION]
-> Bu bölmədəki 6 demo hesab **YALNIZ `Development` və `Testing` mühitləri** üçündür (`Seed:DemoData` + `setup-dev.ps1`). **`Production` mühitində demo hesablar və nümunə məlumatlar avtomatik olaraq deaktiv edilir.** Production-da boş bazaya ilk giriş üçün aşağıdakı *Production Quraşdırma və İlk Admin Bootstrap* bölməsinə baxın.
+> Bu bölmədəki 8 demo hesab **YALNIZ `Development` və `Testing` mühitləri** üçündür (`Seed:DemoData` + `setup-dev.ps1`). **`Production` mühitində demo hesablar və nümunə məlumatlar avtomatik olaraq deaktiv edilir.** Production-da boş bazaya ilk giriş üçün aşağıdakı *Production Quraşdırma və İlk Admin Bootstrap* bölməsinə baxın.
 
 Sistem `Development` mühitində işə düşdükdə zəngin və real ssenarilərə uyğun seed məlumatları ilə avtomatik təmin olunur:
 
@@ -69,6 +69,8 @@ Sistem `Development` mühitində işə düşdükdə zəngin və real ssenarilər
 | **Tələbə 1** | Əsmər Babayeva | `student@pragma.edu.az` | `Seed:DefaultPassword` ilə təyin olunur | 100% bitirilmiş kurs, Fəxri Diplom sahibi |
 | **Tələbə 2** | Leyla Qasımova | `leyla@pragma.edu.az` | `Seed:DefaultPassword` ilə təyin olunur | 7 günlük Streak, 210 XP, Liderlər Cədvəli #1 |
 | **Tələbə 3** | Əli Məmmədov | `ali@pragma.edu.az` | `Seed:DefaultPassword` ilə təyin olunur | 3 günlük Streak, 75 XP, Aktiv tələbə |
+| **Canlı dərs müəllimi** | Müəllim | `live.teacher@pragma.edu.az` | `Seed:DefaultPassword` ilə təyin olunur | «LIVE-DEMO: Canlı dərs yoxlaması» qrupunun müəllimi. Hər tətbiq başlanğıcında qrupa *indi + 10 dəqiqə* vaxtına planlanmış Jitsi canlı dərsi yenidən qurulur |
+| **Canlı dərs tələbəsi** | Tələbə | `live.student@pragma.edu.az` | `Seed:DefaultPassword` ilə təyin olunur | Eyni qrupun tələbəsi: qrup səhifəsindən canlı dərsə qoşulur |
 
 > [!NOTE]
 > Təhlükəsizlik qaydalarına əsasən layihə mənbə kodunda heç bir sabit şifrə saxlanılmır. Demo istifadəçi şifrələri `dotnet user-secrets` və ya mühit dəyişənləri (`SEED_ADMIN_PASSWORD`, `SEED_DEFAULT_PASSWORD`) vasitəsilə təyin edilir.
@@ -441,6 +443,11 @@ Müdafiə zamanı münsiflər heyətinə layihənin bütün güclü tərəfləri
 | **Tələbə 1 (Pro)** | `student@pragma.edu.az` | `setup-dev.ps1` ilə təyin etdiyiniz Default parol | Pro kurslar, Sokratik AI köməkçi, Diplom sertifikatı sahibi (Əsmər) |
 | **Tələbə 2** | `leyla@pragma.edu.az` | `setup-dev.ps1` ilə təyin etdiyiniz Default parol | Standart tələbə, Dərsdə iştirak sertifikatı (Leyla) |
 | **Tələbə 3** | `ali@pragma.edu.az` | `setup-dev.ps1` ilə təyin etdiyiniz Default parol | Davamiyyət limiti aşılmış tələbə (Dropped statusu nümayişi üçün) |
+| **Canlı dərs müəllimi** | `live.teacher@pragma.edu.az` | `setup-dev.ps1` ilə təyin etdiyiniz Default parol (`Seed:DefaultPassword`) | «LIVE-DEMO» qrupunda indi + 10 dəqiqəyə planlanmış canlı dərsi başladır, davamiyyət yazır |
+| **Canlı dərs tələbəsi** | `live.student@pragma.edu.az` | `setup-dev.ps1` ilə təyin etdiyiniz Default parol (`Seed:DefaultPassword`) | Qrup səhifəsindən canlı dərsə qoşulur |
+
+> [!TIP]
+> **Canlı dərsin yoxlanışı:** (1) `live.teacher@pragma.edu.az` ilə daxil olun, «LIVE-DEMO: Canlı dərs yoxlaması» qrupunda planlanmış dərsi başladın. (2) Başqa brauzerdə `live.student@pragma.edu.az` ilə daxil olub qrup səhifəsindən dərsə qoşulun. (3) Müəllim davamiyyəti yazır. Dərs vaxtı hər seed işə düşəndə (tətbiq yenidən başladılanda) *indi + 10 dəqiqə* olaraq yenilənir, dublikat yaranmır.
 
 ### 2. Canlı Nümayiş Addımları (Münsiflər Heyəti Üçün)
 

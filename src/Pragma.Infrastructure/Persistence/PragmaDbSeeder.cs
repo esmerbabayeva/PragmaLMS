@@ -566,6 +566,8 @@ public static class PragmaDbSeeder
             await context.SaveChangesAsync();
 
             // 8.1 Hər 2-3 dərsdən sonra bölmə quizi (keçid 60%, limitsiz cəhd) və demo tərəqqisinə uyğun keçilmiş cəhdlər
+            await SeedExtraLessons.EnsureAsync(context);
+            await SeedExtraLessons.MarkCompletedForFinishedEnrollmentsAsync(context, new[] { studentEsmer.Id, studentLeyla.Id, studentAli.Id });
             await SeedQuizCatalog.EnsureAsync(context);
             await SeedQuizCatalog.EnsureDemoAttemptsAsync(context, new[] { studentEsmer.Id, studentLeyla.Id, studentAli.Id });
 
@@ -629,6 +631,7 @@ public static class PragmaDbSeeder
 
             // 13. Kohortların və Dərs Cədvəllərinin Seeding-i (Stage 2)
             await SeedCohortsAsync(context, teacherUser, instructorUser, studentEsmer, studentLeyla, studentAli, course2, course1);
+            await SeedLiveDemoAsync(context, userManager, defaultPass, course1, logger);
 
             // 13.1 Elanların Seeding-i (Mərhələ 4 / Demo)
             await SeedAnnouncementsAsync(context, adminUser, teacherUser, course2, course1);
@@ -1542,6 +1545,89 @@ public static class PragmaDbSeeder
         }
 
         await EnsureCohortSeedSessionsAsync(context, cohortFinal.Id, Array.Empty<(string Title, string RoomName, int DaysAhead)>());
+    }
+
+    public const string LiveDemoTeacherEmail = "live.teacher@pragma.edu.az";
+    public const string LiveDemoStudentEmail = "live.student@pragma.edu.az";
+    public const string LiveDemoCohortName = "LIVE-DEMO: Canlı dərs yoxlaması";
+    public const string LiveDemoRoomName = "pragma-live-demo";
+    public static readonly TimeSpan LiveDemoLeadTime = TimeSpan.FromMinutes(10);
+
+    private static async Task SeedLiveDemoAsync(
+        AppDbContext context,
+        UserManager<ApplicationUser> userManager,
+        string defaultPassword,
+        Course cohortCourse,
+        ILogger logger)
+    {
+        var teacher = await EnsureUserAsync(userManager, LiveDemoTeacherEmail, defaultPassword, "Müəllim", string.Empty, UserRoles.Teacher, logger);
+        var student = await EnsureUserAsync(userManager, LiveDemoStudentEmail, defaultPassword, "Tələbə", string.Empty, UserRoles.Student, logger);
+        if (string.IsNullOrEmpty(teacher.SecurityStamp) || string.IsNullOrEmpty(student.SecurityStamp))
+        {
+            logger.LogError("PragmaDbSeeder: canlı dərs demo hesabları yaradıla bilmədi.");
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        var cohort = await context.Cohorts.FirstOrDefaultAsync(c => c.Name == LiveDemoCohortName);
+        if (cohort == null)
+        {
+            cohort = new Cohort
+            {
+                Name = LiveDemoCohortName,
+                CourseId = cohortCourse.Id,
+                TeacherId = teacher.Id,
+                StartDate = now.AddDays(-7),
+                EndDate = now.AddMonths(2),
+                TotalHours = 40.0,
+                Status = CohortStatus.Active
+            };
+            context.Cohorts.Add(cohort);
+        }
+        else
+        {
+            cohort.TeacherId = teacher.Id;
+            cohort.Status = CohortStatus.Active;
+            cohort.MarkUpdated();
+        }
+        await context.SaveChangesAsync();
+
+        if (!await context.CohortEnrollments.AnyAsync(e => e.CohortId == cohort.Id && e.StudentId == student.Id))
+            context.CohortEnrollments.Add(new CohortEnrollment { CohortId = cohort.Id, StudentId = student.Id, Status = CohortEnrollmentStatus.Enrolled });
+        if (!await context.Enrollments.AnyAsync(e => e.CourseId == cohortCourse.Id && e.StudentId == student.Id))
+            context.Enrollments.Add(new Enrollment { CourseId = cohortCourse.Id, StudentId = student.Id });
+
+        var start = now.Add(LiveDemoLeadTime);
+        var bakuStart = TimeZoneInfo.ConvertTimeFromUtc(start, FinalDeadlineHelper.BakuTimeZone);
+        var schedule = await context.CohortSchedules.FirstOrDefaultAsync(s => s.CohortId == cohort.Id);
+        if (schedule == null)
+        {
+            schedule = new CohortSchedule { CohortId = cohort.Id, RoomOrMeetingUrl = $"https://meet.jit.si/{LiveDemoRoomName}" };
+            context.CohortSchedules.Add(schedule);
+        }
+        schedule.DayOfWeek = bakuStart.DayOfWeek;
+        schedule.StartTime = new TimeSpan(bakuStart.Hour, bakuStart.Minute, 0);
+        var endTime = schedule.StartTime.Add(TimeSpan.FromMinutes(90));
+        schedule.EndTime = endTime.TotalHours < 24 ? endTime : new TimeSpan(23, 59, 0);
+
+        var session = await context.LiveSessions.FirstOrDefaultAsync(s => s.CohortId == cohort.Id && s.RoomName == LiveDemoRoomName);
+        if (session == null)
+        {
+            session = new LiveSession { CohortId = cohort.Id, RoomName = LiveDemoRoomName };
+            context.LiveSessions.Add(session);
+        }
+        session.Title = "Canlı dərs demo: Jitsi + davamiyyət";
+        session.ScheduledStartUtc = start;
+        session.DurationMinutes = 90;
+        session.Status = LiveSessionStatus.Scheduled;
+        session.IsInstant = false;
+        session.StartedAtUtc = null;
+        session.EndedAtUtc = null;
+        session.LastHeartbeatUtc = null;
+        session.MeetingUrl = $"https://meet.jit.si/{LiveDemoRoomName}";
+        session.MarkUpdated();
+
+        await context.SaveChangesAsync();
     }
 
     private static async Task EnsureCohortSeedSessionsAsync(

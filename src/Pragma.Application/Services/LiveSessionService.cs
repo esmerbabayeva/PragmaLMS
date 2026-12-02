@@ -509,7 +509,11 @@ public class LiveSessionService : ILiveSessionService
             return Result<JoinLiveSessionResponseDto>.Failure(Error.Failure("LiveSession.Ended", "Bu dərs artıq başa çatıb."));
 
         var isTeacher = session.Cohort.TeacherId == currentUserId;
-        var isOwner = isAdmin || isTeacher;
+        if (isAdmin && !isTeacher)
+            return Result<JoinLiveSessionResponseDto>.Failure(Error.Forbidden("LiveSession.AdminCannotJoin",
+                "Admin canlı dərsə qoşulmur, yalnız idarə edir. Dərsə qrupun müəllimi və tələbələri qoşulur."));
+
+        var isOwner = isTeacher;
 
         if (!isOwner)
         {
