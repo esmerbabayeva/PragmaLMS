@@ -12,4 +12,7 @@ public sealed record ApiLoginOutcome(
 {
     public bool IsSuccess => Auth != null;
     public bool IsLockedOut => StatusCode == 429 && RetryAfterSeconds > 0;
+    public bool IsApiUnreachable => Auth == null && StatusCode == 503;
+
+    public static ApiLoginOutcome Unreachable() => new(null, 503);
 }

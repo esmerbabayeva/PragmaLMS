@@ -87,6 +87,8 @@ public class AccountController : Controller
 
     public static string DescribeLoginFailure(ApiLoginOutcome outcome)
     {
+        if (outcome.IsApiUnreachable)
+            return ApiUnavailability.Message;
         if (outcome.IsLockedOut)
             return $"3 dəfə yanlış şifrə daxil edildi. Giriş {outcome.RetryAfterSeconds} saniyəlik kilidləndi.";
         if (outcome.StatusCode == StatusCodes.Status401Unauthorized && outcome.RemainingAttempts.HasValue)

@@ -55,12 +55,19 @@ public class PragmaApiClient : IPragmaApiClient
         var payload = JsonSerializer.Serialize(new { email, password });
         using var content = new StringContent(payload, Encoding.UTF8, "application/json");
 
-        using var response = await _httpClient.PostAsync("auth/login", content, ct);
-        var json = await response.Content.ReadAsStringAsync(ct);
-        if (response.IsSuccessStatusCode)
-            return new ApiLoginOutcome(JsonSerializer.Deserialize<AuthResponseDto>(json, JsonOptions), (int)response.StatusCode);
+        try
+        {
+            using var response = await _httpClient.PostAsync("auth/login", content, ct);
+            var json = await response.Content.ReadAsStringAsync(ct);
+            if (response.IsSuccessStatusCode)
+                return new ApiLoginOutcome(JsonSerializer.Deserialize<AuthResponseDto>(json, JsonOptions), (int)response.StatusCode);
 
-        return ParseLoginProblem((int)response.StatusCode, json);
+            return ParseLoginProblem((int)response.StatusCode, json);
+        }
+        catch (Exception ex) when (ApiUnavailability.IsUnreachable(ex, ct))
+        {
+            return ApiLoginOutcome.Unreachable();
+        }
     }
 
     private static ApiLoginOutcome ParseLoginProblem(int statusCode, string json)
