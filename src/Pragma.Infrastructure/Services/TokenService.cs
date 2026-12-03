@@ -16,6 +16,8 @@ namespace Pragma.Infrastructure.Services;
 
 public class TokenService : ITokenService
 {
+    public static readonly TimeSpan RefreshTokenLifetime = TimeSpan.FromDays(14);
+
     private readonly IAppDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IConfiguration _configuration;
@@ -108,7 +110,7 @@ public class TokenService : ITokenService
             UserId = userId,
             TokenHash = tokenHash,
             FamilyId = familyId,
-            ExpiresUtc = DateTime.UtcNow.AddDays(14),
+            ExpiresUtc = DateTime.UtcNow.Add(RefreshTokenLifetime),
             CreatedByIp = ipAddress,
             UserAgent = userAgent
         };
@@ -134,7 +136,8 @@ public class TokenService : ITokenService
             RefreshToken: rawRefreshToken,
             ExpiresInMinutes: expiryMinutes,
             ExpiresUtc: expiresUtc,
-            User: userDto);
+            User: userDto,
+            RefreshTokenExpiresUtc: refreshTokenEntity.ExpiresUtc);
     }
 
     public async Task<Result<TokenResultDto>> RotateRefreshTokenAsync(
@@ -197,7 +200,7 @@ public class TokenService : ITokenService
             UserId = user.Id,
             TokenHash = newHash,
             FamilyId = storedToken.FamilyId,
-            ExpiresUtc = DateTime.UtcNow.AddDays(14),
+            ExpiresUtc = DateTime.UtcNow.Add(RefreshTokenLifetime),
             CreatedByIp = ipAddress,
             UserAgent = userAgent
         };
@@ -258,7 +261,8 @@ public class TokenService : ITokenService
             RefreshToken: newRawRefreshToken,
             ExpiresInMinutes: expiryMinutes,
             ExpiresUtc: expiresUtc,
-            User: userDto));
+            User: userDto,
+            RefreshTokenExpiresUtc: newRefreshTokenEntity.ExpiresUtc));
     }
 
     public async Task<Result<bool>> RevokeRefreshTokenAsync(

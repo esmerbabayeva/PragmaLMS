@@ -194,7 +194,7 @@ public class AuthController : BaseApiController
             customExpiryMinutes: passwordExpiryMinutes,
             cancellationToken: HttpContext.RequestAborted);
 
-        SetRefreshTokenCookie(tokenResult.RefreshToken, tokenResult.ExpiresUtc);
+        SetRefreshTokenCookie(tokenResult);
 
         var response = new AuthResponseDto(
             AccessToken: tokenResult.AccessToken,
@@ -250,7 +250,7 @@ public class AuthController : BaseApiController
             customExpiryMinutes: passwordExpiryMinutes,
             cancellationToken: HttpContext.RequestAborted);
 
-        SetRefreshTokenCookie(tokenResult.RefreshToken, tokenResult.ExpiresUtc);
+        SetRefreshTokenCookie(tokenResult);
 
         var response = new AuthResponseDto(
             AccessToken: tokenResult.AccessToken,
@@ -283,7 +283,7 @@ public class AuthController : BaseApiController
             return BadRequest(new { title = "Authentication Failed", detail = result.Error.Message });
         }
 
-        SetRefreshTokenCookie(result.Value.RefreshToken, result.Value.ExpiresUtc);
+        SetRefreshTokenCookie(result.Value);
         return Ok(result.Value);
     }
 
@@ -323,7 +323,7 @@ public class AuthController : BaseApiController
             return BadRequest(new { title = "Verification Failed", detail = result.Error.Message });
         }
 
-        SetRefreshTokenCookie(result.Value.RefreshToken, result.Value.ExpiresUtc);
+        SetRefreshTokenCookie(result.Value);
         return Ok(result.Value);
     }
 
@@ -351,7 +351,7 @@ public class AuthController : BaseApiController
             return Unauthorized(new { title = "Unauthorized", detail = result.Error.Message });
         }
 
-        SetRefreshTokenCookie(result.Value.RefreshToken, result.Value.ExpiresUtc);
+        SetRefreshTokenCookie(result.Value);
         return Ok(result.Value);
     }
 
@@ -408,17 +408,17 @@ public class AuthController : BaseApiController
         return Ok(result.Value);
     }
 
-    private void SetRefreshTokenCookie(string refreshToken, DateTime expiresUtc)
+    private void SetRefreshTokenCookie(TokenResultDto tokens)
     {
         var cookieOptions = new CookieOptions
         {
             HttpOnly = true,
             Secure = Request.IsHttps || _environment.IsProduction(),
             SameSite = SameSiteMode.Strict,
-            Expires = expiresUtc,
+            Expires = tokens.RefreshTokenExpiresUtc ?? tokens.ExpiresUtc,
             Path = "/"
         };
-        Response.Cookies.Append("pragma_rt", refreshToken, cookieOptions);
+        Response.Cookies.Append("pragma_rt", tokens.RefreshToken, cookieOptions);
     }
 
     private void ClearRefreshTokenCookie()

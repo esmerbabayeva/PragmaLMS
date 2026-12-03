@@ -22,4 +22,5 @@ public record TokenResultDto(
     string RefreshToken,
     int ExpiresInMinutes,
     DateTime ExpiresUtc,
-    UserDto User);
+    UserDto User,
+    DateTime? RefreshTokenExpiresUtc = null);
