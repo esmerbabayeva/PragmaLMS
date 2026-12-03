@@ -66,9 +66,10 @@ public class LiveSessionService : ILiveSessionService
         var roomName = $"pragma-live-{course.Slug}-{lesson.Id.ToString()[..8]}";
         var validUntilUtc = DateTime.UtcNow.AddHours(LessonLiveTokenHours);
         var participant = await BuildParticipantAsync(currentUserId.Value, cancellationToken);
+        var canModerate = await CanModerateAsync(currentUserId.Value, isInstructor, cancellationToken);
 
         var tokenResult = await _liveRoomProvider.CreateMeetingTokenAsync(
-            roomName, isInstructor, validUntilUtc, cancellationToken, participant);
+            roomName, canModerate, validUntilUtc, cancellationToken, participant);
         if (tokenResult.IsFailure)
             return Result<LiveSessionDto>.Failure(tokenResult.Error);
 
@@ -90,6 +91,12 @@ public class LiveSessionService : ILiveSessionService
     }
 
     private const int LessonLiveTokenHours = 4;
+
+    private async Task<bool> CanModerateAsync(Guid userId, bool isOwner, CancellationToken ct)
+    {
+        if (!isOwner) return false;
+        return _userLookupService == null || !await _userLookupService.IsPendingInstructorAsync(userId, ct);
+    }
 
     private async Task<LiveMeetingParticipant?> BuildParticipantAsync(Guid userId, CancellationToken ct)
     {
@@ -590,10 +597,11 @@ public class LiveSessionService : ILiveSessionService
             var baseTime = session.StartedAtUtc ?? session.ScheduledStartUtc;
             var tokenExp = baseTime.AddMinutes(session.DurationMinutes + 60);
             var participant = await BuildParticipantAsync(currentUserId, ct);
+            var canModerate = await CanModerateAsync(currentUserId, isOwner, ct);
 
             var tokenResult = await _liveRoomProvider.CreateMeetingTokenAsync(
                 session.RoomName,
-                isOwner,
+                canModerate,
                 tokenExp,
                 ct,
                 participant);

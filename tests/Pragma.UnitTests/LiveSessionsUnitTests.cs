@@ -881,4 +881,33 @@ public class LiveSessionsUnitTests
         Assert.DoesNotContain("secret-teacher@pragma.edu.az", myJson);
         Assert.DoesNotContain("secret-aytac@pragma.edu.az", myJson);
     }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task JoinLiveSession_CohortTeacher_ModeratorOnlyWhenInstructorApproved(bool isPendingInstructor, bool expectedModerator)
+    {
+        using var context = CreateInMemoryContext();
+        var teacherId = Guid.NewGuid();
+        var cohort = new Cohort { Name = "Mod", CourseId = Guid.NewGuid(), TeacherId = teacherId, Status = CohortStatus.Active };
+        var session = new LiveSession { Cohort = cohort, Title = "Canlı", RoomName = "pragma-mod", ScheduledStartUtc = DateTime.UtcNow, DurationMinutes = 60, Status = LiveSessionStatus.Live, LastHeartbeatUtc = DateTime.UtcNow };
+        context.Cohorts.Add(cohort);
+        context.LiveSessions.Add(session);
+        await context.SaveChangesAsync();
+
+        var providerMock = new Mock<ILiveRoomProvider>();
+        providerMock.Setup(p => p.IsEnabled).Returns(true);
+        providerMock.Setup(p => p.SupportsPrebuiltEmbed).Returns(true);
+        providerMock.Setup(p => p.CreateMeetingTokenAsync(It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>(), It.IsAny<LiveMeetingParticipant?>()))
+            .ReturnsAsync(Result<LiveMeetingTokenResult>.Success(new LiveMeetingTokenResult("jwt", "https://8x8.vc/app/pragma-mod", "JaaS", "8x8.vc", "pragma-mod", "app")));
+        var userLookup = new Mock<IUserLookupService>();
+        userLookup.Setup(u => u.IsPendingInstructorAsync(teacherId, It.IsAny<CancellationToken>())).ReturnsAsync(isPendingInstructor);
+        var service = new LiveSessionService(context, Mock.Of<ICurrentUserService>(), Mock.Of<ICourseAccessService>(),
+            providerMock.Object, Mock.Of<ILogger<LiveSessionService>>(), userLookup.Object);
+
+        var result = await service.JoinLiveSessionAsync(session.Id, teacherId, isAdmin: false);
+
+        Assert.True(result.IsSuccess);
+        providerMock.Verify(p => p.CreateMeetingTokenAsync("pragma-mod", expectedModerator, It.IsAny<DateTime>(), It.IsAny<CancellationToken>(), It.IsAny<LiveMeetingParticipant?>()), Times.Once);
+    }
 }

@@ -20,7 +20,7 @@ public class SecurityHeadersMiddleware
                   "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://accounts.google.com https://meet.jit.si https://8x8.vc https://www.youtube.com https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://unpkg.com; " +
                   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; " +
                   "font-src 'self' https://fonts.gstatic.com; " +
-                  "frame-src 'self' https://accounts.google.com https://meet.jit.si https://8x8.vc https://www.youtube.com; " +
+                  "frame-src 'self' https://accounts.google.com https://meet.jit.si https://8x8.vc https://www.youtube.com https://*.daily.co; " +
                   "img-src 'self' data: https:; " +
                   "connect-src 'self' https://accounts.google.com https://meet.jit.si https://8x8.vc wss://8x8.vc https://unpkg.com https://cdn.jsdelivr.net;";
 
