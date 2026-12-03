@@ -5,6 +5,7 @@ using Pragma.Application.Common;
 using Pragma.Application.Contracts;
 using Pragma.Application.DTOs.Announcements;
 using Pragma.Application.DTOs.LessonQa;
+using Pragma.Application.DTOs.Notes;
 using Pragma.Application.DTOs.Notifications;
 using Pragma.Application.Services;
 using Pragma.Domain.Entities;
@@ -190,6 +191,43 @@ public class AnnouncementNotificationAndQaTests
         Assert.Equal("ConfigureAwait nə üçündür?", result.Value.Title);
         Assert.Equal(145, result.Value.PositionSeconds);
         Assert.False(result.Value.IsResolved);
+    }
+
+    [Fact]
+    public async Task LessonQaService_AskQuestion_PositionBeyondLessonDuration_ReturnsValidation()
+    {
+        using var context = CreateInMemoryContext();
+        var lesson = new Lesson { Title = "Short", ModuleId = Guid.NewGuid(), OrderIndex = 1, DurationSeconds = 120 };
+        context.Lessons.Add(lesson);
+        await context.SaveChangesAsync();
+        var service = new LessonQaService(context, new Mock<INotificationService>().Object,
+            new Mock<IUserLookupService>().Object, new Mock<ILogger<LessonQaService>>().Object);
+
+        var result = await service.AskQuestionAsync(lesson.Id, Guid.NewGuid(),
+            new CreateLessonQuestionDto("Sual", "Mətn", PositionSeconds: 121));
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("LessonQa.PositionOutOfRange", result.Error!.Code);
+    }
+
+    [Fact]
+    public async Task LessonNoteService_CreateNote_PositionBeyondLessonDuration_ReturnsValidation()
+    {
+        using var context = CreateInMemoryContext();
+        var lesson = new Lesson { Title = "Short", ModuleId = Guid.NewGuid(), OrderIndex = 1, DurationSeconds = 120 };
+        context.Lessons.Add(lesson);
+        await context.SaveChangesAsync();
+        var currentUser = new Mock<ICurrentUserService>();
+        currentUser.Setup(c => c.UserId).Returns(Guid.NewGuid());
+        var access = new Mock<ICourseAccessService>();
+        access.Setup(a => a.CanAccessLessonAsync(lesson.Id, It.IsAny<Guid?>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        var service = new LessonNoteService(context, currentUser.Object, access.Object);
+
+        var outOfRange = await service.CreateNoteAsync(lesson.Id, new CreateLessonNoteRequestDto(121, "Qeyd"));
+        var atEnd = await service.CreateNoteAsync(lesson.Id, new CreateLessonNoteRequestDto(120, "Qeyd"));
+
+        Assert.Equal("LessonNote.PositionOutOfRange", outOfRange.Error!.Code);
+        Assert.True(atEnd.IsSuccess);
     }
 
     [Fact]

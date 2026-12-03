@@ -193,6 +193,10 @@ public class LessonQaService : ILessonQaService
         if (lesson == null)
             return Result<LessonQuestionDto>.Failure(Error.NotFound("Dərs tapılmadı."));
 
+        if (lesson.DurationSeconds > 0 && dto.PositionSeconds > lesson.DurationSeconds)
+            return Result<LessonQuestionDto>.Failure(Error.Validation(
+                "LessonQa.PositionOutOfRange", "Video saniyəsi dərsin müddətindən böyük ola bilməz."));
+
         if (studentId != Guid.Empty)
         {
             var courseId = await _context.Modules

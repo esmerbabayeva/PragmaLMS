@@ -3702,8 +3702,8 @@
                                         <option value="2">2x</option>
                                     </select>
                                 </div>
-                                <button @click="seekDelta(-5)" class="hover:text-neutral-900 dark:hover:text-white transition cursor-pointer" :title="t('title_seek_back_5')"><span x-text="t('btn_seek_back_5')">⏪ -5 san</span></button>
-                                <button @click="seekDelta(5)" class="hover:text-neutral-900 dark:hover:text-white transition cursor-pointer" :title="t('title_seek_forward_5')"><span x-text="t('btn_seek_forward_5')">+5 san ⏩</span></button>
+                                <button @click="seekDelta(-5)" :disabled="!videoPlayerReady" class="hover:text-neutral-900 dark:hover:text-white transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" :title="videoPlayerReady ? t('title_seek_back_5') : t('player_seek_unavailable')"><span x-text="t('btn_seek_back_5')">⏪ -5 san</span></button>
+                                <button @click="seekDelta(5)" :disabled="!videoPlayerReady" class="hover:text-neutral-900 dark:hover:text-white transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" :title="videoPlayerReady ? t('title_seek_forward_5') : t('player_seek_unavailable')"><span x-text="t('btn_seek_forward_5')">+5 san ⏩</span></button>
                                 <button x-show="hasPrevLesson()" @click="goToPrevLesson()" class="px-2.5 py-1 rounded-lg border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-200 font-sans font-semibold text-xs transition cursor-pointer">
                                     <span x-text="'← ' + t('player_prev_lesson')">← Əvvəlki dərs</span>
                                 </button>
@@ -3798,7 +3798,7 @@
                             <div x-show="playerTab === 'notes'" class="space-y-4">
                                 <div class="bg-neutral-50 border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-xl p-3 flex gap-2">
                                     <input type="text" x-model="newNoteText" @keydown.enter="addLessonNote()" :placeholder="t('note_placeholder')" class="flex-1 bg-white border border-neutral-300 dark:bg-[#111113] dark:border-neutral-800 rounded-lg px-3 py-1.5 text-xs text-neutral-900 dark:text-white placeholder-neutral-400 dark:placeholder-neutral-500 focus:outline-none focus:border-blue-500">
-                                    <button @click="addLessonNote()" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs transition cursor-pointer">
+                                    <button @click="addLessonNote()" :disabled="noteNeedsPlayer()" :title="noteNeedsPlayer() ? t('player_seek_unavailable') : ''" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
                                         <span x-text="t('btn_add_note')">Yadda Saxla</span>
                                     </button>
                                 </div>
@@ -6109,6 +6109,7 @@
                 settingsOriginal: null,
                 activePlaybackSpeed: 1,
                 videoUnavailable: false,
+                videoPlayerReady: false,
                 _positionTimer: null,
                 _lastSavedPosition: 0,
                 lessonCompleteBusy: false,
@@ -11766,6 +11767,7 @@
                     this.socraticHintText = '';
                     this.activePlaybackSpeed = Number(this.settingsPrefs?.defaultPlaybackSpeed) || 1;
                     this.videoUnavailable = false;
+                    this.videoPlayerReady = false;
                     this.playerTab = this.hasLessonTextTab() ? 'text' : (this.playerTab === 'text' ? 'notes' : this.playerTab);
                     await this.loadLessonNotes();
                     await this.loadLessonQuiz(lesson.id);
@@ -11844,10 +11846,12 @@
                             this._ytPlayer = new window.YT.Player('pragma-video-frame', {
                                 events: {
                                     onReady: (ev) => {
+                                        this.videoPlayerReady = true;
                                         try { ev.target.setPlaybackRate(rate); } catch { }
                                         this.resumeFromLastPosition(ev.target);
                                     },
                                     onError: () => {
+                                        this.videoPlayerReady = false;
                                         this.videoUnavailable = true;
                                     },
                                     onStateChange: async (ev) => {
@@ -12010,8 +12014,16 @@
                     }
                 },
 
+                noteNeedsPlayer() {
+                    return Boolean(this.activeLesson?.videoUrl) && !this.videoPlayerReady;
+                },
+
                 async addLessonNote() {
                     if (!this.newNoteText.trim() || !this.activeLesson) return;
+                    if (this.noteNeedsPlayer()) {
+                        this.showToast(this.t('player_seek_unavailable'), 'error');
+                        return;
+                    }
                     try {
                         const res = await this.apiFetch(`/api/lessons/${this.activeLesson.id}/notes`, {
                             method: 'POST',

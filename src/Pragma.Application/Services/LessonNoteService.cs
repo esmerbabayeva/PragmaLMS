@@ -35,6 +35,14 @@ public class LessonNoteService : ILessonNoteService
         if (!canAccess)
             return Result<LessonNoteDto>.Failure(Error.Forbidden("Bu dərsə baxmaq icazəniz yoxdur."));
 
+        var durationSeconds = await _context.Lessons
+            .Where(l => l.Id == lessonId)
+            .Select(l => l.DurationSeconds)
+            .FirstOrDefaultAsync(ct);
+        if (durationSeconds > 0 && dto.PositionSeconds > durationSeconds)
+            return Result<LessonNoteDto>.Failure(Error.Validation(
+                "LessonNote.PositionOutOfRange", "Zaman mövqeyi dərsin müddətindən böyük ola bilməz."));
+
         var note = new LessonNote
         {
             StudentId = studentId.Value,
