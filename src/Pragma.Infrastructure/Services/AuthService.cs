@@ -86,6 +86,7 @@ public class AuthService : IAuthService
             user = await _userManager.FindByEmailAsync(googleIdentity.Email);
             if (user != null)
             {
+                await ClaimUnverifiedAccountAsync(user, cancellationToken);
                 var addLoginResult = await _userManager.AddLoginAsync(user, new UserLoginInfo("Google", googleIdentity.Subject, "Google"));
                 if (!addLoginResult.Succeeded)
                 {
@@ -286,11 +287,7 @@ public class AuthService : IAuthService
         }
         else
         {
-            if (!user.EmailConfirmed)
-            {
-                user.EmailConfirmed = true;
-                await _userManager.UpdateAsync(user);
-            }
+            await ClaimUnverifiedAccountAsync(user, cancellationToken);
         }
 
         if (user.IsDeleted || !user.IsActive)
@@ -349,5 +346,25 @@ public class AuthService : IAuthService
         var bytes = Encoding.UTF8.GetBytes(ip);
         var hash = SHA256.HashData(bytes);
         return Convert.ToHexString(hash);
+    }
+
+    private async Task ClaimUnverifiedAccountAsync(ApplicationUser user, CancellationToken cancellationToken)
+    {
+        if (user.EmailConfirmed)
+        {
+            return;
+        }
+
+        if (await _userManager.HasPasswordAsync(user))
+        {
+            await _userManager.RemovePasswordAsync(user);
+        }
+
+        user.EmailConfirmed = true;
+        await _userManager.UpdateAsync(user);
+        await _userManager.UpdateSecurityStampAsync(user);
+        await _tokenService.RevokeAllUserTokensAsync(user.Id, cancellationToken);
+
+        _logger.LogWarning("Unverified account {UserId} claimed by verified email owner; password and sessions revoked.", user.Id);
     }
 }

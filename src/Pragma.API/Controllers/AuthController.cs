@@ -132,7 +132,7 @@ public class AuthController : BaseApiController
             LastName = request.LastName.Trim(),
             Email = request.Email.Trim().ToLowerInvariant(),
             UserName = request.Email.Trim().ToLowerInvariant(),
-            EmailConfirmed = true,
+            EmailConfirmed = false,
             IsActive = true
         };
 

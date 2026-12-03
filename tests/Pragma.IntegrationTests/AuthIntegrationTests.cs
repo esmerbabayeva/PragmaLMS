@@ -221,6 +221,35 @@ public class AuthIntegrationTests : IClassFixture<AuthIntegrationTestsFactory>
     }
 
     [Fact]
+    public async Task Passwordless_OnUnverifiedRegisteredAccount_RevokesSquatterPasswordAndSessions()
+    {
+        var email = $"victim_{Guid.NewGuid():N}@pragma.az";
+        var squatterPassword = $"Sq!{Guid.NewGuid():N}1aA";
+
+        var register = await _client.PostAsJsonAsync("/api/v1/auth/register",
+            new RegisterRequestDto("Squat", "Ter", email, squatterPassword, squatterPassword, "Student"));
+        register.StatusCode.Should().Be(HttpStatusCode.OK, await register.Content.ReadAsStringAsync());
+        var squatter = await register.Content.ReadFromJsonAsync<AuthResponseDto>();
+
+        await _client.PostAsJsonAsync("/api/v1/auth/passwordless/request", new PasswordlessRequestDto(email));
+        string code;
+        lock (TestEmailSender.SentEmails)
+        {
+            var sent = TestEmailSender.SentEmails.Last(e => e.To == email);
+            code = Regex.Match(sent.Body, @">\s*(\d{6})\s*<").Groups[1].Value;
+        }
+
+        var verify = await _client.PostAsJsonAsync("/api/v1/auth/passwordless/verify", new PasswordlessVerifyDto(email, code));
+        verify.StatusCode.Should().Be(HttpStatusCode.OK, await verify.Content.ReadAsStringAsync());
+
+        var passwordLogin = await _client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto(email, squatterPassword));
+        passwordLogin.StatusCode.Should().NotBe(HttpStatusCode.OK);
+
+        var refresh = await _client.PostAsJsonAsync("/api/v1/auth/refresh", new RefreshTokenRequestDto(squatter!.RefreshToken));
+        refresh.StatusCode.Should().NotBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task PasswordLogin_ReturnsTokens_And_ClaimsMatchRequirements()
     {
         var loginResponse = await _client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto("admin@pragma.edu.az", CustomWebApplicationFactory.TestAdminPassword));
