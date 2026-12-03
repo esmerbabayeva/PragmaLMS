@@ -80,7 +80,8 @@ public record ChangePasswordResultDto(
     string? AccessToken = null,
     string? RefreshToken = null,
     int? ExpiresInMinutes = null,
-    DateTime? ExpiresUtc = null
+    DateTime? ExpiresUtc = null,
+    DateTime? RefreshTokenExpiresUtc = null
 );
 
 // GET /api/v1/account/preferences

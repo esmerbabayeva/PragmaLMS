@@ -30,4 +30,29 @@ public class RefreshCookieLifetimeIntegrationTests : IClassFixture<CustomWebAppl
         cookie.Expires.Should().NotBeNull();
         cookie.Expires!.Value.Should().BeAfter(DateTimeOffset.UtcNow.AddDays(13));
     }
+
+    [Fact]
+    public async Task LogoutOtherDevices_RefreshCookie_LivesAsLongAsRefreshToken()
+    {
+        var login = await _client.PostAsJsonAsync("/api/v1/auth/login",
+            new LoginRequestDto("admin@pragma.edu.az", CustomWebApplicationFactory.TestAdminPassword));
+        var tokens = await login.Content.ReadFromJsonAsync<TokenResultDto>();
+        var loginCookie = SetCookieHeaderValue.ParseList(login.Headers.GetValues(HeaderNames.SetCookie).ToList())
+            .Single(c => c.Name == "pragma_rt");
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/account/logout-other-devices")
+        {
+            Content = JsonContent.Create(new { })
+        };
+        request.Headers.Authorization = new("Bearer", tokens!.AccessToken);
+        request.Headers.Add(HeaderNames.Cookie, $"pragma_rt={loginCookie.Value}");
+
+        var response = await _client.SendAsync(request);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var cookie = SetCookieHeaderValue.ParseList(response.Headers.GetValues(HeaderNames.SetCookie).ToList())
+            .Single(c => c.Name == "pragma_rt");
+        cookie.Path.ToString().Should().Be("/");
+        cookie.Expires!.Value.Should().BeAfter(DateTimeOffset.UtcNow.AddDays(13));
+    }
 }

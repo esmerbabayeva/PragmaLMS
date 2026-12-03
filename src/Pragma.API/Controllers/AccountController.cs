@@ -238,17 +238,8 @@ public class AccountController : BaseApiController
             Request.Headers.UserAgent.ToString(),
             ct);
 
-        if (result.IsSuccess && !string.IsNullOrWhiteSpace(result.Value.RefreshToken) && result.Value.ExpiresUtc.HasValue)
-        {
-            Response.Cookies.Append("pragma_rt", result.Value.RefreshToken, new CookieOptions
-            {
-                HttpOnly = true,
-                Secure = Request.IsHttps || _environment.IsProduction(),
-                SameSite = SameSiteMode.Strict,
-                Expires = result.Value.ExpiresUtc.Value,
-                Path = "/"
-            });
-        }
+        if (result.IsSuccess)
+            SetRefreshTokenCookie(result.Value);
 
         return HandleResult(result);
     }
@@ -289,17 +280,8 @@ public class AccountController : BaseApiController
             Request.Headers.UserAgent.ToString(),
             ct);
 
-        if (result.IsSuccess && !string.IsNullOrWhiteSpace(result.Value.RefreshToken) && result.Value.ExpiresUtc.HasValue)
-        {
-            Response.Cookies.Append("pragma_rt", result.Value.RefreshToken, new CookieOptions
-            {
-                HttpOnly = true,
-                Secure = Request.IsHttps || _environment.IsProduction(),
-                SameSite = SameSiteMode.Strict,
-                Expires = result.Value.ExpiresUtc.Value,
-                Path = "/"
-            });
-        }
+        if (result.IsSuccess)
+            SetRefreshTokenCookie(result.Value);
 
         return HandleResult(result);
     }
@@ -386,17 +368,8 @@ public class AccountController : BaseApiController
             Request.Headers.UserAgent.ToString(),
             ct);
 
-        if (result.IsSuccess && !string.IsNullOrWhiteSpace(result.Value.RefreshToken) && result.Value.ExpiresUtc.HasValue)
-        {
-            Response.Cookies.Append("pragma_rt", result.Value.RefreshToken, new CookieOptions
-            {
-                HttpOnly = true,
-                Secure = Request.IsHttps || _environment.IsProduction(),
-                SameSite = SameSiteMode.Strict,
-                Expires = result.Value.ExpiresUtc.Value,
-                Path = "/"
-            });
-        }
+        if (result.IsSuccess)
+            SetRefreshTokenCookie(result.Value);
 
         return HandleResult(result);
     }
@@ -491,5 +464,21 @@ public class AccountController : BaseApiController
         }
         pd.Extensions["traceId"] = HttpContext?.TraceIdentifier;
         return pd;
+    }
+
+    private void SetRefreshTokenCookie(ChangePasswordResultDto tokens)
+    {
+        var expiresUtc = tokens.RefreshTokenExpiresUtc ?? tokens.ExpiresUtc;
+        if (string.IsNullOrWhiteSpace(tokens.RefreshToken) || !expiresUtc.HasValue)
+            return;
+
+        Response.Cookies.Append("pragma_rt", tokens.RefreshToken, new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = Request.IsHttps || _environment.IsProduction(),
+            SameSite = SameSiteMode.Strict,
+            Expires = expiresUtc.Value,
+            Path = "/"
+        });
     }
 }
