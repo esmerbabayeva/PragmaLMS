@@ -12032,7 +12032,7 @@
                                 'Content-Type': 'application/json'
                             },
                             body: JSON.stringify({
-                                positionSeconds: 45,
+                                positionSeconds: this.currentVideoSecond(),
                                 noteText: this.newNoteText.trim()
                             })
                         });
@@ -12198,7 +12198,7 @@
                 },
 
                 jumpToTime(seconds) {
-                    this.showToast(`Video pleyer ${this.formatSeconds(seconds)} saniyəsinə atladı! (YouTube IFrame seekTo)`, 'success');
+                    this.seekVideoTo(seconds);
                 },
 
                 seekVideoTo(seconds) {
