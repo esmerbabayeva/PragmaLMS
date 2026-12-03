@@ -258,6 +258,26 @@ public class RoleAuthorizationPolicyTests
         Assert.Equal("Course.Forbidden", result.Error.Code);
     }
 
+    [Fact]
+    public async Task ManageUnenrollStudent_SoftDeletesEnrollment()
+    {
+        var context = CreateInMemoryContext();
+        var enrollmentService = new EnrollmentService(context);
+        var instructorId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        var course = new Course { Title = "Unenroll Kursu", Slug = "unenroll-kursu", InstructorId = instructorId, Status = CourseStatus.Published };
+        context.Courses.Add(course);
+        context.Enrollments.Add(new Enrollment { CourseId = course.Id, StudentId = studentId, EnrolledAtUtc = DateTime.UtcNow });
+        await context.SaveChangesAsync();
+
+        var result = await enrollmentService.ManageUnenrollStudentAsync(course.Id, studentId, instructorId, isAdmin: false);
+
+        Assert.True(result.IsSuccess);
+        var row = await context.Enrollments.IgnoreQueryFilters().SingleAsync(e => e.CourseId == course.Id && e.StudentId == studentId);
+        Assert.True(row.IsDeleted);
+        Assert.False(await context.Enrollments.AnyAsync(e => e.CourseId == course.Id && e.StudentId == studentId));
+    }
+
     // ==========================================
     // 3. STUDENT TESTLƏRİ VƏ GİRİŞ MƏHDUDİYYƏTLƏRİ
     // ==========================================
