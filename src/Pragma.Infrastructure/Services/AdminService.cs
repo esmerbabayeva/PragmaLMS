@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Pragma.Application.Common;
 using Pragma.Application.Contracts;
 using Pragma.Application.DTOs.Admin;
+using Pragma.Domain.Entities;
 using Pragma.Domain.Enums;
 using Pragma.Infrastructure.Identity;
 using Pragma.Infrastructure.Persistence;
@@ -18,14 +19,17 @@ public class AdminService : IAdminService
     private readonly AppDbContext _context;
     private readonly IAuditLogService _auditLogService;
     private readonly ITokenService? _tokenService;
+    private readonly IAcademicGradeService? _academicGradeService;
 
     public AdminService(
         UserManager<ApplicationUser> userManager,
         RoleManager<ApplicationRole> roleManager,
         AppDbContext context,
         IAuditLogService auditLogService,
-        ITokenService? tokenService = null)
+        ITokenService? tokenService = null,
+        IAcademicGradeService? academicGradeService = null)
     {
+        _academicGradeService = academicGradeService;
         _userManager = userManager;
         _roleManager = roleManager;
         _context = context;
@@ -806,43 +810,91 @@ public class AdminService : IAdminService
         string currentAdminEmail,
         CancellationToken cancellationToken = default)
     {
-        var enrollment = await _context.Enrollments
-            .Include(e => e.Course)
-            .FirstOrDefaultAsync(e => e.Id == dto.EnrollmentId, cancellationToken);
-
-        if (enrollment == null)
+        if (dto.AbsentCount.HasValue || dto.LateCount.HasValue)
         {
-            return Result.Failure(Error.NotFound("Enrollment.NotFound", "Qeydiyyat tapılmadı."));
+            return Result.Failure(Error.Validation(
+                "Attendance.UseAttendanceEndpoint",
+                "Davamiyyət say ilə düzəldilmir. Dərs günü üzrə /api/cohorts/{id}/attendance endpoint-indən istifadə edin."));
         }
 
-        var oldMini = enrollment.MiniProjectGrade;
-        var oldFinal = enrollment.FinalGrade;
-        var oldAbsent = enrollment.AbsentCount;
-        var oldLate = enrollment.LateCount;
+        if (!dto.MiniProjectGrade.HasValue && !dto.FinalGrade.HasValue)
+        {
+            return Result.Failure(Error.Validation("Grade.NothingToAdjust", "Düzəliş üçün Mini layihə və ya Final balı göndərilməlidir."));
+        }
 
-        if (dto.MiniProjectGrade.HasValue) enrollment.MiniProjectGrade = Math.Clamp(dto.MiniProjectGrade.Value, 0, 100);
-        if (dto.FinalGrade.HasValue) enrollment.FinalGrade = Math.Clamp(dto.FinalGrade.Value, 0, 100);
-        if (dto.AbsentCount.HasValue) enrollment.AbsentCount = Math.Max(0, dto.AbsentCount.Value);
-        if (dto.LateCount.HasValue) enrollment.LateCount = Math.Max(0, dto.LateCount.Value);
+        if (_academicGradeService == null)
+        {
+            return Result.Failure(Error.Failure("Grade.ServiceUnavailable", "Qiymət servisi əlçatan deyil."));
+        }
 
-        enrollment.TeacherFeedback = $"[Admin Düzəlişi]: {dto.Reason}";
-        enrollment.GradedAtUtc = DateTime.UtcNow;
+        var target = await ResolveCohortEnrollmentAsync(dto.EnrollmentId, cancellationToken);
+        if (target == null)
+        {
+            return Result.Failure(Error.NotFound("Enrollment.NotFound", "Tələbənin bu qeydiyyata uyğun kohortu tapılmadı."));
+        }
 
-        await _context.SaveChangesAsync(cancellationToken);
+        var oldScores = await _context.CohortGradeEntries
+            .AsNoTracking()
+            .Where(g => g.CohortId == target.CohortId && g.StudentId == target.StudentId && !g.IsDeleted)
+            .ToDictionaryAsync(g => g.ComponentType, g => (decimal?)g.Score, cancellationToken);
+
+        var notes = $"[Admin düzəlişi]: {dto.Reason}";
+        var components = new (GradeComponentType Type, decimal? Score)[]
+        {
+            (GradeComponentType.MiniProject, dto.MiniProjectGrade),
+            (GradeComponentType.Final, dto.FinalGrade)
+        };
+
+        foreach (var (type, score) in components.Where(c => c.Score.HasValue))
+        {
+            var result = await _academicGradeService.SubmitComponentGradeAsync(
+                target.CohortId, target.StudentId, type, score!.Value, currentAdminId, isAdmin: true, notes, cancellationToken);
+            if (result.IsFailure)
+            {
+                return Result.Failure(result.Error);
+            }
+        }
 
         await _auditLogService.LogAsync(
             currentAdminId,
             currentAdminEmail,
             "GradeAdjusted",
-            "Enrollment",
-            enrollment.Id.ToString(),
-            $"Student: {enrollment.StudentId}, Course: {enrollment.Course?.Title}. " +
-            $"Old: (Mini: {oldMini}, Final: {oldFinal}, Absent: {oldAbsent}, Late: {oldLate}) -> " +
-            $"New: (Mini: {enrollment.MiniProjectGrade}, Final: {enrollment.FinalGrade}, Absent: {enrollment.AbsentCount}, Late: {enrollment.LateCount}). " +
+            "CohortEnrollment",
+            target.Id.ToString(),
+            $"Student: {target.StudentId}, Cohort: {target.CohortId}. " +
+            $"Old: (Mini: {oldScores.GetValueOrDefault(GradeComponentType.MiniProject)}, Final: {oldScores.GetValueOrDefault(GradeComponentType.Final)}) -> " +
+            $"New: (Mini: {dto.MiniProjectGrade?.ToString() ?? "-"}, Final: {dto.FinalGrade?.ToString() ?? "-"}). " +
             $"Reason: {dto.Reason}",
             cancellationToken: cancellationToken);
 
         return Result.Success();
+    }
+
+    private async Task<CohortEnrollment?> ResolveCohortEnrollmentAsync(Guid enrollmentId, CancellationToken cancellationToken)
+    {
+        var cohortEnrollment = await _context.CohortEnrollments
+            .AsNoTracking()
+            .FirstOrDefaultAsync(e => e.Id == enrollmentId, cancellationToken);
+        if (cohortEnrollment != null)
+        {
+            return cohortEnrollment;
+        }
+
+        var courseEnrollment = await _context.Enrollments
+            .AsNoTracking()
+            .FirstOrDefaultAsync(e => e.Id == enrollmentId, cancellationToken);
+        if (courseEnrollment == null)
+        {
+            return null;
+        }
+
+        return await _context.CohortEnrollments
+            .AsNoTracking()
+            .Where(e => e.StudentId == courseEnrollment.StudentId
+                        && e.Cohort != null && e.Cohort.CourseId == courseEnrollment.CourseId)
+            .OrderBy(e => e.Status == CohortEnrollmentStatus.Enrolled ? 0 : 1)
+            .ThenByDescending(e => e.CreatedAtUtc)
+            .FirstOrDefaultAsync(cancellationToken);
     }
 
     public async Task<SystemStatisticsDto> GetSystemStatisticsAsync(CancellationToken cancellationToken = default)
