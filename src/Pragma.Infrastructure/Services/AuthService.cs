@@ -90,7 +90,7 @@ public class AuthService : IAuthService
                 var addLoginResult = await _userManager.AddLoginAsync(user, new UserLoginInfo("Google", googleIdentity.Subject, "Google"));
                 if (!addLoginResult.Succeeded)
                 {
-                    _logger.LogWarning("Failed to link Google login to existing user {Email}", user.Email);
+                    _logger.LogWarning("Failed to link Google login to existing user {UserId}", user.Id);
                 }
             }
             else
@@ -165,7 +165,7 @@ public class AuthService : IAuthService
 
         if (recentCount >= 3)
         {
-            _logger.LogWarning("Rate limit reached for passwordless email requests: {Email}", email);
+            _logger.LogWarning("Rate limit reached for passwordless email requests.");
             return Result<bool>.Success(true);
         }
 
@@ -213,7 +213,7 @@ public class AuthService : IAuthService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to dispatch login email to {Email}", email);
+            _logger.LogError(ex, "Failed to dispatch passwordless login email.");
         }
 
         return Result<bool>.Success(true);
