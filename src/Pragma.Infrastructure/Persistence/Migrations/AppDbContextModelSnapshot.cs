@@ -255,7 +255,8 @@ namespace Pragma.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CohortId", "StudentId", "Date")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
 
                     b.ToTable("AttendanceRecords");
                 });
@@ -681,7 +682,8 @@ namespace Pragma.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CohortId", "StudentId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
 
                     b.ToTable("CohortEnrollments");
                 });
@@ -1023,7 +1025,8 @@ namespace Pragma.Infrastructure.Persistence.Migrations
                     b.HasIndex("CourseId");
 
                     b.HasIndex("StudentId", "CourseId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
 
                     b.ToTable("Enrollments");
                 });
@@ -1250,7 +1253,8 @@ namespace Pragma.Infrastructure.Persistence.Migrations
                     b.HasIndex("LessonId");
 
                     b.HasIndex("StudentId", "LessonId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
 
                     b.ToTable("LessonProgresses");
                 });

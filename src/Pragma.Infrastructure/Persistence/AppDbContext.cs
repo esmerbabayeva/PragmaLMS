@@ -129,7 +129,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
         // 4. Kaskad qorunması
         builder.Entity<Enrollment>(entity =>
         {
-            entity.HasIndex(e => new { e.StudentId, e.CourseId }).IsUnique();
+            entity.HasIndex(e => new { e.StudentId, e.CourseId }).IsUnique().HasFilter("[IsDeleted] = 0");
 
             entity.HasOne(e => e.Course)
                   .WithMany(c => c.Enrollments)
@@ -232,7 +232,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
 
         builder.Entity<LessonProgress>(entity =>
         {
-            entity.HasIndex(lp => new { lp.StudentId, lp.LessonId }).IsUnique();
+            entity.HasIndex(lp => new { lp.StudentId, lp.LessonId }).IsUnique().HasFilter("[IsDeleted] = 0");
 
             entity.HasOne(lp => lp.Lesson)
                   .WithMany(l => l.Progresses)
@@ -290,7 +290,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
 
         builder.Entity<CohortEnrollment>(entity =>
         {
-            entity.HasIndex(ce => new { ce.CohortId, ce.StudentId }).IsUnique();
+            entity.HasIndex(ce => new { ce.CohortId, ce.StudentId }).IsUnique().HasFilter("[IsDeleted] = 0");
             entity.Property(ce => ce.OfficialFinalScore).HasPrecision(5, 2);
             entity.Property(ce => ce.FinalNotSubmitted).HasDefaultValue(false);
 
@@ -302,7 +302,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
 
         builder.Entity<AttendanceRecord>(entity =>
         {
-            entity.HasIndex(ar => new { ar.CohortId, ar.StudentId, ar.Date }).IsUnique();
+            entity.HasIndex(ar => new { ar.CohortId, ar.StudentId, ar.Date }).IsUnique().HasFilter("[IsDeleted] = 0");
             entity.Property(ar => ar.Note).HasMaxLength(250);
 
             entity.HasOne(ar => ar.Cohort)
