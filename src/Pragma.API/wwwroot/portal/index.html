@@ -1452,7 +1452,7 @@
                                     <span x-show="studentGradeDetails?.grades?.isProvisional" class="text-[9px] px-1.5 py-0.2 rounded bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 font-mono" x-text="t('lbl_provisional')">Müvəqqəti</span>
                                 </div>
                                 <div class="text-2xl font-mono font-extrabold"
-                                     :class="(studentGradeDetails?.grades?.overallScore !== null && studentGradeDetails?.grades?.overallScore >= 70) ? 'text-emerald-600 dark:text-emerald-400' : 'text-neutral-900 dark:text-white'"
+                                     :class="(studentGradeDetails?.grades?.overallScore !== null && !studentGradeDetails?.grades?.isProvisional && studentGradeDetails?.grades?.overallScore >= 70) ? 'text-emerald-600 dark:text-emerald-400' : 'text-neutral-900 dark:text-white'"
                                      x-text="studentGradeDetails?.grades?.overallScore !== null ? studentGradeDetails?.grades?.overallScore?.toFixed(1) : '-'">
                                     -
                                 </div>
@@ -1467,7 +1467,7 @@
                                     <h3 class="text-sm font-bold text-neutral-900 dark:text-white" x-text="t('card_attendance_title')">Davamiyyət</h3>
                                 </div>
                                 <span class="text-[10px] font-mono px-2 py-0.5 rounded-full font-bold"
-                                      :class="studentGradeDetails?.attendance?.effectiveAbsences > (studentGradeDetails?.attendance?.maxAbsenceLimit || 6) ? 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300 border border-red-300' : (studentGradeDetails?.attendance?.effectiveAbsences >= 4 ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300')"
+                                      :class="studentGradeDetails?.attendance?.effectiveAbsences > (studentGradeDetails?.attendance?.maxAbsenceLimit || 6) ? 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300 border border-red-300' : (studentGradeDetails?.attendance?.effectiveAbsences >= absenceWarningThreshold(studentGradeDetails?.attendance?.maxAbsenceLimit) ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300')"
                                       x-text="studentGradeDetails?.attendance?.effectiveAbsences + ' / ' + (studentGradeDetails?.attendance?.maxAbsenceLimit || 6)"></span>
                             </div>
 
@@ -1493,7 +1493,7 @@
                                         Kursdan çıxarılıb (Davamiyyət limiti aşıldı)
                                     </div>
                                 </template>
-                                <template x-if="studentGradeDetails?.attendance?.effectiveAbsences >= 4 && studentGradeDetails?.attendance?.effectiveAbsences <= (studentGradeDetails?.attendance?.maxAbsenceLimit || 6)">
+                                <template x-if="studentGradeDetails?.attendance?.effectiveAbsences >= absenceWarningThreshold(studentGradeDetails?.attendance?.maxAbsenceLimit) && studentGradeDetails?.attendance?.effectiveAbsences <= (studentGradeDetails?.attendance?.maxAbsenceLimit || 6)">
                                     <div class="p-2.5 rounded-xl bg-amber-100 text-amber-900 dark:bg-amber-950/80 dark:text-amber-200 border border-amber-300 dark:border-amber-800 font-medium" x-text="t('lbl_warning_absence') + ' ' + (studentGradeDetails?.attendance?.maxAbsenceLimit || 6)">
                                         Qayıb sayı kritik həddə çatır!
                                     </div>
@@ -1992,7 +1992,7 @@
                                             <td class="py-2.5 px-3 text-right tabular-nums text-neutral-700 dark:text-neutral-300" x-text="student.finalGrade !== null ? student.finalGrade : '—'"></td>
                                             <td class="py-2.5 px-3 text-right tabular-nums whitespace-nowrap"><span :class="journalAbsenceTone(student.totalAbsences)" x-text="student.totalAbsences + ' / ' + journalAbsenceLimit()"></span></td>
                                             <td class="py-2.5 px-3 text-right whitespace-nowrap">
-                                                <span class="font-semibold tabular-nums" :class="student.finalScore >= 70 ? 'text-green-700 dark:text-green-400' : 'text-neutral-900 dark:text-white'" x-text="student.finalScore != null ? student.finalScore.toFixed(1) : '—'"></span>
+                                                <span class="font-semibold tabular-nums" :class="student.finalScore >= 70 && !student.isProvisional ? 'text-green-700 dark:text-green-400' : 'text-neutral-900 dark:text-white'" x-text="student.finalScore != null ? student.finalScore.toFixed(1) : '—'"></span>
                                                 <div x-show="student.isProvisional" class="text-[11px] text-amber-700 dark:text-amber-400" x-text="t('lbl_provisional')"></div>
                                                 <div x-show="student.status === 'Dropped'" class="text-[11px] text-red-600 dark:text-red-400" x-text="t('lbl_status_dropped')"></div>
                                             </td>
@@ -13053,6 +13053,10 @@
 
                 setJournalMode(mode) {
                     this.journalMode = mode;
+                },
+
+                absenceWarningThreshold(maxAbsenceLimit) {
+                    return Math.max(0, (Number(maxAbsenceLimit) || 6) - 2);
                 },
 
                 isJournalCohort() {
