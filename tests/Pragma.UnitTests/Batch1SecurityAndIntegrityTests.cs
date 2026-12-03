@@ -90,26 +90,13 @@ public class Batch1SecurityAndIntegrityTests
     }
 
     // =========================================================================
-    // F03: Missing components keep score provisional
+    // F03 (O13): Official score counts missing components as 0, provisional redistributes
     // =========================================================================
 
     [Fact]
-    public void F03_CalculateFinalScore_WithMissingMiniOrQuiz_RemainsProvisionalEvenWhenCohortFinished()
+    public void F03a_CalculateFinalScore_FinishedCohortWithMissingMini_IsOfficialAndMiniCountsAsZero()
     {
-        // Final graded (90), Quiz missing (null), Mini missing (null), Cohort Finished
-        var (_, isProvisional1) = AcademicGradeService.CalculateFinalScore(
-            quizAvg: null,
-            miniScore: null,
-            finalScore: 90m,
-            quizWeight: 30m,
-            miniWeight: 30m,
-            finalWeight: 40m,
-            isCohortFinished: true);
-
-        Assert.True(isProvisional1);
-
-        // Quiz (80) + Final (90) present, Mini missing (null), Cohort Finished
-        var (_, isProvisional2) = AcademicGradeService.CalculateFinalScore(
+        var (score, isProvisional) = AcademicGradeService.CalculateFinalScore(
             quizAvg: 80m,
             miniScore: null,
             finalScore: 90m,
@@ -118,10 +105,46 @@ public class Batch1SecurityAndIntegrityTests
             finalWeight: 40m,
             isCohortFinished: true);
 
-        Assert.True(isProvisional2);
+        Assert.False(isProvisional);
+        Assert.Equal(60.0m, score); // 80*0.3 + 0*0.3 + 90*0.4
+    }
 
-        // All 3 present, Cohort Finished => Official (IsProvisional = false)
-        var (score3, isProvisional3) = AcademicGradeService.CalculateFinalScore(
+    [Fact]
+    public void F03b_CalculateFinalScore_FinalGradedWithMissingComponents_IsOfficial()
+    {
+        var (score, isProvisional) = AcademicGradeService.CalculateFinalScore(
+            quizAvg: null,
+            miniScore: null,
+            finalScore: 90m,
+            quizWeight: 30m,
+            miniWeight: 30m,
+            finalWeight: 40m,
+            isCohortFinished: false);
+
+        Assert.False(isProvisional);
+        Assert.Equal(36.0m, score); // 0*0.3 + 0*0.3 + 90*0.4
+    }
+
+    [Fact]
+    public void F03c_CalculateFinalScore_NotFinishedWithMissingComponent_IsProvisionalOverPresentComponents()
+    {
+        var (score, isProvisional) = AcademicGradeService.CalculateFinalScore(
+            quizAvg: 80m,
+            miniScore: 70m,
+            finalScore: null,
+            quizWeight: 30m,
+            miniWeight: 30m,
+            finalWeight: 40m,
+            isCohortFinished: false);
+
+        Assert.True(isProvisional);
+        Assert.Equal(75.0m, score); // (80*30 + 70*30) / 60
+    }
+
+    [Fact]
+    public void F03d_CalculateFinalScore_AllComponentsFinished_IsOfficial()
+    {
+        var (score, isProvisional) = AcademicGradeService.CalculateFinalScore(
             quizAvg: 80m,
             miniScore: 85m,
             finalScore: 90m,
@@ -130,8 +153,25 @@ public class Batch1SecurityAndIntegrityTests
             finalWeight: 40m,
             isCohortFinished: true);
 
-        Assert.False(isProvisional3);
-        Assert.Equal(85.5m, score3);
+        Assert.False(isProvisional);
+        Assert.Equal(85.5m, score);
+    }
+
+    [Fact]
+    public void F03e_CalculateFinalScore_RoundsOnlyOnceAtTheEnd()
+    {
+        // Quiz ortalaması 66.84 əvvəlcədən yuvarlaqlaşdırılsaydı (66.8) nəticə 20.0 olardı; düzgün nəticə 20.1-dir.
+        var (score, _) = AcademicGradeService.CalculateFinalScore(
+            quizAvg: 66.84m,
+            miniScore: 0m,
+            finalScore: 0m,
+            quizWeight: 30m,
+            miniWeight: 30m,
+            finalWeight: 40m,
+            isCohortFinished: true);
+
+        Assert.Equal(20.0m, Math.Round(66.8m * 0.3m, 1, MidpointRounding.AwayFromZero));
+        Assert.Equal(20.1m, score);
     }
 
     // =========================================================================

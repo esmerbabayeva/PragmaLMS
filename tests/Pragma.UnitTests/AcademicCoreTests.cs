@@ -1022,9 +1022,9 @@ public class AcademicCoreTests
         Assert.True(savedEnrollmentB.IsProvisional);
 
         var savedEnrollmentC = await context.CohortEnrollments.FirstAsync(e => e.CohortId == cohort.Id && e.StudentId == studentC);
-        // Final qiymətlənib → rəsmi rejim: cəhd edilməmiş quiz 0 sayılır, (0×30 + 80×40) / 70
-        Assert.Equal(45.7m, savedEnrollmentC.OfficialFinalScore);
-        Assert.True(savedEnrollmentC.IsProvisional);
+        // Final qiymətlənib → rəsmi bal: cəhd edilməmiş quiz və çatışmayan Mini 0 sayılır, 0×0.3 + 0×0.3 + 80×0.4
+        Assert.Equal(32.0m, savedEnrollmentC.OfficialFinalScore);
+        Assert.False(savedEnrollmentC.IsProvisional);
     }
 
     [Theory]

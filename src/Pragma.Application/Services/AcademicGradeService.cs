@@ -92,7 +92,7 @@ public class AcademicGradeService : IAcademicGradeService
         var attemptsList = studentAttempts as IList<QuizAttempt> ?? studentAttempts.ToList();
         var quizzesCompleted = CountAttemptedQuizzes(attemptsList);
         var isOfficial = cohort.Status == CohortStatus.Finished || finalScore.HasValue;
-        var quizAverage = RoundScore(CalculateQuizAverage(attemptsList, totalQuizzes, isOfficial));
+        var quizAverage = CalculateQuizAverage(attemptsList, totalQuizzes, isOfficial);
 
         var (officialScore, isProvisional) = CalculateFinalScore(
             quizAvg: quizAverage,
@@ -109,7 +109,7 @@ public class AcademicGradeService : IAcademicGradeService
             StudentId: studentId,
             StudentFullName: fullName,
             StudentEmail: email,
-            QuizAverage: quizAverage,
+            QuizAverage: RoundScore(quizAverage),
             QuizzesCompleted: quizzesCompleted,
             TotalQuizzes: totalQuizzes,
             MiniProjectScore: miniScore,
@@ -471,7 +471,7 @@ public class AcademicGradeService : IAcademicGradeService
                     decimal? miniScore = studentGrades.FirstOrDefault(g => g.ComponentType == GradeComponentType.MiniProject)?.Score;
                     decimal? finalScore = studentGrades.FirstOrDefault(g => g.ComponentType == GradeComponentType.Final)?.Score;
                     var isOfficial = cohort.Status == CohortStatus.Finished || finalScore.HasValue;
-                    var quizAverage = RoundScore(CalculateQuizAverage(attemptsByStudent[studentId], totalQuizzes, isOfficial));
+                    var quizAverage = CalculateQuizAverage(attemptsByStudent[studentId], totalQuizzes, isOfficial);
 
                     var (officialScore, isProvisional) = CalculateFinalScore(
                         quizAvg: quizAverage,
@@ -570,7 +570,7 @@ public class AcademicGradeService : IAcademicGradeService
 
             foreach (var enr in enrollments)
             {
-                var quizAverage = RoundScore(CalculateQuizAverage(attemptsByStudent[enr.StudentId], totalQuizzes, isOfficial: true));
+                var quizAverage = CalculateQuizAverage(attemptsByStudent[enr.StudentId], totalQuizzes, isOfficial: true);
 
                 var studentGrades = gradesByStudent[enr.StudentId];
                 decimal? miniScore = studentGrades.FirstOrDefault(g => g.ComponentType == GradeComponentType.MiniProject)?.Score;
@@ -612,10 +612,10 @@ public class AcademicGradeService : IAcademicGradeService
     }
 
     /// <summary>
-    /// Qiymətləndirmə düsturu:
-    /// Yekun bal = Quiz ortalaması * QuizWeight% + Mini layihə * MiniWeight% + Final * FinalWeight%.
-    /// Qiymətləndirilməmiş komponent varsa çəkilər mütənasib bölünür və IsProvisional=true olur.
-    /// Yuvarlaqlaşdırma: 1 onluq, MidpointRounding.AwayFromZero.
+    /// Yekun bal = Quiz ortalaması * QuizWeight% + Mini layihə * MiniWeight% + Final * FinalWeight% (AGENTS.md 3.1).
+    /// Rəsmi bal (Cohort Finished və ya Final qiymətləndirilib): çatışmayan komponent 0 sayılır, çəki bölüşdürülmür.
+    /// Müvəqqəti bal: çatışmayan komponentin çəkisi mövcud komponentlərə mütənasib bölünür.
+    /// Yuvarlaqlaşdırma yalnız sonda: 1 onluq, MidpointRounding.AwayFromZero.
     /// </summary>
     public static (decimal Score, bool IsProvisional) CalculateFinalScore(
         decimal? quizAvg,
@@ -627,58 +627,45 @@ public class AcademicGradeService : IAcademicGradeService
         bool isCohortFinished,
         bool hasCourseQuizzes = true)
     {
-        var hasQuiz = quizAvg.HasValue;
-        var hasMini = miniScore.HasValue;
-        var hasFinal = finalScore.HasValue;
+        var isOfficial = isCohortFinished || finalScore.HasValue;
+        var effectiveQuizWeight = hasCourseQuizzes ? quizWeight : 0m;
 
-        // Bütün 3 komponent də mövcuddursa
-        if (hasQuiz && hasMini && hasFinal)
+        if (isOfficial)
         {
-            var total = (quizAvg!.Value * (quizWeight / 100m)) +
-                        (miniScore!.Value * (miniWeight / 100m)) +
-                        (finalScore!.Value * (finalWeight / 100m));
+            var officialWeight = effectiveQuizWeight + miniWeight + finalWeight;
+            if (officialWeight == 0m)
+            {
+                return (0.0m, false);
+            }
 
-            var rounded = Math.Round(total, 1, MidpointRounding.AwayFromZero);
-            // Dəmir Qayda (AGENTS.md 3.1): Cohort Finished olduqda və ya Final qiymətləndikdə bal rəsmi olur (IsProvisional=false)
-            return (rounded, !isCohortFinished && !hasFinal);
+            var officialSum = (quizAvg ?? 0m) * effectiveQuizWeight +
+                              (miniScore ?? 0m) * miniWeight +
+                              (finalScore ?? 0m) * finalWeight;
+            return (RoundScore(officialSum / officialWeight)!.Value, false);
         }
 
-        // Çatışmayan komponent varsa: mövcud komponentlər arasında mütənasib bölünmə
         decimal weightedSum = 0m;
-        decimal totalPresentWeight = 0m;
+        decimal presentWeight = 0m;
+        AddComponent(quizAvg, effectiveQuizWeight, ref weightedSum, ref presentWeight);
+        AddComponent(miniScore, miniWeight, ref weightedSum, ref presentWeight);
 
-        if (hasQuiz)
-        {
-            weightedSum += quizAvg!.Value * (quizWeight / 100m);
-            totalPresentWeight += quizWeight;
-        }
-
-        if (hasMini)
-        {
-            weightedSum += miniScore!.Value * (miniWeight / 100m);
-            totalPresentWeight += miniWeight;
-        }
-
-        if (hasFinal)
-        {
-            weightedSum += finalScore!.Value * (finalWeight / 100m);
-            totalPresentWeight += finalWeight;
-        }
-
-        if (totalPresentWeight == 0m)
+        if (presentWeight == 0m)
         {
             return (0.0m, true);
         }
 
-        var proportionalScore = (weightedSum / (totalPresentWeight / 100m));
-        var resultScore = Math.Round(proportionalScore, 1, MidpointRounding.AwayFromZero);
+        return (RoundScore(weightedSum / presentWeight)!.Value, true);
+    }
 
-        var requiresQuiz = hasCourseQuizzes && quizWeight > 0m;
-        var hasAllWeightedComponents = (!requiresQuiz || hasQuiz) &&
-                                       (miniWeight <= 0m || hasMini) &&
-                                       (finalWeight <= 0m || hasFinal);
+    private static void AddComponent(decimal? score, decimal weight, ref decimal weightedSum, ref decimal presentWeight)
+    {
+        if (!score.HasValue || weight <= 0m)
+        {
+            return;
+        }
 
-        return (resultScore, !hasAllWeightedComponents);
+        weightedSum += score.Value * weight;
+        presentWeight += weight;
     }
 
     public static decimal? CalculateQuizAverage(IEnumerable<QuizAttempt> attempts, int totalQuizzes, bool isOfficial)
