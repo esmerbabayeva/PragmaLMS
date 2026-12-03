@@ -412,31 +412,6 @@ if (!app.Environment.IsDevelopment())
 
 app.UseCors("AllowAll");
 
-app.Use(async (context, next) =>
-{
-    if (!context.Request.Headers.ContainsKey("Authorization"))
-    {
-        if (context.Request.Headers.TryGetValue("bearer", out var bearerHeader) ||
-            context.Request.Headers.TryGetValue("token", out bearerHeader))
-        {
-            var val = bearerHeader.ToString().Trim();
-            if (!val.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
-                val = "Bearer " + val;
-            context.Request.Headers["Authorization"] = val;
-        }
-    }
-    else
-    {
-        var auth = context.Request.Headers["Authorization"].ToString().Trim();
-        if (!string.IsNullOrEmpty(auth) && !auth.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
-        {
-            context.Request.Headers["Authorization"] = "Bearer " + auth;
-        }
-    }
-
-    await next();
-});
-
 app.UseAuthentication();
 app.UseRateLimiter();
 app.UseAuthorization();
