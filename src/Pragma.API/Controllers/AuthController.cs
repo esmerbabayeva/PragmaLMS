@@ -56,6 +56,7 @@ public class AuthController : BaseApiController
         _passwordGuard = passwordGuard;
     }
 
+    [EnableRateLimiting("auth")]
     [HttpPost("register")]
     public async Task<ActionResult<AuthResponseDto>> Register([FromBody] RegisterRequestDto request)
     {
