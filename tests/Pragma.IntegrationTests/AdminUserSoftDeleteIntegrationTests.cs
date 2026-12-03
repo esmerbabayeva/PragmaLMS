@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
+using Pragma.Application.DTOs.Admin;
 using Pragma.Application.DTOs.Auth;
 using Pragma.Infrastructure.Identity;
 using Xunit;
@@ -19,6 +20,39 @@ public class AdminUserSoftDeleteIntegrationTests : IClassFixture<CustomWebApplic
     {
         _factory = factory;
         _client = factory.CreateClient(new() { HandleCookies = false });
+    }
+
+    [Fact]
+    public async Task AdminRoleChange_InvalidatesExistingSessions()
+    {
+        var (student, admin) = await RegisterStudentAndLoginAdminAsync();
+
+        var change = new HttpRequestMessage(HttpMethod.Put, $"/api/admin/users/{student.User.Id}/roles")
+        {
+            Content = JsonContent.Create(new ChangeUserRolesDto(new List<string> { "Student", "Instructor" }))
+        };
+        change.Headers.Authorization = new AuthenticationHeaderValue("Bearer", admin.AccessToken);
+        var changeResponse = await _client.SendAsync(change);
+        changeResponse.IsSuccessStatusCode.Should().BeTrue(await changeResponse.Content.ReadAsStringAsync());
+
+        var me = new HttpRequestMessage(HttpMethod.Get, "/api/v1/auth/me");
+        me.Headers.Authorization = new AuthenticationHeaderValue("Bearer", student.AccessToken);
+        (await _client.SendAsync(me)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        var refresh = await _client.PostAsJsonAsync("/api/v1/auth/refresh", new RefreshTokenRequestDto(student.RefreshToken));
+        refresh.StatusCode.Should().NotBe(HttpStatusCode.OK);
+    }
+
+    private async Task<(AuthResponseDto Student, AuthResponseDto Admin)> RegisterStudentAndLoginAdminAsync()
+    {
+        var email = $"roles_{Guid.NewGuid():N}@pragma.az";
+        var password = $"Rl!{Guid.NewGuid():N}1aA";
+        var register = await _client.PostAsJsonAsync("/api/v1/auth/register",
+            new RegisterRequestDto("Role", "Change", email, password, password, "Student"));
+        register.StatusCode.Should().Be(HttpStatusCode.OK);
+        var adminLogin = await _client.PostAsJsonAsync("/api/v1/auth/login",
+            new LoginRequestDto("admin@pragma.edu.az", CustomWebApplicationFactory.TestAdminPassword));
+        return ((await register.Content.ReadFromJsonAsync<AuthResponseDto>())!, (await adminLogin.Content.ReadFromJsonAsync<AuthResponseDto>())!);
     }
 
     [Fact]

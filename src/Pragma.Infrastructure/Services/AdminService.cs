@@ -769,8 +769,24 @@ public class AdminService : IAdminService
             }
         }
 
-        await _userManager.RemoveFromRolesAsync(user, currentRoles);
-        await _userManager.AddToRolesAsync(user, dto.Roles);
+        var removeResult = await _userManager.RemoveFromRolesAsync(user, currentRoles);
+        if (!removeResult.Succeeded)
+        {
+            return Result.Failure(Error.Validation("Admin.RoleUpdateFailed", "Rollar yenilənə bilmədi."));
+        }
+
+        var addResult = await _userManager.AddToRolesAsync(user, dto.Roles);
+        if (!addResult.Succeeded)
+        {
+            await _userManager.AddToRolesAsync(user, currentRoles);
+            return Result.Failure(Error.Validation("Admin.RoleUpdateFailed", "Rollar yenilənə bilmədi."));
+        }
+
+        await _userManager.UpdateSecurityStampAsync(user);
+        if (_tokenService != null)
+        {
+            await _tokenService.RevokeAllUserTokensAsync(user.Id, cancellationToken);
+        }
 
         await _auditLogService.LogAsync(
             currentAdminId,
