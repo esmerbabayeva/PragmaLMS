@@ -206,7 +206,14 @@ public class TokenService : ITokenService
         };
 
         _context.RefreshTokens.Add(newRefreshTokenEntity);
-        await _context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Result<TokenResultDto>.Failure(Error.Unauthorized("Auth.RefreshTokenAlreadyUsed", "Refresh token was already used by a concurrent request."));
+        }
 
         var roles = await _userManager.GetRolesAsync(user);
 
