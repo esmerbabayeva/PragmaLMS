@@ -6,24 +6,42 @@
     'use strict';
 
     const LEGACY_REFRESH_KEY = 'pragma-refresh-token';
+    const ACCESS_EXPIRES_KEY = 'pragma-token-expires';
+    const REFRESH_EXPIRES_KEY = 'pragma-refresh-expires';
+    const REFRESH_LEAD_MS = 60 * 1000;
+    const MIN_DELAY_MS = 5 * 1000;
+    const MAX_TIMER_MS = 2147483647;
     const LOCAL_KEYS = [
         'pragma-token', 'pragma-user-id', 'pragma-user-email', 'pragma-user-fullname',
-        'pragma-user-avatar', 'pragma-user-roles', 'pragma-is-pro', LEGACY_REFRESH_KEY
+        'pragma-user-avatar', 'pragma-user-roles', 'pragma-is-pro',
+        ACCESS_EXPIRES_KEY, REFRESH_EXPIRES_KEY, LEGACY_REFRESH_KEY
     ];
     const SESSION_KEYS = ['pragma_token', 'pragma_user_id', 'pragma_user'];
 
     localStorage.removeItem(LEGACY_REFRESH_KEY);
 
-    function saveAccessToken(accessToken) {
-        if (!accessToken) return;
-        localStorage.setItem('pragma-token', accessToken);
-        sessionStorage.setItem('pragma_token', accessToken);
+    function storeExpiry(key, value) {
+        const time = value ? Date.parse(value) : NaN;
+        if (Number.isFinite(time)) localStorage.setItem(key, String(time));
+    }
+
+    function readExpiry(key) {
+        const time = Number(localStorage.getItem(key));
+        return Number.isFinite(time) && time > 0 ? time : null;
+    }
+
+    function saveTokens(data) {
+        if (!data || !data.accessToken) return;
+        localStorage.setItem('pragma-token', data.accessToken);
+        sessionStorage.setItem('pragma_token', data.accessToken);
+        storeExpiry(ACCESS_EXPIRES_KEY, data.expiresUtc);
+        storeExpiry(REFRESH_EXPIRES_KEY, data.refreshTokenExpiresUtc);
     }
 
     function save(data, fallbackEmail) {
         const user = (data && data.user) || {};
         const avatar = user.avatarUrl || user.profilePictureUrl || '';
-        saveAccessToken(data && data.accessToken);
+        saveTokens(data);
         localStorage.setItem('pragma-user-id', user.id || '');
         localStorage.setItem('pragma-user-email', user.email || fallbackEmail || '');
         localStorage.setItem('pragma-user-fullname', user.fullName || '');
@@ -38,10 +56,18 @@
         sessionStorage.setItem('pragma_user', JSON.stringify(user));
     }
 
+    function nextRefreshDelayMs(now = Date.now()) {
+        const accessExpires = readExpiry(ACCESS_EXPIRES_KEY);
+        const refreshExpires = readExpiry(REFRESH_EXPIRES_KEY);
+        if (!refreshExpires || refreshExpires <= now) return null;
+        const due = Math.min(refreshExpires, accessExpires || refreshExpires) - REFRESH_LEAD_MS;
+        return Math.min(MAX_TIMER_MS, Math.max(MIN_DELAY_MS, due - now));
+    }
+
     function clear() {
         LOCAL_KEYS.forEach(k => localStorage.removeItem(k));
         SESSION_KEYS.forEach(k => sessionStorage.removeItem(k));
     }
 
-    root.PragmaSession = { save, saveAccessToken, clear };
+    root.PragmaSession = { save, saveTokens, nextRefreshDelayMs, clear };
 })(window);

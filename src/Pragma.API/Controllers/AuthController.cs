@@ -201,7 +201,9 @@ public class AuthController : BaseApiController
             AccessToken: tokenResult.AccessToken,
             ExpiresInMinutes: tokenResult.ExpiresInMinutes,
             User: new UserDto(user.Id, user.Email!, user.FirstName, user.LastName, user.FullName, user.ProfilePictureUrl, roles, user.IsPro && (user.ProExpiresAtUtc == null || user.ProExpiresAtUtc > DateTime.UtcNow), user.IsPendingInstructorApproval),
-            RefreshToken: tokenResult.RefreshToken
+            RefreshToken: tokenResult.RefreshToken,
+            ExpiresUtc: tokenResult.ExpiresUtc,
+            RefreshTokenExpiresUtc: tokenResult.RefreshTokenExpiresUtc
         );
 
         return Ok(response);
@@ -257,7 +259,9 @@ public class AuthController : BaseApiController
             AccessToken: tokenResult.AccessToken,
             ExpiresInMinutes: tokenResult.ExpiresInMinutes,
             User: new UserDto(user.Id, user.Email!, user.FirstName, user.LastName, user.FullName, user.ProfilePictureUrl, roles, user.IsPro && (user.ProExpiresAtUtc == null || user.ProExpiresAtUtc > DateTime.UtcNow), user.IsPendingInstructorApproval),
-            RefreshToken: tokenResult.RefreshToken
+            RefreshToken: tokenResult.RefreshToken,
+            ExpiresUtc: tokenResult.ExpiresUtc,
+            RefreshTokenExpiresUtc: tokenResult.RefreshTokenExpiresUtc
         );
 
         return Ok(response);

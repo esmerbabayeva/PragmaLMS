@@ -5985,6 +5985,7 @@
     <!-- ========================================================= -->
     <script>
         const notificationPoller = { timer: null, visibilityHandler: null };
+        const proactiveRefresh = { timer: null };
         const PROBLEM_CODE_KEYS = {
             InstructorPendingApproval: 'err_instructor_pending_approval'
         };
@@ -9501,7 +9502,8 @@
                             if (!data || !data.accessToken) return null;
 
                             this.token = data.accessToken;
-                            PragmaSession.saveAccessToken(data.accessToken);
+                            PragmaSession.saveTokens(data);
+                            this.scheduleProactiveRefresh();
                             return data.accessToken;
                         } catch {
                             return null;
@@ -9510,6 +9512,22 @@
                         }
                     })();
                     return await this._refreshPromise;
+                },
+
+                scheduleProactiveRefresh() {
+                    this.cancelProactiveRefresh();
+                    if (!this.token) return;
+                    const delay = PragmaSession.nextRefreshDelayMs();
+                    if (delay === null) return;
+                    proactiveRefresh.timer = setTimeout(() => {
+                        proactiveRefresh.timer = null;
+                        if (this.token) this.refreshAccessToken();
+                    }, delay);
+                },
+
+                cancelProactiveRefresh() {
+                    clearTimeout(proactiveRefresh.timer);
+                    proactiveRefresh.timer = null;
                 },
 
                 handleSessionExpired() {
@@ -10169,7 +10187,8 @@
                             const data = await res.json().catch(() => ({}));
                             if (data?.accessToken) {
                                 this.token = data.accessToken;
-                                PragmaSession.saveAccessToken(data.accessToken);
+                                PragmaSession.saveTokens(data);
+                                this.scheduleProactiveRefresh();
                             }
                             this.passwordForm = { currentPassword: '', newPassword: '', confirmNewPassword: '' };
                             this.showToast(this.t('acc_toast_pw_changed'), 'success');
@@ -10315,7 +10334,8 @@
                             const data = await res.json().catch(() => ({}));
                             if (data?.accessToken) {
                                 this.token = data.accessToken;
-                                PragmaSession.saveAccessToken(data.accessToken);
+                                PragmaSession.saveTokens(data);
+                                this.scheduleProactiveRefresh();
                             }
                             this.hasPassword = true;
                             this.setPasswordForm = { newPassword: '', confirmNewPassword: '' };
@@ -10481,7 +10501,8 @@
                             const data = await res.json().catch(() => ({}));
                             if (data?.accessToken) {
                                 this.token = data.accessToken;
-                                PragmaSession.saveAccessToken(data.accessToken);
+                                PragmaSession.saveTokens(data);
+                                this.scheduleProactiveRefresh();
                             }
                             this.confirmLogoutOthers = false;
                             this.showToast(this.t('set_toast_logout_others'), 'success');
@@ -10623,6 +10644,7 @@
 
                     await this.loadCatalogCategories();
                     if (this.token) {
+                        this.scheduleProactiveRefresh();
                         await this.loadAccountProfile();
                         await this.checkSubscriptionStatus();
                         this.startPortalNotificationPolling();
@@ -10737,6 +10759,7 @@
                         this.userRoles = data.user?.roles || [];
                         this.isPro = data.user?.isPro || false;
                         PragmaSession.save(data, this.loginEmail);
+                        this.scheduleProactiveRefresh();
                         this.showLoginModal = false;
 
                         await this.loadAccountProfile();
@@ -10793,6 +10816,7 @@
                     await this.revokeServerSession();
                     this.cleanupGroups();
                     this.stopPortalNotificationPolling();
+                    this.cancelProactiveRefresh();
                     this.notificationsOpen = false;
                     this.notificationsList = [];
                     this.unreadNotificationCount = 0;

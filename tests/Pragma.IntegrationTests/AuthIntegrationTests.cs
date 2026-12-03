@@ -263,6 +263,8 @@ public class AuthIntegrationTests : IClassFixture<AuthIntegrationTestsFactory>
         authResult!.AccessToken.Should().NotBeNullOrEmpty();
         authResult.RefreshToken.Should().NotBeNullOrEmpty();
         authResult.ExpiresInMinutes.Should().BeGreaterThanOrEqualTo(60);
+        authResult.ExpiresUtc.Should().BeAfter(DateTime.UtcNow);
+        authResult.RefreshTokenExpiresUtc.Should().BeAfter(authResult.ExpiresUtc!.Value);
         authResult.User.Email.Should().Be("admin@pragma.edu.az");
         authResult.User.Roles.Should().Contain("Admin");
 

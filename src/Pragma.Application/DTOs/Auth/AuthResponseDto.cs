@@ -16,5 +16,7 @@ public record AuthResponseDto(
     string AccessToken,
     int ExpiresInMinutes,
     UserDto User,
-    string? RefreshToken = null
+    string? RefreshToken = null,
+    DateTime? ExpiresUtc = null,
+    DateTime? RefreshTokenExpiresUtc = null
 );
