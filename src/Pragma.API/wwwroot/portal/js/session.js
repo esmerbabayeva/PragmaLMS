@@ -17,6 +17,7 @@
         ACCESS_EXPIRES_KEY, REFRESH_EXPIRES_KEY, LEGACY_REFRESH_KEY
     ];
     const SESSION_KEYS = ['pragma_token', 'pragma_user_id', 'pragma_user'];
+    const QUIZ_DRAFT_PREFIX = 'pragma-quiz-draft-';
 
     localStorage.removeItem(LEGACY_REFRESH_KEY);
 
@@ -40,6 +41,7 @@
 
     function save(data, fallbackEmail) {
         const user = (data && data.user) || {};
+        clearQuizDrafts(user.id);
         const avatar = user.avatarUrl || user.profilePictureUrl || '';
         saveTokens(data);
         localStorage.setItem('pragma-user-id', user.id || '');
@@ -78,6 +80,18 @@
         return await task();
     }
 
+    function quizDraftKey(userId, key) {
+        return userId && key ? `${QUIZ_DRAFT_PREFIX}${userId}-${key}` : null;
+    }
+
+    function clearQuizDrafts(keepUserId) {
+        const keep = keepUserId ? `${QUIZ_DRAFT_PREFIX}${keepUserId}-` : null;
+        for (let i = sessionStorage.length - 1; i >= 0; i--) {
+            const k = sessionStorage.key(i);
+            if (k && k.startsWith(QUIZ_DRAFT_PREFIX) && !(keep && k.startsWith(keep))) sessionStorage.removeItem(k);
+        }
+    }
+
     function clear() {
         LOCAL_KEYS.forEach(k => localStorage.removeItem(k));
         SESSION_KEYS.forEach(k => sessionStorage.removeItem(k));
@@ -112,5 +126,5 @@
         window.location.href = portalUrlFor(user);
     }
 
-    root.PragmaSession = { save, saveTokens, nextRefreshDelayMs, freshStoredAccessToken, withRefreshLock, clear, completeLogin };
+    root.PragmaSession = { save, saveTokens, nextRefreshDelayMs, freshStoredAccessToken, withRefreshLock, quizDraftKey, clearQuizDrafts, clear, completeLogin };
 })(window);

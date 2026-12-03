@@ -10805,6 +10805,7 @@
                     this.proExpiresAt = null;
                     this.proDaysRemaining = 0;
                     PragmaSession.clear();
+                    if (!force) PragmaSession.clearQuizDrafts(null);
                     this.enrolledCourses = [];
                     if (window.location.hash) {
                         history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -12086,15 +12087,20 @@
                 },
 
                 saveQuizDraft(key, answers) {
-                    try { sessionStorage.setItem(`pragma-quiz-draft-${key}`, JSON.stringify(answers)); } catch (_) { }
+                    const storageKey = PragmaSession.quizDraftKey(this.userId, key);
+                    if (!storageKey) return;
+                    try { sessionStorage.setItem(storageKey, JSON.stringify(answers)); } catch (_) { }
                 },
 
                 loadQuizDraft(key) {
-                    try { return JSON.parse(sessionStorage.getItem(`pragma-quiz-draft-${key}`) || 'null'); } catch (_) { return null; }
+                    const storageKey = PragmaSession.quizDraftKey(this.userId, key);
+                    if (!storageKey) return null;
+                    try { return JSON.parse(sessionStorage.getItem(storageKey) || 'null'); } catch (_) { return null; }
                 },
 
                 clearQuizDraft(key) {
-                    sessionStorage.removeItem(`pragma-quiz-draft-${key}`);
+                    const storageKey = PragmaSession.quizDraftKey(this.userId, key);
+                    if (storageKey) sessionStorage.removeItem(storageKey);
                 },
 
                 toggleStudentQuizOption(qId, optId, isMultiple) {
