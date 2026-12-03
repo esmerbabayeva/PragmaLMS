@@ -273,7 +273,7 @@ public class AuthController : BaseApiController
         var hasAccessToken = !string.IsNullOrWhiteSpace(request.AccessToken);
         if (!hasAccessToken && string.IsNullOrWhiteSpace(request.IdToken))
         {
-            return BadRequest(new { title = "Validation Error", detail = "Google IdToken or AccessToken is required." });
+            return HandleResult(Result<TokenResultDto>.Failure(Error.Validation("Auth.GoogleTokenRequired", "Google IdToken or AccessToken is required.")));
         }
 
         var result = hasAccessToken
@@ -281,7 +281,7 @@ public class AuthController : BaseApiController
             : await _authService.GoogleLoginAsync(request.IdToken!, GetIpAddress(), GetUserAgent(), ct);
         if (result.IsFailure)
         {
-            return BadRequest(new { title = "Authentication Failed", detail = result.Error.Message });
+            return HandleResult(result);
         }
 
         SetRefreshTokenCookie(result.Value);
@@ -296,7 +296,7 @@ public class AuthController : BaseApiController
     {
         if (string.IsNullOrWhiteSpace(dto.Email))
         {
-            return BadRequest(new { title = "Validation Error", detail = "Email is required." });
+            return HandleResult(Result<bool>.Failure(Error.Validation("Auth.EmailRequired", "Email is required.")));
         }
 
         await _authService.RequestPasswordlessCodeAsync(dto.Email, GetIpAddress(), ct);
@@ -315,13 +315,13 @@ public class AuthController : BaseApiController
     {
         if (string.IsNullOrWhiteSpace(dto.Email) || string.IsNullOrWhiteSpace(dto.Code))
         {
-            return BadRequest(new { title = "Validation Error", detail = "Email and 6-digit code are required." });
+            return HandleResult(Result<TokenResultDto>.Failure(Error.Validation("Auth.ParametersRequired", "Email and 6-digit code are required.")));
         }
 
         var result = await _authService.VerifyPasswordlessCodeAsync(dto.Email, dto.Code, GetIpAddress(), GetUserAgent(), ct);
         if (result.IsFailure)
         {
-            return BadRequest(new { title = "Verification Failed", detail = result.Error.Message });
+            return HandleResult(result);
         }
 
         SetRefreshTokenCookie(result.Value);
@@ -342,14 +342,14 @@ public class AuthController : BaseApiController
 
         if (string.IsNullOrWhiteSpace(rawToken))
         {
-            return Unauthorized(new { title = "Unauthorized", detail = "Refresh token is missing." });
+            return HandleResult(Result<TokenResultDto>.Failure(Error.Unauthorized("Auth.RefreshTokenMissing", "Refresh token is missing.")));
         }
 
         var result = await _tokenService.RotateRefreshTokenAsync(rawToken, GetIpAddress(), GetUserAgent(), ct);
         if (result.IsFailure)
         {
             ClearRefreshTokenCookie();
-            return Unauthorized(new { title = "Unauthorized", detail = result.Error.Message });
+            return HandleResult(result);
         }
 
         SetRefreshTokenCookie(result.Value);
@@ -397,16 +397,11 @@ public class AuthController : BaseApiController
         var currentUserId = _currentUserService.UserId;
         if (!currentUserId.HasValue)
         {
-            return Unauthorized(new { title = "Unauthorized", detail = "User is not logged in." });
+            return HandleResult(Result<CurrentUserDto>.Failure(Error.Unauthorized("Auth.NotLoggedIn", "User is not logged in.")));
         }
 
         var result = await _authService.GetCurrentUserAsync(currentUserId.Value, ct);
-        if (result.IsFailure)
-        {
-            return NotFound(new { title = "Not Found", detail = result.Error.Message });
-        }
-
-        return Ok(result.Value);
+        return HandleResult(result);
     }
 
     private void SetRefreshTokenCookie(TokenResultDto tokens)

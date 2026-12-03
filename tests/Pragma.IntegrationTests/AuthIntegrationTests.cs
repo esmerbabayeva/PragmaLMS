@@ -133,13 +133,14 @@ public class AuthIntegrationTests : IClassFixture<AuthIntegrationTestsFactory>
     }
 
     [Fact]
-    public async Task PasswordlessFlow_InvalidCode_ReturnsBadRequest()
+    public async Task PasswordlessFlow_InvalidCode_ReturnsUnauthorizedProblemDetails()
     {
         var testEmail = $"fail_{Guid.NewGuid():N}@pragma.az";
         await _client.PostAsJsonAsync("/api/v1/auth/passwordless/request", new PasswordlessRequestDto(testEmail));
 
         var verifyResponse = await _client.PostAsJsonAsync("/api/v1/auth/passwordless/verify", new PasswordlessVerifyDto(testEmail, "000000"));
-        verifyResponse.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        verifyResponse.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await verifyResponse.Content.ReadAsStringAsync()).Should().Contain("\"detail\"").And.Contain("traceId");
     }
 
     [Fact]
@@ -174,10 +175,11 @@ public class AuthIntegrationTests : IClassFixture<AuthIntegrationTestsFactory>
     }
 
     [Fact]
-    public async Task GoogleLogin_InvalidAccessToken_ReturnsBadRequest()
+    public async Task GoogleLogin_InvalidAccessToken_ReturnsUnauthorizedProblemDetails()
     {
         var response = await _client.PostAsJsonAsync("/api/v1/auth/google", new GoogleLoginRequestDto(null, "forged-token"));
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("\"detail\"").And.Contain("traceId");
     }
 
     [Fact]
@@ -188,10 +190,11 @@ public class AuthIntegrationTests : IClassFixture<AuthIntegrationTestsFactory>
     }
 
     [Fact]
-    public async Task GoogleLogin_UnverifiedEmail_ReturnsBadRequest()
+    public async Task GoogleLogin_UnverifiedEmail_ReturnsUnauthorizedProblemDetails()
     {
         var response = await _client.PostAsJsonAsync("/api/v1/auth/google", new GoogleLoginRequestDto("unverified-google-token"));
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("\"detail\"").And.Contain("traceId");
     }
 
     [Fact]
