@@ -546,6 +546,7 @@ window.PragmaI18n.en = {
     msg_no_video_yet: "No video has been added for this lesson yet",
     player_prev_lesson: "Previous lesson",
     player_resumed_toast: "Resuming where you left off ({0})",
+    player_seek_unavailable: "The video player is not ready yet, please try again shortly.",
     tab_qa: "Q&A",
     qa_title: "Ask a question about this lesson",
     qa_ph_title: "Short question title",

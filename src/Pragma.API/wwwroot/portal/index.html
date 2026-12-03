@@ -12201,8 +12201,28 @@
                     this.showToast(`Video pleyer ${this.formatSeconds(seconds)} saniyəsinə atladı! (YouTube IFrame seekTo)`, 'success');
                 },
 
+                seekVideoTo(seconds) {
+                    const player = this._ytPlayer;
+                    if (!player || typeof player.seekTo !== 'function') {
+                        this.showToast(this.t('player_seek_unavailable'), 'error');
+                        return false;
+                    }
+                    try {
+                        const duration = typeof player.getDuration === 'function' ? Number(player.getDuration()) || 0 : 0;
+                        let target = Math.max(0, Number(seconds) || 0);
+                        if (duration > 0) target = Math.min(target, Math.max(0, duration - 0.5));
+                        player.seekTo(target, true);
+                        return true;
+                    } catch (_) {
+                        this.showToast(this.t('player_seek_unavailable'), 'error');
+                        return false;
+                    }
+                },
+
                 seekDelta(delta) {
-                    this.showToast(`Video ${delta > 0 ? '+' : ''}${delta} saniyə dəyişdirildi.`, 'success');
+                    const player = this._ytPlayer;
+                    const current = player && typeof player.getCurrentTime === 'function' ? Number(player.getCurrentTime()) || 0 : 0;
+                    this.seekVideoTo(current + delta);
                 },
 
                 applyCourseProgress(pData) {

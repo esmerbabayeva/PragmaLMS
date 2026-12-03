@@ -546,6 +546,7 @@ window.PragmaI18n.ru = {
     msg_no_video_yet: "Видео для этого урока еще не добавлено",
     player_prev_lesson: "Предыдущий урок",
     player_resumed_toast: "Продолжаем с места остановки ({0})",
+    player_seek_unavailable: "Видеоплеер ещё не готов, попробуйте чуть позже.",
     tab_qa: "Вопросы",
     qa_title: "Задайте вопрос по уроку",
     qa_ph_title: "Краткий заголовок вопроса",

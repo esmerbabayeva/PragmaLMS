@@ -546,6 +546,7 @@ window.PragmaI18n.az = {
     msg_no_video_yet: "Bu dərs üçün video hələ əlavə edilməyib",
     player_prev_lesson: "Əvvəlki dərs",
     player_resumed_toast: "Qaldığınız yerdən davam edirsiniz ({0})",
+    player_seek_unavailable: "Video pleyer hələ hazır deyil, bir az sonra yenidən cəhd edin.",
     tab_qa: "Sual-cavab",
     qa_title: "Dərs üzrə sual verin",
     qa_ph_title: "Sualın qısa başlığı",
