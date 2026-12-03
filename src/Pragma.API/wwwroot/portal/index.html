@@ -5983,6 +5983,8 @@
     <!-- 5. JAVASCRIPT: ALPINE.JS LOGIC & API CLIENT -->
     <!-- ========================================================= -->
     <script>
+        const notificationPoller = { timer: null, visibilityHandler: null };
+
         function pragmaApp() {
             return {
                 ...PragmaGroups(),
@@ -10350,31 +10352,73 @@
                 },
 
                 startPortalNotificationPolling() {
-                    if (!this.token || !window.PragmaModules?.dashboard?.startNotificationPolling) return;
-                    window.PragmaModules.dashboard.startNotificationPolling((count) => {
-                        this.unreadNotificationCount = Number(count) || 0;
-                    });
+                    if (!this.token) return;
+                    this.stopPortalNotificationPolling();
+                    const poll = () => {
+                        if (document.visibilityState === 'visible') this.refreshUnreadNotificationCount();
+                    };
+                    const startTimer = () => {
+                        if (!notificationPoller.timer) notificationPoller.timer = setInterval(poll, 60000);
+                    };
+                    notificationPoller.visibilityHandler = () => {
+                        if (document.visibilityState === 'hidden') {
+                            clearInterval(notificationPoller.timer);
+                            notificationPoller.timer = null;
+                            return;
+                        }
+                        poll();
+                        startTimer();
+                    };
+                    document.addEventListener('visibilitychange', notificationPoller.visibilityHandler);
+                    poll();
+                    if (document.visibilityState === 'visible') startTimer();
+                },
+
+                stopPortalNotificationPolling() {
+                    clearInterval(notificationPoller.timer);
+                    notificationPoller.timer = null;
+                    if (notificationPoller.visibilityHandler) {
+                        document.removeEventListener('visibilitychange', notificationPoller.visibilityHandler);
+                        notificationPoller.visibilityHandler = null;
+                    }
+                },
+
+                async refreshUnreadNotificationCount() {
+                    if (!this.token) return;
+                    try {
+                        const res = await this.apiFetch('/api/v1/notifications/unread-count');
+                        if (!res.ok) return;
+                        const value = await res.json();
+                        this.unreadNotificationCount = Number(typeof value === 'number' ? value : value?.count) || 0;
+                    } catch (_) { }
                 },
 
                 async toggleNotificationsDropdown() {
                     this.notificationsOpen = !this.notificationsOpen;
-                    if (this.notificationsOpen && this.token && window.PragmaModules?.dashboard) {
-                        this.notificationsLoading = true;
-                        try {
-                            const data = await window.PragmaModules.dashboard.loadNotifications(1, 20);
+                    if (!this.notificationsOpen || !this.token) return;
+                    this.notificationsLoading = true;
+                    try {
+                        const res = await this.apiFetch('/api/v1/notifications?page=1&pageSize=20');
+                        if (res.ok) {
+                            const data = await res.json();
                             this.notificationsList = Array.isArray(data?.items) ? data.items : (Array.isArray(data) ? data : []);
-                            this.unreadNotificationCount = await window.PragmaModules.dashboard.getUnreadNotificationCount();
-                        } finally {
-                            this.notificationsLoading = false;
                         }
+                        await this.refreshUnreadNotificationCount();
+                    } catch (_) {
+                        this.showToast(this.t('lbl_generic_error'), 'error');
+                    } finally {
+                        this.notificationsLoading = false;
                     }
                 },
 
                 async markNotificationAsRead(notif) {
-                    if (!notif || notif.isRead || !window.PragmaModules?.dashboard) return;
-                    await window.PragmaModules.dashboard.markNotificationRead(notif.id);
-                    notif.isRead = true;
-                    this.unreadNotificationCount = Math.max(0, (this.unreadNotificationCount || 1) - 1);
+                    if (!notif || notif.isRead || !this.token) return;
+                    try {
+                        const res = await this.apiFetch(`/api/v1/notifications/${encodeURIComponent(notif.id)}/read`, { method: 'POST' });
+                        if (!res.ok) return;
+                        notif.isRead = true;
+                        this.unreadNotificationCount = Math.max(0, (this.unreadNotificationCount || 1) - 1);
+                    } catch (_) { }
                 },
 
                 async openNotification(notif) {
@@ -10419,8 +10463,13 @@
                 },
 
                 async markAllNotificationsAsRead() {
-                    if (!window.PragmaModules?.dashboard) return;
-                    await window.PragmaModules.dashboard.markAllNotificationsRead();
+                    if (!this.token) return;
+                    try {
+                        const res = await this.apiFetch('/api/v1/notifications/read-all', { method: 'POST' });
+                        if (!res.ok) return;
+                    } catch (_) {
+                        return;
+                    }
                     this.notificationsList = (this.notificationsList || []).map(n => ({ ...n, isRead: true }));
                     this.unreadNotificationCount = 0;
                 },
@@ -10750,9 +10799,7 @@
                         return;
                     }
                     this.cleanupGroups();
-                    if (window.PragmaModules?.dashboard?.stopNotificationPolling) {
-                        window.PragmaModules.dashboard.stopNotificationPolling();
-                    }
+                    this.stopPortalNotificationPolling();
                     this.notificationsOpen = false;
                     this.notificationsList = [];
                     this.unreadNotificationCount = 0;
