@@ -475,7 +475,8 @@ public class PortalUiAndAttendanceTests
         var studentId = Guid.NewGuid();
         var adminId = Guid.NewGuid();
 
-        var course = new Course { Title = "Reinstate Course", Slug = "reinstate-course" };
+        var instructorId = Guid.NewGuid();
+        var course = new Course { Title = "Reinstate Course", Slug = "reinstate-course", InstructorId = instructorId };
         context.Courses.Add(course);
 
         var cohort = new Cohort
@@ -515,6 +516,10 @@ public class PortalUiAndAttendanceTests
         );
 
         // 1. Səbəbsiz bərpa cəhdi -> Validation Error
+        var instructorRes = await cohortService.ReinstateStudentAsync(cohort.Id, studentId, "Səbəb", instructorId, isAdmin: false);
+        Assert.True(instructorRes.IsFailure);
+        Assert.Equal("Cohort.ReinstateAdminOnly", instructorRes.Error.Code);
+
         var failRes = await cohortService.ReinstateStudentAsync(cohort.Id, studentId, "", adminId, isAdmin: true);
         Assert.True(failRes.IsFailure);
         Assert.Equal(ErrorType.Validation, failRes.Error.Type);

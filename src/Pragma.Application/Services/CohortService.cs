@@ -511,9 +511,9 @@ public class CohortService : ICohortService
 
         if (cohort == null) return Result<bool>.Failure(Error.NotFound("Cohort.NotFound", "Kohort tapılmadı."));
 
-        if (!isAdmin && cohort.Course?.InstructorId != currentUserId)
+        if (!isAdmin)
         {
-            return Result<bool>.Failure(Error.Forbidden("Cohort.Forbidden", "Tələbəni bərpa etmək səlahiyyətiniz yoxdur."));
+            return Result<bool>.Failure(Error.Forbidden("Cohort.ReinstateAdminOnly", "Xaric edilmiş tələbəni yalnız Admin bərpa edə bilər."));
         }
 
         var enrollment = await _context.CohortEnrollments
