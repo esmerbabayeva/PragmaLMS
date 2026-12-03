@@ -9394,10 +9394,9 @@
                     document.cookie = `pragma-lang=${lang}; path=/; max-age=31536000`;
 
                     if (this.token && syncToServer) {
-                        fetch('/api/v1/account/preferences', {
+                        this.apiFetch('/api/v1/account/preferences', {
                             method: 'PUT',
                             headers: {
-                                'Authorization': `Bearer ${this.token}`,
                                 'Content-Type': 'application/json'
                             },
                             body: JSON.stringify({ preferredLanguage: lang })
@@ -9455,10 +9454,9 @@
                     const nextPref = this.isDark ? 'light' : 'dark';
                     this.applyTheme(nextPref);
                     if (this.token) {
-                        fetch('/api/v1/account/preferences', {
+                        this.apiFetch('/api/v1/account/preferences', {
                             method: 'PUT',
                             headers: {
-                                'Authorization': `Bearer ${this.token}`,
                                 'Content-Type': 'application/json'
                             },
                             body: JSON.stringify({ themePreference: nextPref })
@@ -9517,27 +9515,31 @@
                 },
 
                 async apiFetch(url, options = {}) {
+                    const { _retried, ...fetchOptions } = options;
                     const headers = {
                         'Accept-Language': this.currentLang || 'az',
                         'X-Language': this.currentLang || 'az',
-                        ...(options.headers || {})
+                        ...(fetchOptions.headers || {})
                     };
                     if (this.token && !headers['Authorization']) {
                         headers['Authorization'] = `Bearer ${this.token}`;
                     }
-                    const res = await fetch(url, { ...options, headers });
-                    if (res.status === 401 && !options._retried && this.token) {
-                        const newToken = await this.refreshAccessToken();
-                        if (newToken) {
-                            const retryHeaders = {
-                                ...headers,
-                                'Authorization': `Bearer ${newToken}`
-                            };
-                            return await fetch(url, { ...options, headers: retryHeaders, _retried: true });
-                        }
+                    const res = await fetch(url, { ...fetchOptions, headers });
+                    if (res.status !== 401 || !this.token) return res;
+                    if (_retried) {
                         this.handleSessionExpired();
+                        return res;
                     }
-                    return res;
+                    const newToken = await this.refreshAccessToken();
+                    if (!newToken) {
+                        this.handleSessionExpired();
+                        return res;
+                    }
+                    return await this.apiFetch(url, {
+                        ...fetchOptions,
+                        headers: { ...(fetchOptions.headers || {}), 'Authorization': `Bearer ${newToken}` },
+                        _retried: true
+                    });
                 },
 
                 formatProfileMemberDate(d) {
@@ -9728,10 +9730,9 @@
                         this.settingsOriginal.themePreference = this.themePreference;
                     }
                     if (this.token) {
-                        fetch('/api/v1/account/preferences', {
+                        this.apiFetch('/api/v1/account/preferences', {
                             method: 'PUT',
                             headers: {
-                                'Authorization': `Bearer ${this.token}`,
                                 'Content-Type': 'application/json'
                             },
                             body: JSON.stringify({ themePreference: this.themePreference })
@@ -9867,10 +9868,9 @@
                             if (localTheme && validThemes.includes(localTheme)) {
                                 this.applyTheme(localTheme, true);
                                 if (accountTheme !== localTheme) {
-                                    fetch('/api/v1/account/preferences', {
+                                    this.apiFetch('/api/v1/account/preferences', {
                                         method: 'PUT',
                                         headers: {
-                                            'Authorization': `Bearer ${this.token}`,
                                             'Content-Type': 'application/json'
                                         },
                                         body: JSON.stringify({ themePreference: localTheme })
@@ -9990,10 +9990,9 @@
 
                     this.accountSaving = true;
                     try {
-                        const res = await fetch('/api/v1/account/profile', {
+                        const res = await this.apiFetch('/api/v1/account/profile', {
                             method: 'PUT',
                             headers: {
-                                'Authorization': `Bearer ${this.token}`,
                                 'Content-Type': 'application/json'
                             },
                             body: JSON.stringify({
@@ -10044,10 +10043,9 @@
 
                     this.accountSaving = true;
                     try {
-                        const res = await fetch('/api/v1/account/email', {
+                        const res = await this.apiFetch('/api/v1/account/email', {
                             method: 'PUT',
                             headers: {
-                                'Authorization': `Bearer ${this.token}`,
                                 'Content-Type': 'application/json'
                             },
                             body: JSON.stringify({ currentPassword, newEmail })
@@ -10083,9 +10081,8 @@
                     this.emailError = '';
                     this.accountSaving = true;
                     try {
-                        const res = await fetch('/api/v1/account/email/resend', {
+                        const res = await this.apiFetch('/api/v1/account/email/resend', {
                             method: 'POST',
-                            headers: { 'Authorization': `Bearer ${this.token}` }
                         });
                         if (res.ok) {
                             const data = await res.json().catch(() => ({}));
@@ -10114,9 +10111,8 @@
                     this.emailError = '';
                     this.accountSaving = true;
                     try {
-                        const res = await fetch('/api/v1/account/email/pending', {
+                        const res = await this.apiFetch('/api/v1/account/email/pending', {
                             method: 'DELETE',
-                            headers: { 'Authorization': `Bearer ${this.token}` }
                         });
                         if (res.ok) {
                             this.pendingEmail = '';
@@ -10155,11 +10151,10 @@
 
                     this.accountSaving = true;
                     try {
-                        const res = await fetch('/api/v1/account/password', {
+                        const res = await this.apiFetch('/api/v1/account/password', {
                             method: 'PUT',
                             credentials: 'include',
                             headers: {
-                                'Authorization': `Bearer ${this.token}`,
                                 'Content-Type': 'application/json'
                             },
                             body: JSON.stringify({ currentPassword, newPassword, confirmNewPassword })
@@ -10498,9 +10493,8 @@
                 async logoutAllDevices() {
                     this.accountSaving = true;
                     try {
-                        const res = await fetch('/api/v1/account/logout-all', {
+                        const res = await this.apiFetch('/api/v1/account/logout-all', {
                             method: 'POST',
-                            headers: { 'Authorization': `Bearer ${this.token}` }
                         });
                         if (res.ok) {
                             this.confirmLogoutAll = false;
@@ -10811,9 +10805,8 @@
                         if (this.catalogProFilter === 'true') url += `&isPro=true`;
                         else if (this.catalogProFilter === 'false') url += `&isPro=false`;
 
-                        const res = await fetch(url, {
+                        const res = await this.apiFetch(url, {
                             headers: {
-                                ...(this.token ? { 'Authorization': `Bearer ${this.token}` } : {}),
                                 'Accept-Language': this.currentLang || 'az',
                                 'X-Language': this.currentLang || 'az'
                             }
@@ -10932,9 +10925,8 @@
                     this.loadCourseReviews(course.id);
                     try {
                         const langParam = `lang=${encodeURIComponent(this.currentLang || 'az')}`;
-                        const res = await fetch(`/api/courses/${course.id}?${langParam}`, {
+                        const res = await this.apiFetch(`/api/courses/${course.id}?${langParam}`, {
                             headers: {
-                                ...(this.token ? { 'Authorization': `Bearer ${this.token}` } : {}),
                                 'Accept-Language': this.currentLang || 'az',
                                 'X-Language': this.currentLang || 'az'
                             }
@@ -11197,10 +11189,9 @@
                     if (!confirm(confirmMsg)) return;
                     this.proLoading = true;
                     try {
-                        const res = await fetch('/api/subscription/cancel', {
+                        const res = await this.apiFetch('/api/subscription/cancel', {
                             method: 'POST',
                             headers: {
-                                'Authorization': `Bearer ${this.token}`,
                                 'Content-Type': 'application/json'
                             }
                         });
@@ -11578,9 +11569,7 @@
                     this.teacherGroupLiveSessions = [];
                     if (!this.token || !cohortId) return;
                     try {
-                        const res = await fetch(`/api/live-sessions/cohort/${cohortId}`, {
-                            headers: { 'Authorization': `Bearer ${this.token}` }
-                        });
+                        const res = await this.apiFetch(`/api/live-sessions/cohort/${cohortId}`);
                         if (res.ok) {
                             this.teacherGroupLiveSessions = await res.json();
                         }
@@ -11728,9 +11717,7 @@
                         if (!courseRes.ok) throw new Error('Kurs tapılmadı');
                         this.activeCourse = await courseRes.json();
 
-                        const resumeRes = await fetch(`/api/courses/${courseId}/resume`, {
-                            headers: { 'Authorization': `Bearer ${this.token}` }
-                        });
+                        const resumeRes = await this.apiFetch(`/api/courses/${courseId}/resume`);
 
                         let targetLessonId = null;
                         let lastSeconds = 0;
@@ -12035,9 +12022,7 @@
                 async loadLessonNotes() {
                     if (!this.token || !this.activeLesson) return;
                     try {
-                        const res = await fetch(`/api/lessons/${this.activeLesson.id}/notes`, {
-                            headers: { 'Authorization': `Bearer ${this.token}` }
-                        });
+                        const res = await this.apiFetch(`/api/lessons/${this.activeLesson.id}/notes`);
                         if (res.ok) {
                             this.lessonNotes = await res.json();
                         }
@@ -12049,11 +12034,10 @@
                 async addLessonNote() {
                     if (!this.newNoteText.trim() || !this.activeLesson) return;
                     try {
-                        const res = await fetch(`/api/lessons/${this.activeLesson.id}/notes`, {
+                        const res = await this.apiFetch(`/api/lessons/${this.activeLesson.id}/notes`, {
                             method: 'POST',
                             headers: {
-                                'Content-Type': 'application/json',
-                                'Authorization': `Bearer ${this.token}`
+                                'Content-Type': 'application/json'
                             },
                             body: JSON.stringify({
                                 positionSeconds: 45,
@@ -12071,9 +12055,8 @@
 
                 async deleteLessonNote(id) {
                     try {
-                        await fetch(`/api/notes/${id}`, {
+                        await this.apiFetch(`/api/notes/${id}`, {
                             method: 'DELETE',
-                            headers: { 'Authorization': `Bearer ${this.token}` }
                         });
                         await this.loadLessonNotes();
                     } catch (e) {
@@ -12088,9 +12071,7 @@
                     if (!this.token || !this.isStudent) return;
                     if (this.activeLesson && this.activeLesson.id === lessonId && this.activeLesson.hasQuiz === false) return;
                     try {
-                        const res = await fetch(`/api/lessons/${lessonId}/quiz`, {
-                            headers: { 'Authorization': `Bearer ${this.token}` }
-                        });
+                        const res = await this.apiFetch(`/api/lessons/${lessonId}/quiz`);
                         if (res.ok) {
                             this.lessonQuiz = await res.json();
                             this.loadQuizHistory(this.lessonQuiz && this.lessonQuiz.id);
@@ -12105,11 +12086,24 @@
                                         this.quizAnswers[q.id] = null;
                                     }
                                 });
+                                Object.assign(this.quizAnswers, this.loadQuizDraft(`lesson-${this.lessonQuiz.id}`) || {});
                             }
                         }
                     } catch (e) {
                         console.error('Test yüklənmədi', e);
                     }
+                },
+
+                saveQuizDraft(key, answers) {
+                    try { sessionStorage.setItem(`pragma-quiz-draft-${key}`, JSON.stringify(answers)); } catch (_) { }
+                },
+
+                loadQuizDraft(key) {
+                    try { return JSON.parse(sessionStorage.getItem(`pragma-quiz-draft-${key}`) || 'null'); } catch (_) { return null; }
+                },
+
+                clearQuizDraft(key) {
+                    sessionStorage.removeItem(`pragma-quiz-draft-${key}`);
                 },
 
                 toggleStudentQuizOption(qId, optId, isMultiple) {
@@ -12159,16 +12153,18 @@
                             }
                         });
 
-                        const res = await fetch(`/api/quizzes/${this.lessonQuiz.id}/submit`, {
+                        const draftKey = `lesson-${this.lessonQuiz.id}`;
+                        this.saveQuizDraft(draftKey, this.quizAnswers);
+                        const res = await this.apiFetch(`/api/quizzes/${this.lessonQuiz.id}/submit`, {
                             method: 'POST',
                             headers: {
-                                'Content-Type': 'application/json',
-                                'Authorization': `Bearer ${this.token}`
+                                'Content-Type': 'application/json'
                             },
                             body: JSON.stringify({ answers })
                         });
 
                         if (res.ok) {
+                            this.clearQuizDraft(draftKey);
                             this.quizResult = await res.json();
                             this.loadQuizHistory(this.lessonQuiz && this.lessonQuiz.id);
                             this.refreshQuizSession();
@@ -12475,9 +12471,8 @@
                     if (!this.token) return;
                     const courseId = course.courseId || course.id;
                     try {
-                        const res = await fetch(`/api/courses/${courseId}/certificate`, {
+                        const res = await this.apiFetch(`/api/courses/${courseId}/certificate`, {
                             method: 'POST',
-                            headers: { 'Authorization': `Bearer ${this.token}` }
                         });
                         if (res.ok) {
                             this.certificateData = await res.json();
@@ -12496,9 +12491,7 @@
                     if (!this.activeCourse?.id && !this.certificateData?.courseId) return;
                     const cId = this.certificateData?.courseId || this.activeCourse?.id;
                     try {
-                        const res = await fetch(`/api/courses/${cId}/certificate/download`, {
-                            headers: { 'Authorization': `Bearer ${this.token}` }
-                        });
+                        const res = await this.apiFetch(`/api/courses/${cId}/certificate/download`);
                         if (!res.ok) {
                             this.showToast('Sertifikat yüklənə bilmədi.', 'error');
                             return;
@@ -12533,9 +12526,7 @@
                 async downloadCohortCertificate(certId) {
                     if (!certId) return;
                     try {
-                        const res = await fetch(`/api/certificates/${certId}/download`, {
-                            headers: { 'Authorization': `Bearer ${this.token}` }
-                        });
+                        const res = await this.apiFetch(`/api/certificates/${certId}/download`);
                         if (!res.ok) {
                             this.showToast('Sertifikat yüklənə bilmədi.', 'error');
                             return;
@@ -12587,9 +12578,8 @@
                             ? '/api/courses?pageSize=50&includeAllStatuses=true'
                             : (this.userId ? `/api/courses?pageSize=50&includeAllStatuses=true&instructorId=${this.userId}` : '/api/courses?pageSize=50&includeAllStatuses=true');
                         const url = `${baseUrl}&${langParam}`;
-                        const courseRes = await fetch(url, {
+                        const courseRes = await this.apiFetch(url, {
                             headers: {
-                                ...(this.token ? { 'Authorization': `Bearer ${this.token}` } : {}),
                                 'Accept-Language': this.currentLang || 'az',
                                 'X-Language': this.currentLang || 'az'
                             }
@@ -12639,11 +12629,10 @@
                             categoryId: this.newCourseForm.categoryId
                         };
 
-                        const res = await fetch('/api/courses', {
+                        const res = await this.apiFetch('/api/courses', {
                             method: 'POST',
                             headers: {
-                                'Content-Type': 'application/json',
-                                'Authorization': `Bearer ${this.token}`
+                                'Content-Type': 'application/json'
                             },
                             body: JSON.stringify(payload)
                         });
@@ -12670,9 +12659,8 @@
                             ? `/api/courses/${course.id}/unpublish`
                             : `/api/courses/${course.id}/publish`;
 
-                        const res = await fetch(endpoint, {
+                        const res = await this.apiFetch(endpoint, {
                             method: 'PUT',
-                            headers: { 'Authorization': `Bearer ${this.token}` }
                         });
 
                         if (res.ok) {
@@ -12691,9 +12679,8 @@
                 async deleteInstructorCourse(courseId) {
                     if (!confirm('Bu kursu silmək istədiyinizə əminsiniz?')) return;
                     try {
-                        const res = await fetch(`/api/courses/${courseId}`, {
+                        const res = await this.apiFetch(`/api/courses/${courseId}`, {
                             method: 'DELETE',
-                            headers: { 'Authorization': `Bearer ${this.token}` }
                         });
                         if (res.ok) {
                             await this.loadInstructorData();
@@ -12735,11 +12722,10 @@
                         return;
                     }
                     try {
-                        const res = await fetch('/api/enrollments/manage/add-student', {
+                        const res = await this.apiFetch('/api/enrollments/manage/add-student', {
                             method: 'POST',
                             headers: {
-                                'Content-Type': 'application/json',
-                                'Authorization': `Bearer ${this.token}`
+                                'Content-Type': 'application/json'
                             },
                             body: JSON.stringify({
                                 courseId: this.enrollStudentForm.courseId,
@@ -12999,9 +12985,8 @@
                     if (!this.isTeacher && !this.isAdmin) return;
                     this.teacherLoading = true;
                     try {
-                        const res = await fetch(`/api/teacher/groups?lang=${encodeURIComponent(this.currentLang || 'az')}`, {
+                        const res = await this.apiFetch(`/api/teacher/groups?lang=${encodeURIComponent(this.currentLang || 'az')}`, {
                             headers: {
-                                'Authorization': `Bearer ${this.token}`,
                                 'Accept-Language': this.currentLang || 'az',
                                 'X-Language': this.currentLang || 'az'
                             }
@@ -13040,9 +13025,8 @@
                 async loadGroupStudents(groupId) {
                     if (!groupId) return;
                     try {
-                        const res = await fetch(`/api/teacher/groups/${groupId}/students?lang=${encodeURIComponent(this.currentLang || 'az')}`, {
+                        const res = await this.apiFetch(`/api/teacher/groups/${groupId}/students?lang=${encodeURIComponent(this.currentLang || 'az')}`, {
                             headers: {
-                                'Authorization': `Bearer ${this.token}`,
                                 'Accept-Language': this.currentLang || 'az',
                                 'X-Language': this.currentLang || 'az'
                             }
@@ -13080,7 +13064,7 @@
                 },
 
                 journalAuthHeaders(json = false) {
-                    const headers = { 'Authorization': `Bearer ${this.token}`, 'Accept-Language': this.currentLang || 'az' };
+                    const headers = { 'Accept-Language': this.currentLang || 'az' };
                     if (json) headers['Content-Type'] = 'application/json';
                     return headers;
                 },
@@ -13098,8 +13082,8 @@
                     this.journalLoading = true;
                     try {
                         const [cohortRes, sheetsRes] = await Promise.all([
-                            fetch(`/api/cohorts/${groupId}`, { headers: this.journalAuthHeaders() }),
-                            fetch(`/api/cohorts/${groupId}/attendance`, { headers: this.journalAuthHeaders() })
+                            this.apiFetch(`/api/cohorts/${groupId}`, { headers: this.journalAuthHeaders() }),
+                            this.apiFetch(`/api/cohorts/${groupId}/attendance`, { headers: this.journalAuthHeaders() })
                         ]);
                         if (this.journalCohortId !== groupId) return;
                         this.journalCohort = cohortRes.ok ? await cohortRes.json() : null;
@@ -13116,7 +13100,7 @@
                 async reloadJournalSheets() {
                     const groupId = this.journalCohortId;
                     if (!groupId) return;
-                    const res = await fetch(`/api/cohorts/${groupId}/attendance`, { headers: this.journalAuthHeaders() });
+                    const res = await this.apiFetch(`/api/cohorts/${groupId}/attendance`, { headers: this.journalAuthHeaders() });
                     if (res.ok && this.journalCohortId === groupId) {
                         this.journalSheets = await res.json();
                     }
@@ -13397,7 +13381,7 @@
                     if (!cohortId || entries.length === 0) return;
                     this.journalSaving = true;
                     try {
-                        const res = await fetch(`/api/cohorts/${cohortId}/attendance`, {
+                        const res = await this.apiFetch(`/api/cohorts/${cohortId}/attendance`, {
                             method: 'POST',
                             headers: this.journalAuthHeaders(true),
                             body: JSON.stringify({ date: this.journalDate, entries })
@@ -13433,7 +13417,7 @@
                     }));
                     this.journalSaving = true;
                     try {
-                        const res = await fetch(`/api/cohorts/${cohortId}/grades/bulk`, {
+                        const res = await this.apiFetch(`/api/cohorts/${cohortId}/grades/bulk`, {
                             method: 'POST',
                             headers: this.journalAuthHeaders(true),
                             body: JSON.stringify({ grades })
@@ -13455,9 +13439,8 @@
                 async loadGroupQuizzes(groupId) {
                     if (!groupId) return;
                     try {
-                        const res = await fetch(`/api/teacher/groups/${groupId}/quizzes?lang=${encodeURIComponent(this.currentLang || 'az')}`, {
+                        const res = await this.apiFetch(`/api/teacher/groups/${groupId}/quizzes?lang=${encodeURIComponent(this.currentLang || 'az')}`, {
                             headers: {
-                                'Authorization': `Bearer ${this.token}`,
                                 'Accept-Language': this.currentLang || 'az',
                                 'X-Language': this.currentLang || 'az'
                             }
@@ -13522,11 +13505,10 @@
                             teacherFeedback: this.gradeForm.feedback || ''
                         };
 
-                        const res = await fetch('/api/teacher/grades', {
+                        const res = await this.apiFetch('/api/teacher/grades', {
                             method: 'POST',
                             headers: {
-                                'Content-Type': 'application/json',
-                                'Authorization': `Bearer ${this.token}`
+                                'Content-Type': 'application/json'
                             },
                             body: JSON.stringify(payload)
                         });
@@ -13579,11 +13561,10 @@
                             teacherFeedback: this.attendanceForm.feedback || ''
                         };
 
-                        const res = await fetch('/api/teacher/grades', {
+                        const res = await this.apiFetch('/api/teacher/grades', {
                             method: 'POST',
                             headers: {
-                                'Content-Type': 'application/json',
-                                'Authorization': `Bearer ${this.token}`
+                                'Content-Type': 'application/json'
                             },
                             body: JSON.stringify(payload)
                         });
@@ -13613,9 +13594,7 @@
                     }
                     try {
                         this.isExportingGroupExcel = true;
-                        const res = await fetch(`/api/teacher/groups/${gId}/export-excel`, {
-                            headers: { 'Authorization': `Bearer ${this.token}` }
-                        });
+                        const res = await this.apiFetch(`/api/teacher/groups/${gId}/export-excel`);
                         if (!res.ok) {
                             const err = await res.json().catch(() => ({}));
                             this.showToast(this.t('msg_excel_export_failed') + (err.detail || res.statusText), 'error');
@@ -13687,9 +13666,8 @@
                     if (matchedGroup && matchedGroup.courseId) {
                         courseIdToFetch = matchedGroup.courseId;
                     }
-                    const res = await fetch(`/api/courses/${courseIdToFetch}?lang=${encodeURIComponent(this.currentLang || 'az')}`, {
+                    const res = await this.apiFetch(`/api/courses/${courseIdToFetch}?lang=${encodeURIComponent(this.currentLang || 'az')}`, {
                         headers: {
-                            'Authorization': `Bearer ${this.token}`,
                             'Accept-Language': this.currentLang || 'az',
                             'X-Language': this.currentLang || 'az'
                         }
@@ -13843,11 +13821,10 @@
                     };
 
                     try {
-                        const res = await fetch(`/api/lessons/${this.newQuizForm.lessonId}/quiz`, {
+                        const res = await this.apiFetch(`/api/lessons/${this.newQuizForm.lessonId}/quiz`, {
                             method: 'POST',
                             headers: {
-                                'Content-Type': 'application/json',
-                                'Authorization': `Bearer ${this.token}`
+                                'Content-Type': 'application/json'
                             },
                             body: JSON.stringify(payload)
                         });
@@ -13904,9 +13881,7 @@
                     this.notesLoading = true;
                     this.notesList = [];
                     try {
-                        const res = await fetch(`/api/cohorts/${this.selectedTeacherGroupId}/students/${studentId}/notes`, {
-                            headers: { 'Authorization': `Bearer ${this.token}` }
-                        });
+                        const res = await this.apiFetch(`/api/cohorts/${this.selectedTeacherGroupId}/students/${studentId}/notes`);
                         if (res.ok) {
                             const raw = await res.json();
                             this.notesList = (Array.isArray(raw) ? raw : []).map(n => ({
@@ -13956,20 +13931,18 @@
                             gradeComponent: this.noteForm.gradeComponent !== null && this.noteForm.gradeComponent !== undefined && this.noteForm.gradeComponent !== '' ? parseInt(this.noteForm.gradeComponent) : null
                         };
                         if (this.noteForm.id) {
-                            res = await fetch(`/api/cohorts/${this.selectedTeacherGroupId}/notes/${this.noteForm.id}`, {
+                            res = await this.apiFetch(`/api/cohorts/${this.selectedTeacherGroupId}/notes/${this.noteForm.id}`, {
                                 method: 'PUT',
                                 headers: {
-                                    'Content-Type': 'application/json',
-                                    'Authorization': `Bearer ${this.token}`
+                                    'Content-Type': 'application/json'
                                 },
                                 body: JSON.stringify(payload)
                             });
                         } else {
-                            res = await fetch(`/api/cohorts/${this.selectedTeacherGroupId}/students/${this.selectedStudentForNotes.studentId}/notes`, {
+                            res = await this.apiFetch(`/api/cohorts/${this.selectedTeacherGroupId}/students/${this.selectedStudentForNotes.studentId}/notes`, {
                                 method: 'POST',
                                 headers: {
-                                    'Content-Type': 'application/json',
-                                    'Authorization': `Bearer ${this.token}`
+                                    'Content-Type': 'application/json'
                                 },
                                 body: JSON.stringify(payload)
                             });
@@ -13997,9 +13970,8 @@
                     if (!confirm(this.t('msg_confirm_delete_note'))) return;
 
                     try {
-                        const res = await fetch(`/api/cohorts/${this.selectedTeacherGroupId}/notes/${noteId}`, {
+                        const res = await this.apiFetch(`/api/cohorts/${this.selectedTeacherGroupId}/notes/${noteId}`, {
                             method: 'DELETE',
-                            headers: { 'Authorization': `Bearer ${this.token}` }
                         });
                         if (res.ok) {
                             await this.loadStudentNotes(this.selectedStudentForNotes.studentId);
@@ -14020,9 +13992,8 @@
                 async loadQuizTemplates() {
                     this.templatesLoading = true;
                     try {
-                        const res = await fetch('/api/quiz-templates', {
+                        const res = await this.apiFetch('/api/quiz-templates', {
                             headers: {
-                                'Authorization': `Bearer ${this.token}`,
                                 'Accept-Language': this.currentLang || 'az'
                             }
                         });
@@ -14067,9 +14038,7 @@
 
                 async openEditTemplateModal(tpl) {
                     try {
-                        const res = await fetch(`/api/quiz-templates/${tpl.id}`, {
-                            headers: { 'Authorization': `Bearer ${this.token}` }
-                        });
+                        const res = await this.apiFetch(`/api/quiz-templates/${tpl.id}`);
                         if (res.ok) {
                             const data = await res.json();
                             this.editingTemplateId = data.id;
@@ -14180,11 +14149,10 @@
                         const url = this.editingTemplateId ? `/api/quiz-templates/${this.editingTemplateId}` : '/api/quiz-templates';
                         const method = this.editingTemplateId ? 'PUT' : 'POST';
 
-                        const res = await fetch(url, {
+                        const res = await this.apiFetch(url, {
                             method: method,
                             headers: {
-                                'Content-Type': 'application/json',
-                                'Authorization': `Bearer ${this.token}`
+                                'Content-Type': 'application/json'
                             },
                             body: JSON.stringify(payload)
                         });
@@ -14207,9 +14175,8 @@
                 async deleteQuizTemplate(id) {
                     if (!confirm(this.t('msg_confirm_delete_template'))) return;
                     try {
-                        const res = await fetch(`/api/quiz-templates/${id}`, {
+                        const res = await this.apiFetch(`/api/quiz-templates/${id}`, {
                             method: 'DELETE',
-                            headers: { 'Authorization': `Bearer ${this.token}` }
                         });
                         if (res.ok) {
                             await this.loadQuizTemplates();
@@ -14230,9 +14197,8 @@
                     try {
                         const targetCohort = cohortId || this.selectedTeacherGroupId;
                         const url = targetCohort ? `/api/quiz-assignments?cohortId=${targetCohort}` : '/api/quiz-assignments';
-                        const res = await fetch(url, {
+                        const res = await this.apiFetch(url, {
                             headers: {
-                                'Authorization': `Bearer ${this.token}`,
                                 'Accept-Language': this.currentLang || 'az'
                             }
                         });
@@ -14300,11 +14266,10 @@
                             endDateUtc: this.assignForm.endDate ? new Date(this.assignForm.endDate).toISOString() : null
                         };
 
-                        const res = await fetch('/api/quiz-assignments', {
+                        const res = await this.apiFetch('/api/quiz-assignments', {
                             method: 'POST',
                             headers: {
-                                'Content-Type': 'application/json',
-                                'Authorization': `Bearer ${this.token}`
+                                'Content-Type': 'application/json'
                             },
                             body: JSON.stringify(payload)
                         });
@@ -14327,9 +14292,8 @@
 
                 async toggleAssignmentActive(id) {
                     try {
-                        const res = await fetch(`/api/quiz-assignments/${id}/toggle-active`, {
+                        const res = await this.apiFetch(`/api/quiz-assignments/${id}/toggle-active`, {
                             method: 'PUT',
-                            headers: { 'Authorization': `Bearer ${this.token}` }
                         });
                         if (res.ok) {
                             await this.loadQuizAssignments();
@@ -14342,9 +14306,8 @@
                 async deleteQuizAssignment(id) {
                     if (!confirm(this.t('msg_confirm_delete_assignment'))) return;
                     try {
-                        const res = await fetch(`/api/quiz-assignments/${id}`, {
+                        const res = await this.apiFetch(`/api/quiz-assignments/${id}`, {
                             method: 'DELETE',
-                            headers: { 'Authorization': `Bearer ${this.token}` }
                         });
                         if (res.ok) {
                             await this.loadQuizAssignments();
@@ -14377,9 +14340,8 @@
                     if (!this.isStudent) return;
                     this.studentAssignedLoading = true;
                     try {
-                        const res = await fetch('/api/quiz-assignments/my-assigned', {
+                        const res = await this.apiFetch('/api/quiz-assignments/my-assigned', {
                             headers: {
-                                'Authorization': `Bearer ${this.token}`,
                                 'Accept-Language': this.currentLang || 'az'
                             }
                         });
@@ -14395,9 +14357,7 @@
 
                 async takeAssignedQuiz(assignment) {
                     try {
-                        const res = await fetch(`/api/quiz-assignments/${assignment.id}/take`, {
-                            headers: { 'Authorization': `Bearer ${this.token}` }
-                        });
+                        const res = await this.apiFetch(`/api/quiz-assignments/${assignment.id}/take`);
                         if (res.ok) {
                             const data = await res.json();
                             this.activeAssignmentTaking = {
@@ -14408,6 +14368,7 @@
                             this.activeAssignmentTaking.questions.forEach((q, idx) => {
                                 this.assignmentAnswers[idx] = [];
                             });
+                            Object.assign(this.assignmentAnswers, this.loadQuizDraft(`assignment-${assignment.id}`) || {});
 
                             if (data.timeLimitMinutes) {
                                 this.assignmentRemainingSeconds = data.timeLimitMinutes * 60;
@@ -14451,16 +14412,18 @@
                             });
                         });
 
-                        const res = await fetch(`/api/quiz-assignments/${this.activeAssignmentTaking.assignmentId}/submit`, {
+                        const draftKey = `assignment-${this.activeAssignmentTaking.assignmentId}`;
+                        this.saveQuizDraft(draftKey, this.assignmentAnswers);
+                        const res = await this.apiFetch(`/api/quiz-assignments/${this.activeAssignmentTaking.assignmentId}/submit`, {
                             method: 'POST',
                             headers: {
-                                'Content-Type': 'application/json',
-                                'Authorization': `Bearer ${this.token}`
+                                'Content-Type': 'application/json'
                             },
                             body: JSON.stringify({ answers: answersPayload })
                         });
 
                         if (res.ok) {
+                            this.clearQuizDraft(draftKey);
                             this.assignmentResultData = await res.json();
                             this.refreshQuizSession();
                             this.showAssignmentTakingModal = false;
@@ -14488,9 +14451,8 @@
                     this.studentGradeDetails = null;
                     try {
                         const langParam = `lang=${encodeURIComponent(this.currentLang || 'az')}`;
-                        const res = await fetch(`/api/student/my-grades/cohorts?${langParam}`, {
+                        const res = await this.apiFetch(`/api/student/my-grades/cohorts?${langParam}`, {
                             headers: {
-                                'Authorization': `Bearer ${this.token}`,
                                 'Accept-Language': this.currentLang || 'az',
                                 'X-Language': this.currentLang || 'az'
                             }
@@ -14518,9 +14480,8 @@
                     this.studentGradesLoading = true;
                     try {
                         const langParam = `lang=${encodeURIComponent(this.currentLang || 'az')}`;
-                        const res = await fetch(`/api/student/my-grades/cohorts/${this.selectedStudentCohortId}?${langParam}`, {
+                        const res = await this.apiFetch(`/api/student/my-grades/cohorts/${this.selectedStudentCohortId}?${langParam}`, {
                             headers: {
-                                'Authorization': `Bearer ${this.token}`,
                                 'Accept-Language': this.currentLang || 'az',
                                 'X-Language': this.currentLang || 'az'
                             }
@@ -14591,11 +14552,10 @@
                             isEndOfDay: this.teacherDeadlineIsEndOfDay,
                             time: this.teacherDeadlineIsEndOfDay ? null : (this.teacherDeadlineTime || '23:59')
                         };
-                        const res = await fetch(`/api/cohorts/${this.selectedTeacherGroupId}/final-deadline`, {
+                        const res = await this.apiFetch(`/api/cohorts/${this.selectedTeacherGroupId}/final-deadline`, {
                             method: 'PUT',
                             headers: {
                                 'Content-Type': 'application/json',
-                                'Authorization': `Bearer ${this.token}`,
                                 'Accept-Language': this.currentLang || 'az'
                             },
                             body: JSON.stringify(payload)
@@ -14623,11 +14583,10 @@
                         const payload = {
                             clearToDefault: true
                         };
-                        const res = await fetch(`/api/cohorts/${this.selectedTeacherGroupId}/final-deadline`, {
+                        const res = await this.apiFetch(`/api/cohorts/${this.selectedTeacherGroupId}/final-deadline`, {
                             method: 'PUT',
                             headers: {
                                 'Content-Type': 'application/json',
-                                'Authorization': `Bearer ${this.token}`,
                                 'Accept-Language': this.currentLang || 'az'
                             },
                             body: JSON.stringify(payload)
@@ -14656,11 +14615,10 @@
                     this.studentSubmittingLink = true;
                     try {
                         const payload = { url: this.studentSubmissionUrl.trim() };
-                        const res = await fetch(`/api/cohorts/${this.selectedStudentCohortId}/final-submission`, {
+                        const res = await this.apiFetch(`/api/cohorts/${this.selectedStudentCohortId}/final-submission`, {
                             method: 'PUT',
                             headers: {
                                 'Content-Type': 'application/json',
-                                'Authorization': `Bearer ${this.token}`,
                                 'Accept-Language': this.currentLang || 'az'
                             },
                             body: JSON.stringify(payload)
