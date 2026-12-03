@@ -58,7 +58,16 @@ public class InstructorRegistrationIntegrationTests : IClassFixture<CustomWebApp
 
         var blocked = await instructor.PostAsJsonAsync("/api/courses", await NewCourseAsync());
         blocked.StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await blocked.Content.ReadAsStringAsync()).Should().Contain("Instructor.PendingApproval");
+        blocked.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
+        var problem = (await blocked.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>());
+        problem.GetProperty("status").GetInt32().Should().Be(403);
+        problem.GetProperty("detail").GetString().Should().Be("Hesabınız hələ admin tərəfindən təsdiqlənməyib.");
+        problem.GetProperty("code").GetString().Should().Be("InstructorPendingApproval");
+        problem.TryGetProperty("traceId", out _).Should().BeTrue();
+
+        var gradingBlocked = await instructor.GetAsync($"/api/cohorts/{Guid.NewGuid()}/final-submissions");
+        gradingBlocked.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await gradingBlocked.Content.ReadAsStringAsync()).Should().Contain("InstructorPendingApproval");
 
         var student = _factory.CreateClient();
         var studentReg = await student.PostAsJsonAsync("/api/v1/auth/register", NewRegistration(UserRoles.Student));
@@ -74,6 +83,9 @@ public class InstructorRegistrationIntegrationTests : IClassFixture<CustomWebApp
 
         var created = await instructor.PostAsJsonAsync("/api/courses", await NewCourseAsync());
         created.IsSuccessStatusCode.Should().BeTrue(await created.Content.ReadAsStringAsync());
+
+        var gradingAfter = await instructor.GetAsync($"/api/cohorts/{Guid.NewGuid()}/final-submissions");
+        (await gradingAfter.Content.ReadAsStringAsync()).Should().NotContain("InstructorPendingApproval");
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<IAppDbContext>();

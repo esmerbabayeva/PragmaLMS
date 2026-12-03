@@ -1,11 +1,13 @@
 using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Asp.Versioning;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
+using Pragma.API.Authorization;
 using Pragma.API.Configuration;
 using Pragma.API.Filters;
 using Pragma.API.Middlewares;
@@ -183,22 +185,27 @@ builder.Services.AddAuthorization(options =>
 
     // 2. Instructor & Content Management Policies
     options.AddPolicy(AuthorizationPolicies.CanManageCourses, policy =>
-        policy.RequireRole(UserRoles.Admin, UserRoles.Instructor, UserRoles.Moderator));
+        policy.RequireRole(UserRoles.Admin, UserRoles.Instructor, UserRoles.Moderator)
+              .AddRequirements(new InstructorApprovedRequirement()));
 
     options.AddPolicy(AuthorizationPolicies.CanManageEnrollments, policy =>
-        policy.RequireRole(UserRoles.Admin, UserRoles.Instructor, UserRoles.Moderator));
+        policy.RequireRole(UserRoles.Admin, UserRoles.Instructor, UserRoles.Moderator)
+              .AddRequirements(new InstructorApprovedRequirement()));
 
     options.AddPolicy(AuthorizationPolicies.CanManageCohorts, policy =>
-        policy.RequireRole(UserRoles.Admin, UserRoles.Instructor, UserRoles.Moderator));
+        policy.RequireRole(UserRoles.Admin, UserRoles.Instructor, UserRoles.Moderator)
+              .AddRequirements(new InstructorApprovedRequirement()));
 
     options.AddPolicy(AuthorizationPolicies.CanManageQuiz, policy =>
-        policy.RequireRole(UserRoles.Admin, UserRoles.Instructor, UserRoles.Teacher));
+        policy.RequireRole(UserRoles.Admin, UserRoles.Instructor, UserRoles.Teacher)
+              .AddRequirements(new InstructorApprovedRequirement()));
 
     options.AddPolicy(AuthorizationPolicies.CanViewGroups, policy =>
         policy.RequireRole(UserRoles.Admin, UserRoles.Moderator, UserRoles.Instructor, UserRoles.Teacher));
 
     options.AddPolicy(AuthorizationPolicies.CanGradeStudents, policy =>
-        policy.RequireRole(UserRoles.Admin, UserRoles.Instructor, UserRoles.Teacher));
+        policy.RequireRole(UserRoles.Admin, UserRoles.Instructor, UserRoles.Teacher)
+              .AddRequirements(new InstructorApprovedRequirement()));
 
     options.AddPolicy(AuthorizationPolicies.CanViewResults, policy =>
         policy.RequireRole(UserRoles.Admin, UserRoles.Moderator, UserRoles.Instructor, UserRoles.Teacher));
@@ -225,6 +232,8 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy(AuthorizationPolicies.CanManageProfile, policy =>
         policy.RequireAuthenticatedUser());
 });
+builder.Services.AddScoped<IAuthorizationHandler, InstructorApprovedHandler>();
+builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, PendingInstructorAuthorizationResultHandler>();
 
 var corsSectionOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 var rootAllowedOrigins = builder.Configuration.GetSection("AllowedOrigins").Get<string[]>() ?? [];
