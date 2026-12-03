@@ -31,16 +31,16 @@ public class GoogleTokenValidator : IGoogleTokenValidator
             return null;
         }
 
+        var clientId = GoogleClientId.Get(_configuration);
+        if (clientId is null)
+        {
+            _logger.LogWarning("Google ID token rejected: Google:ClientId is not configured.");
+            return null;
+        }
+
         try
         {
-            var clientId = _configuration["Google:ClientId"];
-            var settings = new GoogleJsonWebSignature.ValidationSettings();
-
-            if (!string.IsNullOrWhiteSpace(clientId))
-            {
-                settings.Audience = new[] { clientId };
-            }
-
+            var settings = new GoogleJsonWebSignature.ValidationSettings { Audience = new[] { clientId } };
             var payload = await GoogleJsonWebSignature.ValidateAsync(idToken, settings);
             if (payload == null)
             {
@@ -63,8 +63,8 @@ public class GoogleTokenValidator : IGoogleTokenValidator
 
     public async Task<GoogleIdentityDto?> ValidateAccessTokenAsync(string accessToken, CancellationToken cancellationToken = default)
     {
-        var clientId = _configuration["Google:ClientId"];
-        if (string.IsNullOrWhiteSpace(accessToken) || string.IsNullOrWhiteSpace(clientId))
+        var clientId = GoogleClientId.Get(_configuration);
+        if (string.IsNullOrWhiteSpace(accessToken) || clientId is null)
         {
             return null;
         }

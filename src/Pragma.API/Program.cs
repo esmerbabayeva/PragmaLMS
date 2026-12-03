@@ -17,6 +17,7 @@ using Pragma.Domain.Enums;
 using Pragma.Infrastructure;
 using Pragma.Infrastructure.Identity;
 using Pragma.Infrastructure.Persistence;
+using Pragma.Infrastructure.Services;
 using Scalar.AspNetCore;
 using Serilog;
 
@@ -358,22 +359,25 @@ if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
     app.MapGet("/docs", () => Results.Redirect("/scalar/v1"));
 }
 
+if (GoogleClientId.Get(app.Configuration) is null)
+{
+    app.Logger.LogWarning(
+        "Google:ClientId is not configured; Google sign-in is disabled. Set it with 'dotnet user-secrets set \"Google:ClientId\" <id>' (Development) or the Google__ClientId environment variable.");
+}
+
 app.MapGet("/api/config", (IConfiguration configuration, IWebHostEnvironment environment) =>
 {
     var adminUrl = configuration["AdminPanel:Url"] ?? "http://localhost:5089";
     var isDev = environment.IsDevelopment();
     var allowDemoUpgrade = SandboxPayments.IsEnabled(configuration, environment);
-    var googleClientId = configuration["Google:ClientId"];
-    var hasGoogleClientId = !string.IsNullOrWhiteSpace(googleClientId)
-        && googleClientId.EndsWith(".apps.googleusercontent.com", StringComparison.OrdinalIgnoreCase)
-        && !googleClientId.StartsWith("your-", StringComparison.OrdinalIgnoreCase);
+    var googleClientId = GoogleClientId.Get(configuration);
 
     return Results.Ok(new
     {
         adminPanelUrl = adminUrl,
         isDevelopment = isDev,
         allowDemoUpgrade,
-        googleClientId = hasGoogleClientId ? googleClientId : null
+        googleClientId
     });
 }).AllowAnonymous();
 
