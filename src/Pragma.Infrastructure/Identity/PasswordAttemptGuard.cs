@@ -7,8 +7,8 @@ namespace Pragma.Infrastructure.Identity;
 public sealed class LockoutSettings
 {
     public const string SectionName = "Auth:Lockout";
-    public const int DefaultMaxFailedAccessAttempts = 3;
-    public const int DefaultDurationSeconds = 30;
+    public const int DefaultMaxFailedAccessAttempts = 5;
+    public const int DefaultDurationSeconds = 300;
 
     public int MaxFailedAccessAttempts { get; set; } = DefaultMaxFailedAccessAttempts;
     public int DurationSeconds { get; set; } = DefaultDurationSeconds;
