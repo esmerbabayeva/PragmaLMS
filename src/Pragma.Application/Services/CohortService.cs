@@ -422,11 +422,8 @@ public class CohortService : ICohortService
         {
             if (existingEnrollment.Status == CohortEnrollmentStatus.Dropped)
             {
-                existingEnrollment.Status = CohortEnrollmentStatus.Enrolled;
-                existingEnrollment.DroppedAtUtc = null;
-                existingEnrollment.DroppedReason = null;
-                await _context.SaveChangesAsync(ct);
-                return Result<bool>.Success(true);
+                return Result<bool>.Failure(Error.Conflict("Cohort.StudentDropped",
+                    "Tələbə bu kohortdan xaric edilib. Bərpa üçün səbəb göstərməklə «Bərpa et» əməliyyatından istifadə edin."));
             }
             return Result<bool>.Failure(Error.Conflict("Cohort.AlreadyEnrolled", "Tələbə artıq bu kohortda qeydiyyatdadır."));
         }
@@ -458,6 +455,8 @@ public class CohortService : ICohortService
         }
 
         await _context.SaveChangesAsync(ct);
+        await WriteEnrollmentAuditAsync(currentUserId, "CohortStudentEnrolled", enrollment.Id,
+            $"Tələbə (ID: {studentId}) kohorta (ID: {cohortId}) qeydiyyatdan keçirildi.", ct);
         return Result<bool>.Success(true);
     }
 
@@ -489,7 +488,27 @@ public class CohortService : ICohortService
         enrollment.DroppedReason = "Rəhbərlik tərəfindən qrupdan çıxarıldı.";
 
         await _context.SaveChangesAsync(ct);
+        await WriteEnrollmentAuditAsync(currentUserId, "CohortStudentRemoved", enrollment.Id,
+            $"Tələbə (ID: {studentId}) kohortdan (ID: {cohortId}) çıxarıldı (Dropped).", ct);
         return Result<bool>.Success(true);
+    }
+
+    private async Task WriteEnrollmentAuditAsync(Guid actorId, string action, Guid enrollmentId, string details, CancellationToken ct)
+    {
+        if (_auditLog == null)
+        {
+            return;
+        }
+
+        var actor = await _userLookup.GetUserByIdAsync(actorId, ct);
+        await _auditLog.LogAsync(
+            userId: actorId,
+            userEmail: actor?.Email,
+            action: action,
+            entityName: nameof(CohortEnrollment),
+            entityId: enrollmentId.ToString(),
+            details: details,
+            cancellationToken: ct);
     }
 
     public async Task<Result<bool>> ReinstateStudentAsync(

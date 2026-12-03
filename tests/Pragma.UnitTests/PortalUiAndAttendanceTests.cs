@@ -469,6 +469,65 @@ public class PortalUiAndAttendanceTests
     }
 
     [Fact]
+    public async Task EnrollStudent_DroppedStudent_IsRejected_AndEnrollRemoveAreAudited()
+    {
+        using var context = CreateInMemoryContext();
+        var adminId = Guid.NewGuid();
+        var droppedId = Guid.NewGuid();
+        var newStudentId = Guid.NewGuid();
+
+        var course = new Course { Title = "Enroll Audit Course", Slug = "enroll-audit-course", DeliveryMode = DeliveryMode.Cohort };
+        var cohort = new Cohort
+        {
+            Name = "Enroll Audit Cohort",
+            Course = course,
+            CourseId = course.Id,
+            TeacherId = Guid.NewGuid(),
+            StartDate = DateTime.UtcNow.AddMonths(-1),
+            EndDate = DateTime.UtcNow.AddMonths(2)
+        };
+        context.Courses.Add(course);
+        context.Cohorts.Add(cohort);
+        context.CohortEnrollments.Add(new CohortEnrollment { CohortId = cohort.Id, StudentId = droppedId, Status = CohortEnrollmentStatus.Dropped });
+        await context.SaveChangesAsync();
+
+        var userLookupMock = new Mock<IUserLookupService>();
+        userLookupMock.Setup(u => u.GetUserByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Guid id, CancellationToken _) => new UserBasicInfoDto(id, "User", $"{id:N}@pragma.az"));
+        var auditMock = new Mock<IAuditLogService>();
+        var cohortService = new CohortService(
+            context,
+            userLookupMock.Object,
+            new CreateCohortValidator(),
+            new UpdateCohortValidator(),
+            new CreateCohortScheduleValidator(),
+            new Mock<IAcademicGradeService>().Object,
+            new Mock<ICertificateEligibilityPolicy>().Object,
+            auditMock.Object);
+
+        var droppedRes = await cohortService.EnrollStudentAsync(cohort.Id, droppedId, adminId, isAdmin: true);
+        Assert.True(droppedRes.IsFailure);
+        Assert.Equal("Cohort.StudentDropped", droppedRes.Error.Code);
+        Assert.Equal(CohortEnrollmentStatus.Dropped, (await context.CohortEnrollments.FirstAsync(e => e.StudentId == droppedId)).Status);
+
+        Assert.True((await cohortService.EnrollStudentAsync(cohort.Id, newStudentId, adminId, isAdmin: true)).IsSuccess);
+        Assert.True((await cohortService.RemoveStudentAsync(cohort.Id, newStudentId, adminId, isAdmin: true)).IsSuccess);
+
+        foreach (var action in new[] { "CohortStudentEnrolled", "CohortStudentRemoved" })
+        {
+            auditMock.Verify(a => a.LogAsync(
+                adminId,
+                $"{adminId:N}@pragma.az",
+                action,
+                nameof(CohortEnrollment),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                null,
+                It.IsAny<CancellationToken>()), Times.Once);
+        }
+    }
+
+    [Fact]
     public async Task ReinstateStudent_RequiresReason_AndAudits()
     {
         using var context = CreateInMemoryContext();
