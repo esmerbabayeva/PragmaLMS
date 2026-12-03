@@ -584,6 +584,7 @@ window.PragmaI18n.en = {
     curr_quiz_deleted: "Quiz deleted.",
     instr_pending_title: "Your account is awaiting admin approval",
     instr_pending_desc: "Your instructor account has been created. You can create courses and build the curriculum once an admin approves it.",
+    err_instructor_pending_approval: "Your account has not been approved by an admin yet.",
     tab_lesson_text: "Lesson text",
     cg_title: "Course grade book",
     cg_subtitle: "Quiz results and overall course completion",

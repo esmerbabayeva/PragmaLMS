@@ -584,6 +584,7 @@ window.PragmaI18n.az = {
     curr_quiz_deleted: "Quiz silindi.",
     instr_pending_title: "Hesabınız admin təsdiqini gözləyir",
     instr_pending_desc: "Müəllim hesabınız yaradıldı. Admin təsdiqlədikdən sonra kurs yarada və kurrikulum qura biləcəksiniz.",
+    err_instructor_pending_approval: "Hesabınız hələ admin tərəfindən təsdiqlənməyib.",
     tab_lesson_text: "Dərs mətni",
     cg_title: "Kurslar üzrə qiymət jurnalı",
     cg_subtitle: "Quiz nəticələri və kursun ümumi tamamlanma faizi",

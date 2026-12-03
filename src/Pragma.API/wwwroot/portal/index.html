@@ -5985,6 +5985,9 @@
     <!-- ========================================================= -->
     <script>
         const notificationPoller = { timer: null, visibilityHandler: null };
+        const PROBLEM_CODE_KEYS = {
+            InstructorPendingApproval: 'err_instructor_pending_approval'
+        };
 
         function pragmaApp() {
             return {
@@ -10539,7 +10542,15 @@
                     }
                 },
 
+                problemCodeMessage(err) {
+                    const code = err && (err.code || err.title);
+                    const key = code && PROBLEM_CODE_KEYS[code];
+                    return key ? this.t(key) : null;
+                },
+
                 extractProblemMessage(err, fallback) {
+                    const byCode = this.problemCodeMessage(err);
+                    if (byCode) return byCode;
                     if (err && err.errors) {
                         const firstKey = Object.keys(err.errors)[0];
                         if (firstKey && Array.isArray(err.errors[firstKey]) && err.errors[firstKey].length > 0) {
@@ -10636,6 +10647,11 @@
                             await this.openMyProfile();
                         } else if (!hashHandled) {
                             if (this.isInstructor) {
+                                if (urlParams.get('pending') === '1') {
+                                    this.instructorPendingApproval = true;
+                                    this.showToast(this.t('err_instructor_pending_approval'), 'error');
+                                    history.replaceState(null, '', window.location.pathname + window.location.hash);
+                                }
                                 this.activeView = 'instructor';
                                 await this.loadInstructorData();
                             } else if (this.isTeacher) {
@@ -12595,7 +12611,11 @@
                                 'X-Language': this.currentLang || 'az'
                             }
                         });
-                        if (courseRes.ok) {
+                        if (!courseRes.ok) {
+                            const err = await courseRes.json().catch(() => ({}));
+                            if ((err.code || err.title) === 'InstructorPendingApproval') this.instructorPendingApproval = true;
+                            this.showToast(this.extractProblemMessage(err, this.t('lbl_generic_error')), 'error');
+                        } else {
                             const data = await courseRes.json();
                             this.instructorCourses = (data.items || []).map(c => ({
                                 ...c,
@@ -12609,6 +12629,7 @@
                         }
                     } catch (e) {
                         console.error('Instructor məlumatları yüklənmədi', e);
+                        this.showToast(this.t('lbl_generic_error'), 'error');
                     } finally {
                         this.instructorLoading = false;
                     }

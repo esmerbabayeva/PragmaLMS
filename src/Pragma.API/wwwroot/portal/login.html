@@ -237,7 +237,9 @@
 
                     const roles = data.user?.roles || [];
                     if (roles.includes('Instructor')) {
-                        window.location.href = '/portal/index.html?view=instructor';
+                        window.location.href = data.user?.isPendingInstructorApproval
+                            ? '/portal/index.html?view=instructor&pending=1'
+                            : '/portal/index.html?view=instructor';
                     } else if (roles.includes('Teacher')) {
                         window.location.href = '/portal/index.html?view=teacher';
                     } else {
