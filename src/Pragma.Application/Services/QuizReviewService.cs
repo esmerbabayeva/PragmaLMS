@@ -92,7 +92,7 @@ public class QuizReviewService : IQuizReviewService
             return Result<QuizReviewDetailDto>.Failure(Error.NotFound("QuizReview.NotFound", "Yoxlanmalı cəhd tapılmadı."));
 
         var student = await _userLookup.GetUserByIdAsync(attempt.StudentId, ct);
-        var questions = attempt.Quiz!.Questions.ToDictionary(q => q.Id);
+        var questions = (await LoadAttemptQuestionsAsync(attempt.Quiz!.Id, attempt.Answers, ct)).ToDictionary(q => q.Id);
         var answers = attempt.Answers
             .Where(a => questions.ContainsKey(a.QuestionId))
             .OrderBy(a => questions[a.QuestionId].OrderIndex)
@@ -126,8 +126,9 @@ public class QuizReviewService : IQuizReviewService
             return Result<QuizResultDto>.Failure(Error.Conflict("QuizReview.NotPending", "Bu cəhd artıq qiymətləndirilib."));
 
         var quiz = await _context.Quizzes
-            .Include(q => q.Questions).ThenInclude(q => q.Options)
+            .AsNoTracking()
             .FirstAsync(q => q.Id == attempt.QuizId, ct);
+        quiz.Questions = await LoadAttemptQuestionsAsync(quiz.Id, attempt.Answers, ct);
         var questions = quiz.Questions.ToDictionary(q => q.Id);
         var pending = attempt.Answers.Where(a => !a.AwardedPoints.HasValue).ToDictionary(a => a.QuestionId);
         var grades = dto.Answers.ToDictionary(g => g.QuestionId);
@@ -169,6 +170,21 @@ public class QuizReviewService : IQuizReviewService
         }
 
         return null;
+    }
+
+    private async Task<List<Question>> LoadAttemptQuestionsAsync(Guid quizId, IEnumerable<QuizAttemptAnswer> answers, CancellationToken ct)
+    {
+        var answeredIds = answers.Select(a => a.QuestionId).Distinct().ToList();
+        var answeredOldVersion = answeredIds.Count > 0 && await _context.Questions
+            .IgnoreQueryFilters()
+            .AnyAsync(q => answeredIds.Contains(q.Id) && q.IsDeleted, ct);
+
+        return await _context.Questions
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Include(q => q.Options)
+            .Where(q => q.QuizId == quizId && (answeredOldVersion ? answeredIds.Contains(q.Id) : !q.IsDeleted))
+            .ToListAsync(ct);
     }
 
     private async Task NotifyStudentAsync(QuizAttempt attempt, Quiz quiz, CancellationToken ct)

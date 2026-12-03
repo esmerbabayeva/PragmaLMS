@@ -81,23 +81,7 @@ public class QuizService : IQuizService
             existingQuiz.TimeLimitMinutes = dto.TimeLimitMinutes;
             existingQuiz.MaxAttempts = dto.MaxAttempts;
 
-            var oldQuestions = existingQuiz.Questions.ToList();
-            var oldQuestionIds = oldQuestions.Select(q => q.Id).ToList();
-            var oldAnswers = await _context.QuizAttemptAnswers.Where(a => oldQuestionIds.Contains(a.QuestionId)).ToListAsync(cancellationToken);
-            if (oldAnswers.Count > 0)
-            {
-                _context.QuizAttemptAnswers.RemoveRange(oldAnswers);
-            }
-
-            var oldOptions = oldQuestions.SelectMany(q => q.Options).ToList();
-            if (oldOptions.Count > 0)
-            {
-                _context.AnswerOptions.RemoveRange(oldOptions);
-            }
-            if (oldQuestions.Count > 0)
-            {
-                _context.Questions.RemoveRange(oldQuestions);
-            }
+            SoftDeleteQuestions(existingQuiz.Questions);
 
             foreach (var qDto in dto.Questions)
             {
@@ -205,13 +189,13 @@ public class QuizService : IQuizService
         quiz.TimeLimitMinutes = dto.TimeLimitMinutes;
         quiz.MaxAttempts = dto.MaxAttempts;
 
-        // Sualları yenilə
-        _context.QuizAttemptAnswers.RemoveRange(_context.QuizAttemptAnswers.Where(a => quiz.Questions.Select(qu => qu.Id).Contains(a.QuestionId)));
-        quiz.Questions.Clear();
+        SoftDeleteQuestions(quiz.Questions);
 
         foreach (var qDto in dto.Questions)
         {
-            quiz.Questions.Add(BuildQuestion(qDto));
+            var question = BuildQuestion(qDto);
+            question.QuizId = quiz.Id;
+            _context.Questions.Add(question);
         }
 
         await _context.SaveChangesAsync(cancellationToken);
@@ -516,6 +500,18 @@ public class QuizService : IQuizService
                 $"«{quiz.Title}» ({courseTitle}) testində yoxlanmalı açıq cavab var.",
                 NotificationType.QuizReview,
                 "/portal/index.html#teacher-reviews"), ct);
+        }
+    }
+
+    private static void SoftDeleteQuestions(IEnumerable<Question> questions)
+    {
+        foreach (var question in questions)
+        {
+            foreach (var option in question.Options)
+            {
+                option.MarkDeleted();
+            }
+            question.MarkDeleted();
         }
     }
 
