@@ -583,7 +583,7 @@ public class AdminService : IAdminService
         }
 
         var user = await _userManager.FindByIdAsync(id.ToString());
-        if (user == null)
+        if (user == null || user.IsDeleted)
         {
             return Result.Failure(Error.NotFound("Admin.UserNotFound", "İstifadəçi tapılmadı."));
         }
@@ -601,10 +601,18 @@ public class AdminService : IAdminService
         }
 
         var userEmail = user.Email;
-        var result = await _userManager.DeleteAsync(user);
+        user.IsDeleted = true;
+        user.IsActive = false;
+        var result = await _userManager.UpdateAsync(user);
         if (!result.Succeeded)
         {
             return Result.Failure(Error.Validation("Admin.DeleteFailed", "İstifadəçi silinə bilmədi."));
+        }
+
+        await _userManager.UpdateSecurityStampAsync(user);
+        if (_tokenService != null)
+        {
+            await _tokenService.RevokeAllUserTokensAsync(user.Id, cancellationToken);
         }
 
         await _auditLogService.LogAsync(
