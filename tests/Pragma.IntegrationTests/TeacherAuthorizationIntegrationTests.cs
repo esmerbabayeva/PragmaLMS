@@ -95,7 +95,7 @@ public class TeacherAuthorizationIntegrationTests : IClassFixture<CustomWebAppli
     }
 
     [Fact]
-    public async Task Teacher_AssignAttendanceForStudent_ShouldSucceed()
+    public async Task Teacher_AssignAttendanceCountsViaGrades_ShouldBeRejected()
     {
         var teacherToken = await LoginAsync("teacher@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
 
@@ -139,7 +139,8 @@ public class TeacherAuthorizationIntegrationTests : IClassFixture<CustomWebAppli
 
         var gradeResponse = await _client.SendAsync(gradeRequest);
         var body = await gradeResponse.Content.ReadAsStringAsync();
-        gradeResponse.StatusCode.Should().Be(HttpStatusCode.OK, because: $"Response body: {body}");
+        gradeResponse.StatusCode.Should().Be(HttpStatusCode.BadRequest, because: $"Response body: {body}");
+        body.Should().Contain("Attendance.UseAttendanceEndpoint");
     }
 
     [Fact]

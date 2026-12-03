@@ -397,7 +397,6 @@ public class TeacherService : ITeacherService
             .Include(c => c.Course)
             .Include(c => c.Enrollments)
             .Include(c => c.GradeEntries)
-            .Include(c => c.AttendanceRecords)
             .FirstOrDefaultAsync(c => c.Id == dto.GroupId && !c.IsDeleted, ct);
 
         if (cohort != null)
@@ -411,6 +410,13 @@ public class TeacherService : ITeacherService
             if (cohortEnrollment == null)
             {
                 return Result<bool>.Failure(Error.NotFound("Enrollment.NotFound", "Tələbə bu qrupda qeydiyyatda deyil."));
+            }
+
+            if (dto.AbsentCount.HasValue || dto.LateCount.HasValue)
+            {
+                return Result<bool>.Failure(Error.Validation(
+                    "Attendance.UseAttendanceEndpoint",
+                    "Kohort davamiyyəti say ilə dəyişdirilmir. Dərs günü üzrə /api/cohorts/{id}/attendance endpoint-indən istifadə edin."));
             }
 
             var now = DateTime.UtcNow;
@@ -472,121 +478,6 @@ public class TeacherService : ITeacherService
                         GradedAtUtc = now,
                         Notes = dto.TeacherFeedback?.Trim()
                     });
-                }
-            }
-
-            // 1.3 Davamiyyət (Qayıb və Gecikmə)
-            if (dto.AbsentCount.HasValue || dto.LateCount.HasValue)
-            {
-                var targetAbsents = Math.Max(0, dto.AbsentCount ?? 0);
-                var targetLates = Math.Max(0, dto.LateCount ?? 0);
-
-                var existingRecords = cohort.AttendanceRecords.Where(a => a.StudentId == dto.StudentId && !a.IsDeleted).ToList();
-                var currentAbsents = existingRecords.Where(a => a.Status == AttendanceStatus.Absent).ToList();
-                var currentLates = existingRecords.Where(a => a.Status == AttendanceStatus.Late).ToList();
-                var otherRecords = existingRecords.Where(a => a.Status != AttendanceStatus.Absent && a.Status != AttendanceStatus.Late).ToList();
-
-                var usedDates = existingRecords.Select(r => r.Date).ToHashSet();
-
-                // Qayıbları sinxronlaşdır
-                while (currentAbsents.Count < targetAbsents)
-                {
-                    if (otherRecords.Count > 0)
-                    {
-                        var recToReuse = otherRecords[0];
-                        otherRecords.RemoveAt(0);
-                        recToReuse.Status = AttendanceStatus.Absent;
-                        recToReuse.RecordedByUserId = teacherId;
-                        recToReuse.RecordedAtUtc = now;
-                        recToReuse.MarkUpdated();
-                        currentAbsents.Add(recToReuse);
-                    }
-                    else
-                    {
-                        var candidate = DateOnly.FromDateTime(DateTime.UtcNow);
-                        while (usedDates.Contains(candidate))
-                        {
-                            candidate = candidate.AddDays(-1);
-                        }
-                        usedDates.Add(candidate);
-
-                        var rec = new AttendanceRecord
-                        {
-                            CohortId = cohort.Id,
-                            StudentId = dto.StudentId,
-                            Date = candidate,
-                            Status = AttendanceStatus.Absent,
-                            RecordedByUserId = teacherId,
-                            RecordedAtUtc = now
-                        };
-                        _context.AttendanceRecords.Add(rec);
-                        existingRecords.Add(rec);
-                        currentAbsents.Add(rec);
-                    }
-                }
-                while (currentAbsents.Count > targetAbsents && currentAbsents.Count > 0)
-                {
-                    var last = currentAbsents[^1];
-                    _context.AttendanceRecords.Remove(last);
-                    existingRecords.Remove(last);
-                    usedDates.Remove(last.Date);
-                    currentAbsents.RemoveAt(currentAbsents.Count - 1);
-                }
-
-                // Gecikmələri sinxronlaşdır
-                while (currentLates.Count < targetLates)
-                {
-                    if (otherRecords.Count > 0)
-                    {
-                        var recToReuse = otherRecords[0];
-                        otherRecords.RemoveAt(0);
-                        recToReuse.Status = AttendanceStatus.Late;
-                        recToReuse.RecordedByUserId = teacherId;
-                        recToReuse.RecordedAtUtc = now;
-                        recToReuse.MarkUpdated();
-                        currentLates.Add(recToReuse);
-                    }
-                    else
-                    {
-                        var candidate = DateOnly.FromDateTime(DateTime.UtcNow);
-                        while (usedDates.Contains(candidate))
-                        {
-                            candidate = candidate.AddDays(-1);
-                        }
-                        usedDates.Add(candidate);
-
-                        var rec = new AttendanceRecord
-                        {
-                            CohortId = cohort.Id,
-                            StudentId = dto.StudentId,
-                            Date = candidate,
-                            Status = AttendanceStatus.Late,
-                            RecordedByUserId = teacherId,
-                            RecordedAtUtc = now
-                        };
-                        _context.AttendanceRecords.Add(rec);
-                        existingRecords.Add(rec);
-                        currentLates.Add(rec);
-                    }
-                }
-                while (currentLates.Count > targetLates && currentLates.Count > 0)
-                {
-                    var last = currentLates[^1];
-                    _context.AttendanceRecords.Remove(last);
-                    existingRecords.Remove(last);
-                    usedDates.Remove(last.Date);
-                    currentLates.RemoveAt(currentLates.Count - 1);
-                }
-
-                var ratio = cohort.LateToAbsenceRatio > 0 ? cohort.LateToAbsenceRatio : 3;
-                var effective = targetAbsents + (targetLates / ratio);
-                if (effective > cohort.MaxAbsenceLimit)
-                {
-                    cohortEnrollment.Status = CohortEnrollmentStatus.Dropped;
-                }
-                else if (cohortEnrollment.Status == CohortEnrollmentStatus.Dropped)
-                {
-                    cohortEnrollment.Status = CohortEnrollmentStatus.Enrolled;
                 }
             }
 
