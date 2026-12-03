@@ -363,12 +363,17 @@ app.MapGet("/api/config", (IConfiguration configuration, IWebHostEnvironment env
     var adminUrl = configuration["AdminPanel:Url"] ?? "http://localhost:5089";
     var isDev = environment.IsDevelopment();
     var allowDemoUpgrade = SandboxPayments.IsEnabled(configuration, environment);
+    var googleClientId = configuration["Google:ClientId"];
+    var hasGoogleClientId = !string.IsNullOrWhiteSpace(googleClientId)
+        && googleClientId.EndsWith(".apps.googleusercontent.com", StringComparison.OrdinalIgnoreCase)
+        && !googleClientId.StartsWith("your-", StringComparison.OrdinalIgnoreCase);
 
     return Results.Ok(new
     {
         adminPanelUrl = adminUrl,
         isDevelopment = isDev,
-        allowDemoUpgrade
+        allowDemoUpgrade,
+        googleClientId = hasGoogleClientId ? googleClientId : null
     });
 }).AllowAnonymous();
 

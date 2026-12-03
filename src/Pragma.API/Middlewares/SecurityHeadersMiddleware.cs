@@ -18,7 +18,7 @@ public class SecurityHeadersMiddleware
         // CSP icazələri: Google Auth, YouTube iframeləri, Jitsi Meet / JaaS (8x8.vc) və CDN resursları
         var csp = "default-src 'self'; " +
                   "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://accounts.google.com https://meet.jit.si https://8x8.vc https://www.youtube.com https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://unpkg.com; " +
-                  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
+                  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; " +
                   "font-src 'self' https://fonts.gstatic.com; " +
                   "frame-src 'self' https://accounts.google.com https://meet.jit.si https://8x8.vc https://www.youtube.com; " +
                   "img-src 'self' data: https:; " +
