@@ -9446,8 +9446,15 @@
 
                 async refreshAccessToken() {
                     if (this._refreshPromise) return await this._refreshPromise;
-                    this._refreshPromise = (async () => {
+                    const staleToken = this.token;
+                    this._refreshPromise = PragmaSession.withRefreshLock(async () => {
                         try {
+                            const adopted = PragmaSession.freshStoredAccessToken();
+                            if (adopted && adopted !== staleToken) {
+                                this.token = adopted;
+                                this.scheduleProactiveRefresh();
+                                return adopted;
+                            }
                             const res = await fetch('/api/v1/auth/refresh', {
                                 method: 'POST',
                                 credentials: 'include'
@@ -9462,10 +9469,10 @@
                             return data.accessToken;
                         } catch {
                             return null;
-                        } finally {
-                            this._refreshPromise = null;
                         }
-                    })();
+                    }).catch(() => null).finally(() => {
+                        this._refreshPromise = null;
+                    });
                     return await this._refreshPromise;
                 },
 
@@ -10547,6 +10554,11 @@
                             this.adminPanelUrl = cfg.adminPanelUrl || '';
                         }
                     } catch { }
+                    window.addEventListener('storage', (e) => {
+                        if (e.key !== 'pragma-token' || !e.newValue || !this.token || e.newValue === this.token) return;
+                        this.token = e.newValue;
+                        this.scheduleProactiveRefresh();
+                    });
                     const savedTheme = localStorage.getItem('pragma-theme');
                     this.applyTheme(savedTheme || 'system', !!savedTheme);
                     if (window.matchMedia) {

@@ -64,6 +64,20 @@
         return Math.min(MAX_TIMER_MS, Math.max(MIN_DELAY_MS, due - now));
     }
 
+    function freshStoredAccessToken(now = Date.now()) {
+        const token = localStorage.getItem('pragma-token');
+        const accessExpires = readExpiry(ACCESS_EXPIRES_KEY);
+        if (!token || !accessExpires || accessExpires - REFRESH_LEAD_MS <= now) return null;
+        return token;
+    }
+
+    async function withRefreshLock(task) {
+        if (root.navigator && root.navigator.locks && root.navigator.locks.request) {
+            return await root.navigator.locks.request('pragma-token-refresh', task);
+        }
+        return await task();
+    }
+
     function clear() {
         LOCAL_KEYS.forEach(k => localStorage.removeItem(k));
         SESSION_KEYS.forEach(k => sessionStorage.removeItem(k));
@@ -98,5 +112,5 @@
         window.location.href = portalUrlFor(user);
     }
 
-    root.PragmaSession = { save, saveTokens, nextRefreshDelayMs, clear, completeLogin };
+    root.PragmaSession = { save, saveTokens, nextRefreshDelayMs, freshStoredAccessToken, withRefreshLock, clear, completeLogin };
 })(window);
