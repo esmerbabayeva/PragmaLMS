@@ -45,14 +45,14 @@ public interface IPragmaApiClient
     // Cohorts (Groups, Schedule & Attendance)
     Task<PagedResult<CohortSummaryDto>?> GetCohortsAsync(Guid? courseId = null, Guid? teacherId = null, CohortStatus? status = null, int pageNumber = 1, int pageSize = 50, CancellationToken ct = default);
     Task<CohortDetailDto?> GetCohortByIdAsync(Guid id, CancellationToken ct = default);
-    Task<Guid?> CreateCohortAsync(CreateCohortDto dto, CancellationToken ct = default);
-    Task<bool> UpdateCohortAsync(Guid id, UpdateCohortDto dto, CancellationToken ct = default);
+    Task<(Guid? Id, string? ErrorMessage)> CreateCohortAsync(CreateCohortDto dto, CancellationToken ct = default);
+    Task<(bool Success, string? ErrorMessage)> UpdateCohortAsync(Guid id, UpdateCohortDto dto, CancellationToken ct = default);
     Task<bool> DeleteCohortAsync(Guid id, CancellationToken ct = default);
-    Task<bool> EnrollStudentInCohortAsync(Guid cohortId, Guid studentId, CancellationToken ct = default);
-    Task<bool> ReinstateStudentInCohortAsync(Guid cohortId, Guid studentId, string reason, CancellationToken ct = default);
-    Task<bool> AdjustAttendanceAsync(Guid cohortId, Guid studentId, DateOnly date, AttendanceStatus status, CancellationToken ct = default);
+    Task<(bool Success, string? ErrorMessage)> EnrollStudentInCohortAsync(Guid cohortId, Guid studentId, CancellationToken ct = default);
+    Task<(bool Success, string? ErrorMessage)> ReinstateStudentInCohortAsync(Guid cohortId, Guid studentId, string reason, CancellationToken ct = default);
+    Task<(bool Success, string? ErrorMessage)> AdjustAttendanceAsync(Guid cohortId, Guid studentId, DateOnly date, AttendanceStatus status, CancellationToken ct = default);
     Task<IReadOnlyCollection<CohortStudentDto>?> GetCohortStudentsAsync(Guid cohortId, CancellationToken ct = default);
-    Task<bool> AdjustGradeAsync(AdjustGradeDto dto, CancellationToken ct = default);
+    Task<(bool Success, string? ErrorMessage)> AdjustGradeAsync(AdjustGradeDto dto, CancellationToken ct = default);
 
     // Certificates Registry & Revocation
     Task<PagedResult<CertificateAdminListItemDto>?> GetCertificatesAsync(string? search = null, bool? isRevoked = null, int pageNumber = 1, int pageSize = 20, CancellationToken ct = default);

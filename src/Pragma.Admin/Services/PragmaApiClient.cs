@@ -340,25 +340,28 @@ public class PragmaApiClient : IPragmaApiClient
         return JsonSerializer.Deserialize<CohortDetailDto>(json, JsonOptions);
     }
 
-    public async Task<Guid?> CreateCohortAsync(CreateCohortDto dto, CancellationToken ct = default)
+    public async Task<(Guid? Id, string? ErrorMessage)> CreateCohortAsync(CreateCohortDto dto, CancellationToken ct = default)
     {
         AttachBearerToken();
         var payload = JsonSerializer.Serialize(dto);
         var content = new StringContent(payload, Encoding.UTF8, "application/json");
         var response = await _httpClient.PostAsync("cohorts", content, ct);
-        if (!response.IsSuccessStatusCode) return null;
+        if (!response.IsSuccessStatusCode)
+            return (null, await ExtractProblemMessageAsync(response, "Kohort yaradılarkən xəta baş verdi.", ct));
+
         var resultJson = await response.Content.ReadAsStringAsync(ct);
-        if (Guid.TryParse(resultJson.Trim('"'), out var id)) return id;
-        return null;
+        return Guid.TryParse(resultJson.Trim('"'), out var id)
+            ? (id, null)
+            : (null, "Kohort yaradıldı, lakin API cavabında ID tapılmadı.");
     }
 
-    public async Task<bool> UpdateCohortAsync(Guid id, UpdateCohortDto dto, CancellationToken ct = default)
+    public async Task<(bool Success, string? ErrorMessage)> UpdateCohortAsync(Guid id, UpdateCohortDto dto, CancellationToken ct = default)
     {
         AttachBearerToken();
         var payload = JsonSerializer.Serialize(dto);
         var content = new StringContent(payload, Encoding.UTF8, "application/json");
         var response = await _httpClient.PutAsync($"cohorts/{id}", content, ct);
-        return response.IsSuccessStatusCode;
+        return await ToOutcomeAsync(response, "Kohort yenilənərkən xəta baş verdi.", ct);
     }
 
     public async Task<bool> DeleteCohortAsync(Guid id, CancellationToken ct = default)
@@ -368,25 +371,25 @@ public class PragmaApiClient : IPragmaApiClient
         return response.IsSuccessStatusCode;
     }
 
-    public async Task<bool> EnrollStudentInCohortAsync(Guid cohortId, Guid studentId, CancellationToken ct = default)
+    public async Task<(bool Success, string? ErrorMessage)> EnrollStudentInCohortAsync(Guid cohortId, Guid studentId, CancellationToken ct = default)
     {
         AttachBearerToken();
         var payload = JsonSerializer.Serialize(new { studentId });
         var content = new StringContent(payload, Encoding.UTF8, "application/json");
         var response = await _httpClient.PostAsync($"cohorts/{cohortId}/students", content, ct);
-        return response.IsSuccessStatusCode;
+        return await ToOutcomeAsync(response, "Tələbəni kohorta qeydiyyatdan keçirmək mümkün olmadı.", ct);
     }
 
-    public async Task<bool> ReinstateStudentInCohortAsync(Guid cohortId, Guid studentId, string reason, CancellationToken ct = default)
+    public async Task<(bool Success, string? ErrorMessage)> ReinstateStudentInCohortAsync(Guid cohortId, Guid studentId, string reason, CancellationToken ct = default)
     {
         AttachBearerToken();
         var payload = JsonSerializer.Serialize(new { reason });
         var content = new StringContent(payload, Encoding.UTF8, "application/json");
         var response = await _httpClient.PostAsync($"cohorts/{cohortId}/students/{studentId}/reinstate", content, ct);
-        return response.IsSuccessStatusCode;
+        return await ToOutcomeAsync(response, "Tələbəni bərpa etmək mümkün olmadı.", ct);
     }
 
-    public async Task<bool> AdjustAttendanceAsync(Guid cohortId, Guid studentId, DateOnly date, AttendanceStatus status, CancellationToken ct = default)
+    public async Task<(bool Success, string? ErrorMessage)> AdjustAttendanceAsync(Guid cohortId, Guid studentId, DateOnly date, AttendanceStatus status, CancellationToken ct = default)
     {
         AttachBearerToken();
         var payload = JsonSerializer.Serialize(new
@@ -396,7 +399,7 @@ public class PragmaApiClient : IPragmaApiClient
         });
         var content = new StringContent(payload, Encoding.UTF8, "application/json");
         var response = await _httpClient.PostAsync($"cohorts/{cohortId}/attendance", content, ct);
-        return response.IsSuccessStatusCode;
+        return await ToOutcomeAsync(response, "Davamiyyət düzəlişi icra edilə bilmədi.", ct);
     }
 
     public async Task<IReadOnlyCollection<CohortStudentDto>?> GetCohortStudentsAsync(Guid cohortId, CancellationToken ct = default)
@@ -410,13 +413,13 @@ public class PragmaApiClient : IPragmaApiClient
         return JsonSerializer.Deserialize<IReadOnlyCollection<CohortStudentDto>>(json, JsonOptions);
     }
 
-    public async Task<bool> AdjustGradeAsync(AdjustGradeDto dto, CancellationToken ct = default)
+    public async Task<(bool Success, string? ErrorMessage)> AdjustGradeAsync(AdjustGradeDto dto, CancellationToken ct = default)
     {
         AttachBearerToken();
         var payload = JsonSerializer.Serialize(dto);
         var content = new StringContent(payload, Encoding.UTF8, "application/json");
         var response = await _httpClient.PostAsync("admin/grades/adjust", content, ct);
-        return response.IsSuccessStatusCode;
+        return await ToOutcomeAsync(response, "Bal düzəlişi icra edilə bilmədi.", ct);
     }
 
     // ==========================================
@@ -832,6 +835,50 @@ public class PragmaApiClient : IPragmaApiClient
         var bytes = await response.Content.ReadAsByteArrayAsync(ct);
         var contentType = response.Content.Headers.ContentType?.MediaType ?? "application/octet-stream";
         return (bytes, contentType);
+    }
+
+    private static async Task<(bool Success, string? ErrorMessage)> ToOutcomeAsync(HttpResponseMessage response, string fallback, CancellationToken ct) =>
+        response.IsSuccessStatusCode ? (true, null) : (false, await ExtractProblemMessageAsync(response, fallback, ct));
+
+    private static async Task<string> ExtractProblemMessageAsync(HttpResponseMessage response, string fallback, CancellationToken ct)
+    {
+        var raw = await response.Content.ReadAsStringAsync(ct);
+        if (string.IsNullOrWhiteSpace(raw))
+            return $"{fallback} (HTTP {(int)response.StatusCode})";
+
+        try
+        {
+            using var doc = JsonDocument.Parse(raw);
+            var root = doc.RootElement;
+            var detail = TryGetString(root, "detail") ?? FirstValidationError(root);
+            var code = TryGetString(root, "code") ?? TryGetString(root, "title");
+            var message = detail ?? code ?? fallback;
+            return code != null && message != code ? $"{message} [{code}]" : message;
+        }
+        catch (JsonException)
+        {
+            return raw.Length <= 300 ? raw : fallback;
+        }
+    }
+
+    private static string? TryGetString(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString())
+            ? value.GetString()
+            : null;
+
+    private static string? FirstValidationError(JsonElement root)
+    {
+        if (!root.TryGetProperty("errors", out var errors) || errors.ValueKind != JsonValueKind.Object)
+            return null;
+
+        foreach (var prop in errors.EnumerateObject())
+        {
+            if (prop.Value.ValueKind == JsonValueKind.Array && prop.Value.GetArrayLength() > 0
+                && prop.Value[0].ValueKind == JsonValueKind.String)
+                return prop.Value[0].GetString();
+        }
+
+        return null;
     }
 
     private static async Task<string> ExtractErrorMessageAsync(HttpResponseMessage response, string fallback, CancellationToken ct)

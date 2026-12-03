@@ -80,10 +80,10 @@ public class CohortsController : Controller
             FinalWeight: vm.FinalWeight
         );
 
-        var id = await _apiClient.CreateCohortAsync(dto);
+        var (id, createError) = await _apiClient.CreateCohortAsync(dto);
         if (id == null)
         {
-            if (TempData != null) TempData["Error"] = "Kohort yaradılarkən xəta baş verdi.";
+            if (TempData != null) TempData["Error"] = createError ?? "Kohort yaradılarkən xəta baş verdi.";
             return RedirectToAction(nameof(Index));
         }
 
@@ -127,10 +127,10 @@ public class CohortsController : Controller
             return RedirectToAction(nameof(Details), new { id });
         }
 
-        var ok = await _apiClient.EnrollStudentInCohortAsync(id, vm.StudentId);
+        var (ok, error) = await _apiClient.EnrollStudentInCohortAsync(id, vm.StudentId);
         if (!ok)
         {
-            TempData["Error"] = "Tələbəni kohorta qeydiyyatdan keçirmək mümkün olmadı (artıq qeydiyyatda ola bilər).";
+            TempData["Error"] = error ?? "Tələbəni kohorta qeydiyyatdan keçirmək mümkün olmadı.";
         }
         else
         {
@@ -154,15 +154,15 @@ public class CohortsController : Controller
             EnrollmentId: vm.EnrollmentId,
             MiniProjectGrade: vm.MiniProjectGrade,
             FinalGrade: vm.FinalGrade,
-            AbsentCount: vm.AbsentCount,
-            LateCount: vm.LateCount,
+            AbsentCount: null,
+            LateCount: null,
             Reason: vm.Reason
         );
 
-        var ok = await _apiClient.AdjustGradeAsync(dto);
+        var (ok, error) = await _apiClient.AdjustGradeAsync(dto);
         if (!ok)
         {
-            TempData["Error"] = "Bal/Davamiyyət düzəlişi icra edilə bilmədi.";
+            TempData["Error"] = error ?? "Bal düzəlişi icra edilə bilmədi.";
         }
         else
         {
@@ -256,10 +256,10 @@ public class CohortsController : Controller
             Status: vm.Status
         );
 
-        var ok = await _apiClient.UpdateCohortAsync(vm.Id, dto);
+        var (ok, error) = await _apiClient.UpdateCohortAsync(vm.Id, dto);
         if (!ok)
         {
-            if (TempData != null) TempData["Error"] = "Kohort yenilənərkən xəta baş verdi (başlamış kohortda çəkilər dəyişdirilə bilməz).";
+            if (TempData != null) TempData["Error"] = error ?? "Kohort yenilənərkən xəta baş verdi.";
             var teachers = await _apiClient.GetUsersAsync(role: UserRoles.Teacher, pageSize: 100);
             ViewBag.Teachers = teachers?.Items ?? [];
             return View(vm);
@@ -279,10 +279,10 @@ public class CohortsController : Controller
             return RedirectToAction(nameof(Details), new { id = vm.CohortId });
         }
 
-        var ok = await _apiClient.ReinstateStudentInCohortAsync(vm.CohortId, vm.StudentId, vm.Reason);
+        var (ok, error) = await _apiClient.ReinstateStudentInCohortAsync(vm.CohortId, vm.StudentId, vm.Reason);
         if (!ok)
         {
-            if (TempData != null) TempData["Error"] = "Tələbəni bərpa etmək mümkün olmadı.";
+            if (TempData != null) TempData["Error"] = error ?? "Tələbəni bərpa etmək mümkün olmadı.";
         }
         else
         {
@@ -296,10 +296,10 @@ public class CohortsController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> AdjustAttendance(AdjustAttendanceViewModel vm)
     {
-        var ok = await _apiClient.AdjustAttendanceAsync(vm.CohortId, vm.StudentId, vm.Date, vm.Status);
+        var (ok, error) = await _apiClient.AdjustAttendanceAsync(vm.CohortId, vm.StudentId, vm.Date, vm.Status);
         if (!ok)
         {
-            if (TempData != null) TempData["Error"] = "Davamiyyət düzəlişi icra edilə bilmədi.";
+            if (TempData != null) TempData["Error"] = error ?? "Davamiyyət düzəlişi icra edilə bilmədi.";
         }
         else
         {

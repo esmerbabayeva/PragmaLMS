@@ -67,7 +67,7 @@ public class AdminMvcAndApiTests
         var apiClientMock = new Mock<IPragmaApiClient>();
         var newCohortId = Guid.NewGuid();
         apiClientMock.Setup(a => a.CreateCohortAsync(It.IsAny<CreateCohortDto>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(newCohortId);
+            .ReturnsAsync((newCohortId, (string?)null));
 
         var controller = new CohortsController(apiClientMock.Object);
         controller.TempData = new Microsoft.AspNetCore.Mvc.ViewFeatures.TempDataDictionary(

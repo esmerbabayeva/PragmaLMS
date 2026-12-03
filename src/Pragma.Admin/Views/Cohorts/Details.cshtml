@@ -2,6 +2,7 @@
 @using Pragma.Domain.Enums
 @{
     ViewData["Title"] = $"{Model.Cohort.Name} - Kohort Detalları";
+    var bakuToday = Pragma.Application.Common.TimeProviderExtensions.GetBakuToday(TimeProvider.System).ToString("yyyy-MM-dd");
 }
 
 <div class="d-flex align-items-center justify-content-between mb-4">
@@ -179,7 +180,9 @@
                             <td class="text-end pe-4">
                                 <div class="btn-group btn-group-sm">
                                     <button type="button" class="btn btn-outline-warning rounded-pill px-2.5"
-                                            data-enrollment-id="@st.StudentId" data-student-name="@st.FullName" data-absent="@st.EffectiveAbsences" data-late="0"
+                                            data-enrollment-id="@st.EnrollmentId" data-student-name="@st.FullName"
+                                            data-mini="@st.MiniProjectGrade?.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                            data-final="@st.FinalGrade?.ToString(System.Globalization.CultureInfo.InvariantCulture)"
                                             onclick="openAdjustModal(this)">
                                         <i class="fa-solid fa-sliders me-1"></i> Bal
                                     </button>
@@ -232,12 +235,12 @@
     </div>
 </div>
 
-<!-- MODAL 2: İNZİBATİ BAL VƏ DAVAMİYYƏT DÜZƏLİŞİ -->
+<!-- MODAL 2: İNZİBATİ BAL DÜZƏLİŞİ -->
 <div class="modal fade" id="adjustGradeModal" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content rounded-4 border-0 shadow">
             <div class="modal-header border-bottom-0 pb-0">
-                <h5 class="modal-title fw-bold">İnzibati Bal və Davamiyyət Düzəlişi ⚖️</h5>
+                <h5 class="modal-title fw-bold">İnzibati Bal Düzəlişi ⚖️</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <form asp-action="AdjustGrade" method="post">
@@ -267,15 +270,8 @@
                         </div>
                     </div>
 
-                    <div class="row g-2 mb-3">
-                        <div class="col-6">
-                            <label asp-for="AdjustGrade.AbsentCount" class="form-label small fw-semibold">Qayıb Sayı</label>
-                            <input asp-for="AdjustGrade.AbsentCount" id="modalAbsent" type="number" min="0" max="50" class="form-control rounded-3" />
-                        </div>
-                        <div class="col-6">
-                            <label asp-for="AdjustGrade.LateCount" class="form-label small fw-semibold">Gecikmə Sayı</label>
-                            <input asp-for="AdjustGrade.LateCount" id="modalLate" type="number" min="0" max="50" class="form-control rounded-3" />
-                        </div>
+                    <div class="form-text small mb-3">
+                        Davamiyyət burada düzəldilmir: «Davamiyyət» düyməsi ilə dərs günü üzrə status dəyişin.
                     </div>
 
                     <div class="mb-3">
@@ -348,7 +344,7 @@
                     </div>
                     <div class="mb-3">
                         <label class="form-label small fw-semibold">Dərs Tarixi *</label>
-                        <input type="date" name="Date" class="form-control rounded-3" value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" required />
+                        <input type="date" name="Date" class="form-control rounded-3" value="@bakuToday" max="@bakuToday" required />
                     </div>
                     <div class="mb-3">
                         <label class="form-label small fw-semibold">Davamiyyət Statusu *</label>
@@ -381,8 +377,6 @@
             document.getElementById('modalStudentName').textContent = d.studentName;
             document.getElementById('modalMini').value = d.mini || '';
             document.getElementById('modalFinal').value = d.final || '';
-            document.getElementById('modalAbsent').value = d.absent;
-            document.getElementById('modalLate').value = d.late;
 
             var modal = new bootstrap.Modal(document.getElementById('adjustGradeModal'));
             modal.show();

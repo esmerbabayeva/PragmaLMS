@@ -623,6 +623,7 @@ public class CohortService : ICohortService
         var activeEnrollments = cohort.Enrollments.Where(e => !e.IsDeleted).ToList();
         var studentIds = activeEnrollments.Select(e => e.StudentId).Distinct().ToList();
         var userDict = await _userLookup.GetUsersByIdsAsync(studentIds, ct);
+        var manualGrades = await GetManualGradesAsync(cohort.Id, null, ct);
 
         var list = new List<CohortStudentDto>();
         foreach (var enr in activeEnrollments)
@@ -643,7 +644,10 @@ public class CohortService : ICohortService
                 OfficialFinalScore: enr.OfficialFinalScore,
                 IsProvisional: enr.IsProvisional,
                 HasAbsenceWarning: enr.HasAbsenceWarning,
-                EffectiveAbsences: effectiveAbsence
+                EffectiveAbsences: effectiveAbsence,
+                EnrollmentId: enr.Id,
+                MiniProjectGrade: FindGrade(manualGrades, enr.StudentId, GradeComponentType.MiniProject),
+                FinalGrade: FindGrade(manualGrades, enr.StudentId, GradeComponentType.Final)
             ));
         }
 
@@ -775,6 +779,7 @@ public class CohortService : ICohortService
         var absent = records.Count(r => r.Status == AttendanceStatus.Absent);
         var late = records.Count(r => r.Status == AttendanceStatus.Late);
         var effectiveAbsence = absent + (late / cohort.LateToAbsenceRatio);
+        var manualGrades = await GetManualGradesAsync(cohort.Id, studentId, ct);
 
         var dto = new CohortStudentDto(
             StudentId: enrollment.StudentId,
@@ -785,11 +790,43 @@ public class CohortService : ICohortService
             OfficialFinalScore: enrollment.OfficialFinalScore,
             IsProvisional: enrollment.IsProvisional,
             HasAbsenceWarning: enrollment.HasAbsenceWarning,
-            EffectiveAbsences: effectiveAbsence
+            EffectiveAbsences: effectiveAbsence,
+            EnrollmentId: enrollment.Id,
+            MiniProjectGrade: FindGrade(manualGrades, studentId, GradeComponentType.MiniProject),
+            FinalGrade: FindGrade(manualGrades, studentId, GradeComponentType.Final)
         );
 
         return Result<IReadOnlyCollection<CohortStudentDto>>.Success([dto]);
     }
+
+    private async Task<Dictionary<(Guid StudentId, GradeComponentType Type), decimal>> GetManualGradesAsync(
+        Guid cohortId,
+        Guid? studentId,
+        CancellationToken ct)
+    {
+        var query = _context.CohortGradeEntries
+            .AsNoTracking()
+            .Where(g => g.CohortId == cohortId && !g.IsDeleted
+                        && (g.ComponentType == GradeComponentType.MiniProject || g.ComponentType == GradeComponentType.Final));
+        if (studentId.HasValue)
+        {
+            query = query.Where(g => g.StudentId == studentId.Value);
+        }
+
+        var entries = await query
+            .Select(g => new { g.StudentId, g.ComponentType, g.Score })
+            .ToListAsync(ct);
+
+        return entries
+            .GroupBy(g => (g.StudentId, g.ComponentType))
+            .ToDictionary(g => g.Key, g => g.First().Score);
+    }
+
+    private static decimal? FindGrade(
+        Dictionary<(Guid StudentId, GradeComponentType Type), decimal> grades,
+        Guid studentId,
+        GradeComponentType type) =>
+        grades.TryGetValue((studentId, type), out var score) ? score : null;
 
     public async Task<Result<SetFinalDeadlineResultDto>> SetFinalDeadlineAsync(
         Guid cohortId,
