@@ -4,7 +4,9 @@ using Pragma.Application.Contracts;
 using Pragma.Application.DTOs.Quizzes;
 using Pragma.Application.Services;
 using Pragma.Application.Validators.Quizzes;
+using Pragma.Application.Common;
 using Pragma.Domain.Entities;
+using Pragma.Domain.Enums;
 using Pragma.Infrastructure.Persistence;
 using Xunit;
 
@@ -233,6 +235,7 @@ public class QuizTemplateAndAssignmentTests
             IsActive = true,
             StartDateUtc = DateTime.UtcNow.AddDays(-10),
             EndDateUtc = DateTime.UtcNow.AddMinutes(-5), // 5 dəqiqə əvvəl bitib!
+            StudentIdsJson = System.Text.Json.JsonSerializer.Serialize(new[] { studentId }),
             QuestionsSnapshotJson = "[{\"text\":\"Sual 1\",\"points\":10,\"orderIndex\":1,\"options\":[{\"text\":\"A\",\"isCorrect\":true},{\"text\":\"B\",\"isCorrect\":false}]}]"
         };
 
@@ -301,6 +304,59 @@ public class QuizTemplateAndAssignmentTests
 
         Assert.Equal(first.Questions.Single().Id, second.Questions.Single().Id);
         Assert.Equal(first.Questions.Single().Options.Select(o => o.Id), second.Questions.Single().Options.Select(o => o.Id));
+    }
+
+    [Fact]
+    public async Task TakeAndSubmit_StudentNotAssigned_ReturnsForbidden()
+    {
+        using var context = CreateInMemoryContext();
+        var (service, assignment, _) = await ArrangeAssignmentAsync(context);
+        var outsider = Guid.NewGuid();
+
+        var take = await service.GetAssignmentForTakingAsync(assignment.Id, outsider);
+        var submit = await service.SubmitAssignmentAsync(assignment.Id, outsider, new SubmitQuizRequestDto(new List<SubmitQuizAnswerDto>()));
+
+        Assert.Equal(ErrorType.Forbidden, take.Error.Type);
+        Assert.Equal(ErrorType.Forbidden, submit.Error.Type);
+        Assert.Empty(context.QuizAttempts);
+    }
+
+    [Theory]
+    [InlineData(CohortEnrollmentStatus.Dropped, false)]
+    [InlineData(CohortEnrollmentStatus.Enrolled, true)]
+    public async Task Take_CohortAssignment_RequiresActiveCohortEnrollment(CohortEnrollmentStatus status, bool allowed)
+    {
+        using var context = CreateInMemoryContext();
+        var (service, assignment, studentId) = await ArrangeAssignmentAsync(context);
+        var cohortId = Guid.NewGuid();
+        assignment.CohortId = cohortId;
+        assignment.StudentIdsJson = null;
+        context.CohortEnrollments.Add(new CohortEnrollment { CohortId = cohortId, StudentId = studentId, Status = status });
+        await context.SaveChangesAsync();
+
+        var take = await service.GetAssignmentForTakingAsync(assignment.Id, studentId);
+
+        Assert.Equal(allowed, take.IsSuccess);
+    }
+
+    [Fact]
+    public async Task Submit_InactiveOrNotStartedAssignment_ReturnsForbidden()
+    {
+        using var context = CreateInMemoryContext();
+        var (service, assignment, studentId) = await ArrangeAssignmentAsync(context);
+        var empty = new SubmitQuizRequestDto(new List<SubmitQuizAnswerDto>());
+
+        assignment.IsActive = false;
+        await context.SaveChangesAsync();
+        var inactive = await service.SubmitAssignmentAsync(assignment.Id, studentId, empty);
+
+        assignment.IsActive = true;
+        assignment.StartDateUtc = DateTime.UtcNow.AddDays(1);
+        await context.SaveChangesAsync();
+        var notStarted = await service.SubmitAssignmentAsync(assignment.Id, studentId, empty);
+
+        Assert.Equal("QuizAssignment.Inactive", inactive.Error.Code);
+        Assert.Equal("QuizAssignment.NotStarted", notStarted.Error.Code);
     }
 
     private static async Task<(QuizAssignmentService Service, QuizAssignment Assignment, Guid StudentId)> ArrangeAssignmentAsync(

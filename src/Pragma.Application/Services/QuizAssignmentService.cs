@@ -353,6 +353,11 @@ public class QuizAssignmentService : IQuizAssignmentService
             return Result<QuizTakingDto>.Failure(Error.NotFound("QuizAssignment.NotFound", "Təyin edilmiş imtahan tapılmadı."));
         }
 
+        if (!await IsAssignedToStudentAsync(assignment, studentId, ct))
+        {
+            return Result<QuizTakingDto>.Failure(NotAssignedError);
+        }
+
         if (!assignment.IsActive)
         {
             return Result<QuizTakingDto>.Failure(Error.Forbidden("QuizAssignment.Inactive", "Bu imtahan hazırda qeyri-aktivdir."));
@@ -423,7 +428,22 @@ public class QuizAssignmentService : IQuizAssignmentService
             return Result<QuizResultDto>.Failure(Error.NotFound("QuizAssignment.NotFound", "Təyin edilmiş imtahan tapılmadı."));
         }
 
+        if (!await IsAssignedToStudentAsync(assignment, studentId, ct))
+        {
+            return Result<QuizResultDto>.Failure(NotAssignedError);
+        }
+
+        if (!assignment.IsActive)
+        {
+            return Result<QuizResultDto>.Failure(Error.Forbidden("QuizAssignment.Inactive", "Bu imtahan hazırda qeyri-aktivdir."));
+        }
+
         var now = DateTime.UtcNow;
+        if (assignment.StartDateUtc.HasValue && now < assignment.StartDateUtc.Value)
+        {
+            return Result<QuizResultDto>.Failure(Error.Forbidden("QuizAssignment.NotStarted", "İmtahan hələ başlamayıb."));
+        }
+
         if (assignment.EndDateUtc.HasValue && now > assignment.EndDateUtc.Value)
         {
             return Result<QuizResultDto>.Failure(Error.Forbidden("QuizAssignment.DeadlinePassed", "İmtahanın təhvil müddəti (Deadline) bitmişdir."));
@@ -517,6 +537,49 @@ public class QuizAssignmentService : IQuizAssignmentService
         );
 
         return Result<QuizResultDto>.Success(resultDto);
+    }
+
+    private static readonly Error NotAssignedError =
+        Error.Forbidden("QuizAssignment.NotAssigned", "Bu imtahan sizə təyin edilməyib.");
+
+    private async Task<bool> IsAssignedToStudentAsync(QuizAssignment assignment, Guid studentId, CancellationToken ct)
+    {
+        var listedStudents = ParseStudentIds(assignment.StudentIdsJson);
+        if (listedStudents.Count > 0 && !listedStudents.Contains(studentId))
+        {
+            return false;
+        }
+
+        if (assignment.CohortId.HasValue)
+        {
+            return await _context.CohortEnrollments
+                .AsNoTracking()
+                .AnyAsync(e => e.CohortId == assignment.CohortId.Value
+                               && e.StudentId == studentId
+                               && e.Status == CohortEnrollmentStatus.Enrolled, ct);
+        }
+
+        if (assignment.CourseId.HasValue)
+        {
+            return await _context.Enrollments
+                .AsNoTracking()
+                .AnyAsync(e => e.CourseId == assignment.CourseId.Value && e.StudentId == studentId, ct);
+        }
+
+        return listedStudents.Count > 0;
+    }
+
+    private static List<Guid> ParseStudentIds(string? studentIdsJson)
+    {
+        if (string.IsNullOrWhiteSpace(studentIdsJson)) return new List<Guid>();
+        try
+        {
+            return JsonSerializer.Deserialize<List<Guid>>(studentIdsJson, JsonOptions) ?? new List<Guid>();
+        }
+        catch (JsonException)
+        {
+            return new List<Guid>();
+        }
     }
 
     private static HashSet<Guid> GetSelectedOptionIds(SubmitQuizAnswerDto? answer)
