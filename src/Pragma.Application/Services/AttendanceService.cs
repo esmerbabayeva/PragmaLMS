@@ -94,7 +94,7 @@ public class AttendanceService : IAttendanceService
             {
                 await _auditLog.LogAsync(
                     userId: currentUserId,
-                    userEmail: "Admin",
+                    userEmail: await GetActorEmailAsync(currentUserId, ct),
                     action: "AdminAttendanceOverride",
                     entityName: nameof(Cohort),
                     entityId: cohortId.ToString(),
@@ -185,6 +185,16 @@ public class AttendanceService : IAttendanceService
                     enrollment.DroppedAtUtc = utcNow;
                     enrollment.DroppedReason = $"Qayıb limiti aşıldı ({effectiveAbsences}/{cohort.MaxAbsenceLimit}).";
 
+                    await _auditLog.LogAsync(
+                        userId: currentUserId,
+                        userEmail: await GetActorEmailAsync(currentUserId, ct),
+                        action: "StudentAutoDropped",
+                        entityName: nameof(CohortEnrollment),
+                        entityId: enrollment.Id.ToString(),
+                        details: $"Qayıb sayı ({effectiveAbsences}) limiti ({cohort.MaxAbsenceLimit}) aşdığı üçün tələbə {studentId} avtomatik Dropped oldu.",
+                        cancellationToken: ct
+                    );
+
                     if (_notificationService != null)
                     {
                         await _notificationService.CreateNotificationAsync(new CreateNotificationDto(
@@ -208,7 +218,7 @@ public class AttendanceService : IAttendanceService
 
                     await _auditLog.LogAsync(
                         userId: currentUserId,
-                        userEmail: "Admin",
+                        userEmail: await GetActorEmailAsync(currentUserId, ct),
                         action: "StudentRestoredFromDropped",
                         entityName: nameof(CohortEnrollment),
                         entityId: enrollment.Id.ToString(),
@@ -222,6 +232,9 @@ public class AttendanceService : IAttendanceService
         await _context.SaveChangesAsync(ct);
         return Result<bool>.Success(true);
     }
+
+    private async Task<string?> GetActorEmailAsync(Guid userId, CancellationToken ct) =>
+        (await _userLookup.GetUserByIdAsync(userId, ct))?.Email;
 
     public async Task<Result<IReadOnlyCollection<StudentAttendanceSummary>>> GetCohortAttendanceSummaryAsync(
         Guid cohortId,

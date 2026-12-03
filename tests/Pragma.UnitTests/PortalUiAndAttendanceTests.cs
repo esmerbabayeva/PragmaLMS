@@ -297,6 +297,8 @@ public class PortalUiAndAttendanceTests
         await context.SaveChangesAsync();
 
         var userLookupMock = new Mock<IUserLookupService>();
+        userLookupMock.Setup(u => u.GetUserByIdAsync(adminId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new UserBasicInfoDto(adminId, "Admin User", "admin@pragma.az"));
         var auditMock = new Mock<IAuditLogService>();
         var timeProvider = TimeProvider.System;
         var service = new AttendanceService(context, userLookupMock.Object, auditMock.Object, timeProvider);
@@ -317,7 +319,7 @@ public class PortalUiAndAttendanceTests
 
         auditMock.Verify(a => a.LogAsync(
             adminId,
-            "Admin",
+            "admin@pragma.az",
             "AdminAttendanceOverride",
             nameof(Cohort),
             cohort.Id.ToString(),
@@ -612,6 +614,8 @@ public class PortalUiAndAttendanceTests
         await context.SaveChangesAsync();
 
         var userLookupMock = new Mock<IUserLookupService>();
+        userLookupMock.Setup(u => u.GetUserByIdAsync(adminId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new UserBasicInfoDto(adminId, "Admin User", "admin@pragma.az"));
         var auditMock = new Mock<IAuditLogService>();
         var timeProvider = TimeProvider.System;
         var service = new AttendanceService(context, userLookupMock.Object, auditMock.Object, timeProvider);
@@ -633,7 +637,7 @@ public class PortalUiAndAttendanceTests
 
         auditMock.Verify(a => a.LogAsync(
             adminId,
-            "Admin",
+            "admin@pragma.az",
             "AdminAttendanceOverride",
             nameof(Cohort),
             cohort.Id.ToString(),

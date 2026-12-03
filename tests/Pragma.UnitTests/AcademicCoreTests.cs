@@ -472,6 +472,8 @@ public class AcademicCoreTests
 
         var auditMock = new Mock<IAuditLogService>();
         var userLookupMock = new Mock<IUserLookupService>();
+        userLookupMock.Setup(u => u.GetUserByIdAsync(adminId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new UserBasicInfoDto(adminId, "Admin User", "admin@pragma.az"));
         var attendanceService = new AttendanceService(context, userLookupMock.Object, auditMock.Object, timeProvider);
 
         var dto = new BulkAttendanceDto(
@@ -487,7 +489,7 @@ public class AcademicCoreTests
         Assert.True(result.IsSuccess);
         auditMock.Verify(a => a.LogAsync(
             adminId,
-            "Admin",
+            "admin@pragma.az",
             "AdminAttendanceOverride",
             nameof(Cohort),
             cohort.Id.ToString(),
@@ -572,6 +574,15 @@ public class AcademicCoreTests
         Assert.Equal(CohortEnrollmentStatus.Dropped, updatedEnrollment.Status);
         Assert.True(updatedEnrollment.HasAbsenceWarning);
         Assert.NotNull(updatedEnrollment.DroppedReason);
+        auditMock.Verify(a => a.LogAsync(
+            teacherId,
+            It.IsAny<string?>(),
+            "StudentAutoDropped",
+            nameof(CohortEnrollment),
+            updatedEnrollment.Id.ToString(),
+            It.IsAny<string>(),
+            null,
+            It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
