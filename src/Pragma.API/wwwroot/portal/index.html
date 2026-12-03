@@ -64,6 +64,7 @@
     <script src="js/i18n/en.js"></script>
     <script src="js/i18n/ru.js"></script>
     <script src="js/i18n/i18n.js"></script>
+    <script src="js/session.js"></script>
     <script src="js/modules/groups.js"></script>
     <script src="js/modules/reviews.js"></script>
     <script src="js/modules/curriculum.js"></script>
@@ -9487,23 +9488,16 @@
                     if (this._refreshPromise) return await this._refreshPromise;
                     this._refreshPromise = (async () => {
                         try {
-                            const rt = localStorage.getItem('pragma-refresh-token') || null;
                             const res = await fetch('/api/v1/auth/refresh', {
                                 method: 'POST',
-                                credentials: 'include',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ refreshToken: rt })
+                                credentials: 'include'
                             });
                             if (!res.ok) return null;
                             const data = await res.json().catch(() => null);
                             if (!data || !data.accessToken) return null;
 
                             this.token = data.accessToken;
-                            localStorage.setItem('pragma-token', data.accessToken);
-                            sessionStorage.setItem('pragma_token', data.accessToken);
-                            if (data.refreshToken) {
-                                localStorage.setItem('pragma-refresh-token', data.refreshToken);
-                            }
+                            PragmaSession.saveAccessToken(data.accessToken);
                             return data.accessToken;
                         } catch {
                             return null;
@@ -10161,24 +10155,20 @@
 
                     this.accountSaving = true;
                     try {
-                        const currentRefreshToken = localStorage.getItem('pragma-refresh-token') || null;
                         const res = await fetch('/api/v1/account/password', {
                             method: 'PUT',
+                            credentials: 'include',
                             headers: {
                                 'Authorization': `Bearer ${this.token}`,
                                 'Content-Type': 'application/json'
                             },
-                            body: JSON.stringify({ currentPassword, newPassword, confirmNewPassword, currentRefreshToken })
+                            body: JSON.stringify({ currentPassword, newPassword, confirmNewPassword })
                         });
                         if (res.ok) {
                             const data = await res.json().catch(() => ({}));
                             if (data?.accessToken) {
                                 this.token = data.accessToken;
-                                localStorage.setItem('pragma-token', data.accessToken);
-                                sessionStorage.setItem('pragma_token', data.accessToken);
-                            }
-                            if (data?.refreshToken) {
-                                localStorage.setItem('pragma-refresh-token', data.refreshToken);
+                                PragmaSession.saveAccessToken(data.accessToken);
                             }
                             this.passwordForm = { currentPassword: '', newPassword: '', confirmNewPassword: '' };
                             this.showToast(this.t('acc_toast_pw_changed'), 'success');
@@ -10318,21 +10308,13 @@
                             method: 'POST',
                             credentials: 'include',
                             headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                                newPassword,
-                                confirmNewPassword,
-                                currentRefreshToken: localStorage.getItem('pragma-refresh-token') || null
-                            })
+                            body: JSON.stringify({ newPassword, confirmNewPassword })
                         });
                         if (res.ok) {
                             const data = await res.json().catch(() => ({}));
                             if (data?.accessToken) {
                                 this.token = data.accessToken;
-                                localStorage.setItem('pragma-token', data.accessToken);
-                                sessionStorage.setItem('pragma_token', data.accessToken);
-                            }
-                            if (data?.refreshToken) {
-                                localStorage.setItem('pragma-refresh-token', data.refreshToken);
+                                PragmaSession.saveAccessToken(data.accessToken);
                             }
                             this.hasPassword = true;
                             this.setPasswordForm = { newPassword: '', confirmNewPassword: '' };
@@ -10488,22 +10470,17 @@
                     if (!this.token) return;
                     this.accountSaving = true;
                     try {
-                        const currentRefreshToken = localStorage.getItem('pragma-refresh-token') || null;
                         const res = await this.apiFetch('/api/v1/account/logout-other-devices', {
                             method: 'POST',
                             credentials: 'include',
                             headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ currentRefreshToken })
+                            body: '{}'
                         });
                         if (res.ok) {
                             const data = await res.json().catch(() => ({}));
                             if (data?.accessToken) {
                                 this.token = data.accessToken;
-                                localStorage.setItem('pragma-token', data.accessToken);
-                                sessionStorage.setItem('pragma_token', data.accessToken);
-                            }
-                            if (data?.refreshToken) {
-                                localStorage.setItem('pragma-refresh-token', data.refreshToken);
+                                PragmaSession.saveAccessToken(data.accessToken);
                             }
                             this.confirmLogoutOthers = false;
                             this.showToast(this.t('set_toast_logout_others'), 'success');
@@ -10738,23 +10715,7 @@
                         this.userAvatarUrl = data.user?.avatarUrl || data.user?.profilePictureUrl || '';
                         this.userRoles = data.user?.roles || [];
                         this.isPro = data.user?.isPro || false;
-                        localStorage.setItem('pragma-token', this.token);
-                        if (data.refreshToken) {
-                            localStorage.setItem('pragma-refresh-token', data.refreshToken);
-                        }
-                        localStorage.setItem('pragma-user-id', this.userId);
-                        localStorage.setItem('pragma-user-email', this.userEmail);
-                        localStorage.setItem('pragma-user-fullname', this.userFullName);
-                        if (this.userAvatarUrl) {
-                            localStorage.setItem('pragma-user-avatar', this.userAvatarUrl);
-                        } else {
-                            localStorage.removeItem('pragma-user-avatar');
-                        }
-                        localStorage.setItem('pragma-user-roles', JSON.stringify(this.userRoles));
-                        localStorage.setItem('pragma-is-pro', this.isPro ? 'true' : 'false');
-                        sessionStorage.setItem('pragma_token', this.token);
-                        sessionStorage.setItem('pragma_user_id', this.userId);
-                        sessionStorage.setItem('pragma_user', JSON.stringify(data.user));
+                        PragmaSession.save(data, this.loginEmail);
                         this.showLoginModal = false;
 
                         await this.loadAccountProfile();
@@ -10799,9 +10760,7 @@
                         await fetch('/api/v1/auth/logout', {
                             method: 'POST',
                             credentials: 'include',
-                            keepalive: true,
-                            headers: { 'Content-Type': 'application/json' },
-                            body: '{}'
+                            keepalive: true
                         });
                     } catch (_) { }
                 },
@@ -10832,17 +10791,7 @@
                     this.isPro = false;
                     this.proExpiresAt = null;
                     this.proDaysRemaining = 0;
-                    localStorage.removeItem('pragma-token');
-                    localStorage.removeItem('pragma-refresh-token');
-                    localStorage.removeItem('pragma-user-id');
-                    localStorage.removeItem('pragma-user-email');
-                    localStorage.removeItem('pragma-user-fullname');
-                    localStorage.removeItem('pragma-user-avatar');
-                    localStorage.removeItem('pragma-user-roles');
-                    localStorage.removeItem('pragma-is-pro');
-                    sessionStorage.removeItem('pragma_token');
-                    sessionStorage.removeItem('pragma_user_id');
-                    sessionStorage.removeItem('pragma_user');
+                    PragmaSession.clear();
                     this.enrolledCourses = [];
                     if (window.location.hash) {
                         history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -12886,9 +12835,7 @@
 
                 redirectAdminToMvcPanel() {
                     const base = (this.adminPanelUrl || 'http://localhost:5089').replace(/\/+$/, '');
-                    ['pragma-token', 'pragma-refresh-token', 'pragma-user-id', 'pragma-user-email', 'pragma-user-fullname', 'pragma-user-roles', 'pragma-user-avatar', 'pragma-is-pro']
-                        .forEach(k => localStorage.removeItem(k));
-                    ['pragma_token', 'pragma_user_id', 'pragma_user'].forEach(k => sessionStorage.removeItem(k));
+                    PragmaSession.clear();
                     window.location.replace(`${base}/Account/Login`);
                 },
 
