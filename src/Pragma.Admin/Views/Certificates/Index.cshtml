@@ -113,7 +113,8 @@
                                     @if (!cert.IsRevoked)
                                     {
                                         <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-3"
-                                                onclick="openRevokeModal('@cert.CertificateCode', '@cert.StudentName', '@cert.CourseTitle')">
+                                                data-code="@cert.CertificateCode" data-student-name="@cert.StudentName" data-course-title="@cert.CourseTitle"
+                                                onclick="openRevokeModal(this)">
                                             <i class="fa-solid fa-ban me-1"></i> Ləğv Et
                                         </button>
                                     }
@@ -176,10 +177,11 @@
 
 @section Scripts {
     <script>
-        function openRevokeModal(code, studentName, courseTitle) {
-            document.getElementById('revokeCode').value = code;
-            document.getElementById('revokeDisplayCode').textContent = code;
-            document.getElementById('revokeStudentName').textContent = studentName + ' (' + courseTitle + ')';
+        function openRevokeModal(button) {
+            var d = button.dataset;
+            document.getElementById('revokeCode').value = d.code;
+            document.getElementById('revokeDisplayCode').textContent = d.code;
+            document.getElementById('revokeStudentName').textContent = d.studentName + ' (' + d.courseTitle + ')';
             var modal = new bootstrap.Modal(document.getElementById('revokeModal'));
             modal.show();
         }

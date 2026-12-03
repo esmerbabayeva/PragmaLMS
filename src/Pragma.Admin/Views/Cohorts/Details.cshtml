@@ -179,17 +179,20 @@
                             <td class="text-end pe-4">
                                 <div class="btn-group btn-group-sm">
                                     <button type="button" class="btn btn-outline-warning rounded-pill px-2.5"
-                                            onclick="openAdjustModal('@st.StudentId', '@st.FullName', '', '', '@st.EffectiveAbsences', '0')">
+                                            data-enrollment-id="@st.StudentId" data-student-name="@st.FullName" data-absent="@st.EffectiveAbsences" data-late="0"
+                                            onclick="openAdjustModal(this)">
                                         <i class="fa-solid fa-sliders me-1"></i> Bal
                                     </button>
                                     <button type="button" class="btn btn-outline-info rounded-pill px-2.5 ms-1"
-                                            onclick="openAttendanceModal('@st.StudentId', '@st.FullName')">
+                                            data-student-id="@st.StudentId" data-student-name="@st.FullName"
+                                            onclick="openAttendanceModal(this)">
                                         <i class="fa-solid fa-calendar-check me-1"></i> Davamiyyət
                                     </button>
                                     @if (st.Status == CohortEnrollmentStatus.Dropped)
                                     {
                                         <button type="button" class="btn btn-outline-success rounded-pill px-2.5 ms-1"
-                                                onclick="openReinstateModal('@st.StudentId', '@st.FullName')">
+                                                data-student-id="@st.StudentId" data-student-name="@st.FullName"
+                                                onclick="openReinstateModal(this)">
                                             <i class="fa-solid fa-user-check me-1"></i> Bərpa Et
                                         </button>
                                     }
@@ -372,29 +375,32 @@
 
 @section Scripts {
     <script>
-        function openAdjustModal(enrollmentId, studentName, mini, final, absent, late) {
-            document.getElementById('modalEnrollmentId').value = enrollmentId;
-            document.getElementById('modalStudentName').textContent = studentName;
-            document.getElementById('modalMini').value = mini !== '' && mini !== 'null' ? mini : '';
-            document.getElementById('modalFinal').value = final !== '' && final !== 'null' ? final : '';
-            document.getElementById('modalAbsent').value = absent;
-            document.getElementById('modalLate').value = late;
+        function openAdjustModal(button) {
+            var d = button.dataset;
+            document.getElementById('modalEnrollmentId').value = d.enrollmentId;
+            document.getElementById('modalStudentName').textContent = d.studentName;
+            document.getElementById('modalMini').value = d.mini || '';
+            document.getElementById('modalFinal').value = d.final || '';
+            document.getElementById('modalAbsent').value = d.absent;
+            document.getElementById('modalLate').value = d.late;
 
             var modal = new bootstrap.Modal(document.getElementById('adjustGradeModal'));
             modal.show();
         }
 
-        function openReinstateModal(studentId, studentName) {
-            document.getElementById('reinstateStudentId').value = studentId;
-            document.getElementById('reinstateStudentName').textContent = studentName;
+        function openReinstateModal(button) {
+            var d = button.dataset;
+            document.getElementById('reinstateStudentId').value = d.studentId;
+            document.getElementById('reinstateStudentName').textContent = d.studentName;
 
             var modal = new bootstrap.Modal(document.getElementById('reinstateStudentModal'));
             modal.show();
         }
 
-        function openAttendanceModal(studentId, studentName) {
-            document.getElementById('attendanceStudentId').value = studentId;
-            document.getElementById('attendanceStudentName').textContent = studentName;
+        function openAttendanceModal(button) {
+            var d = button.dataset;
+            document.getElementById('attendanceStudentId').value = d.studentId;
+            document.getElementById('attendanceStudentName').textContent = d.studentName;
 
             var modal = new bootstrap.Modal(document.getElementById('adjustAttendanceModal'));
             modal.show();

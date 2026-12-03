@@ -188,7 +188,8 @@
                                     @if (user.IsPendingInstructorApproval)
                                     {
                                         <form asp-action="ApproveInstructor" asp-route-id="@user.Id" method="post" class="d-inline"
-                                              onsubmit="return confirm('@user.FullName müəllim hesabı təsdiqlənsin? Təsdiqdən sonra kurs yarada biləcək.');">
+                                              data-user-name="@user.FullName"
+                                              onsubmit="return confirm(this.dataset.userName + ' müəllim hesabı təsdiqlənsin? Təsdiqdən sonra kurs yarada biləcək.');">
                                             @Html.AntiForgeryToken()
                                             <button type="submit" class="btn btn-success btn-sm rounded-pill px-2.5 text-nowrap" title="Müəllimi təsdiqlə">
                                                 <i class="fa-solid fa-user-check"></i> Təsdiqlə
