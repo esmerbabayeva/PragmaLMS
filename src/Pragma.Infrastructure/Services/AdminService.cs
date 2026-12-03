@@ -707,17 +707,22 @@ public class AdminService : IAdminService
         }
 
         var user = await _userManager.FindByIdAsync(id.ToString());
-        if (user == null)
+        if (user == null || user.IsDeleted)
         {
             return Result.Failure(Error.NotFound("Admin.UserNotFound", "İstifadəçi tapılmadı."));
         }
 
-        var removeResult = await _userManager.RemovePasswordAsync(user);
-        var addResult = await _userManager.AddPasswordAsync(user, dto.NewPassword);
-        if (!addResult.Succeeded)
+        var resetToken = await _userManager.GeneratePasswordResetTokenAsync(user);
+        var resetResult = await _userManager.ResetPasswordAsync(user, resetToken, dto.NewPassword);
+        if (!resetResult.Succeeded)
         {
-            var err = string.Join("; ", addResult.Errors.Select(e => e.Description));
+            var err = string.Join("; ", resetResult.Errors.Select(e => e.Description));
             return Result.Failure(Error.Validation("Admin.ResetPasswordFailed", err));
+        }
+
+        if (_tokenService != null)
+        {
+            await _tokenService.RevokeAllUserTokensAsync(user.Id, cancellationToken);
         }
 
         await _auditLogService.LogAsync(

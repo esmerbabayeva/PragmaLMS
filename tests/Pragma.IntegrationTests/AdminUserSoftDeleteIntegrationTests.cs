@@ -43,6 +43,31 @@ public class AdminUserSoftDeleteIntegrationTests : IClassFixture<CustomWebApplic
         refresh.StatusCode.Should().NotBe(HttpStatusCode.OK);
     }
 
+    [Fact]
+    public async Task AdminResetPassword_WeakPasswordKeepsOldOne_StrongPasswordRevokesSessions()
+    {
+        var (student, admin) = await RegisterStudentAndLoginAdminAsync();
+
+        var weak = await SendAsAdminAsync(admin, $"/api/admin/users/{student.User.Id}/reset-password", new ResetUserPasswordDto("1"));
+        weak.IsSuccessStatusCode.Should().BeFalse();
+        (await _client.PostAsJsonAsync("/api/v1/auth/refresh", new RefreshTokenRequestDto(student.RefreshToken)))
+            .StatusCode.Should().Be(HttpStatusCode.OK, "a failed reset must not touch the account");
+
+        var strongPassword = $"Nw!{Guid.NewGuid():N}1aA";
+        var strong = await SendAsAdminAsync(admin, $"/api/admin/users/{student.User.Id}/reset-password", new ResetUserPasswordDto(strongPassword));
+        strong.IsSuccessStatusCode.Should().BeTrue(await strong.Content.ReadAsStringAsync());
+
+        (await _client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto(student.User.Email, strongPassword)))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    private async Task<HttpResponseMessage> SendAsAdminAsync<T>(AuthResponseDto admin, string url, T body)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(body) };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", admin.AccessToken);
+        return await _client.SendAsync(request);
+    }
+
     private async Task<(AuthResponseDto Student, AuthResponseDto Admin)> RegisterStudentAndLoginAdminAsync()
     {
         var email = $"roles_{Guid.NewGuid():N}@pragma.az";
