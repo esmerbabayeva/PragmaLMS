@@ -73,7 +73,7 @@ public class QuizReviewService : IQuizReviewService
 
         var users = await _userLookup.GetUsersByIdsAsync(rows.Select(r => r.StudentId).Distinct(), ct);
         var items = rows.Select(r => new PendingQuizReviewItemDto(
-            r.Id, r.QuizId, r.QuizTitle, r.CourseId, r.CourseTitle, r.StudentId,
+            r.Id, r.QuizId.GetValueOrDefault(), r.QuizTitle, r.CourseId, r.CourseTitle, r.StudentId,
             users.TryGetValue(r.StudentId, out var u) ? u.FullName : "Tələbə",
             r.AttemptNumber, r.OpenAnswers, r.HasAi, r.Submitted)).ToList();
 
@@ -106,7 +106,7 @@ public class QuizReviewService : IQuizReviewService
 
         var course = attempt.Quiz.Lesson!.Module!.Course!;
         return Result<QuizReviewDetailDto>.Success(new QuizReviewDetailDto(
-            attempt.Id, attempt.QuizId, attempt.Quiz.Title, course.Title, course.DeliveryMode, attempt.StudentId,
+            attempt.Id, attempt.Quiz.Id, attempt.Quiz.Title, course.Title, course.DeliveryMode, attempt.StudentId,
             student?.FullName ?? "Tələbə", attempt.AttemptNumber, attempt.Status, attempt.Quiz.PassingScorePercentage,
             attempt.CompletedAtUtc ?? attempt.StartedAtUtc, answers));
     }

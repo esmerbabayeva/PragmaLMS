@@ -57,7 +57,7 @@ public class AcademicGradeService : IAcademicGradeService
         var attempts = totalQuizzes > 0
             ? await _context.QuizAttempts
                 .AsNoTracking()
-                .Where(qa => qa.StudentId == studentId && quizIds.Contains(qa.QuizId) && !qa.IsDeleted && qa.Status == QuizAttemptStatus.Completed)
+                .Where(qa => qa.StudentId == studentId && qa.QuizId.HasValue && quizIds.Contains(qa.QuizId.Value) && !qa.IsDeleted && qa.Status == QuizAttemptStatus.Completed)
                 .ToListAsync(ct)
             : new List<QuizAttempt>();
 
@@ -191,7 +191,7 @@ public class AcademicGradeService : IAcademicGradeService
         var allAttempts = totalQuizzes > 0
             ? await _context.QuizAttempts
                 .AsNoTracking()
-                .Where(qa => studentIds.Contains(qa.StudentId) && quizIds.Contains(qa.QuizId) && !qa.IsDeleted && qa.Status == QuizAttemptStatus.Completed)
+                .Where(qa => studentIds.Contains(qa.StudentId) && qa.QuizId.HasValue && quizIds.Contains(qa.QuizId.Value) && !qa.IsDeleted && qa.Status == QuizAttemptStatus.Completed)
                 .ToListAsync(ct)
             : new List<QuizAttempt>();
 
@@ -465,7 +465,7 @@ public class AcademicGradeService : IAcademicGradeService
             var attempts = totalQuizzes > 0
                 ? await _context.QuizAttempts
                     .AsNoTracking()
-                    .Where(qa => studentIdsToUpdate.Contains(qa.StudentId) && quizIds.Contains(qa.QuizId) && !qa.IsDeleted && qa.Status == QuizAttemptStatus.Completed)
+                    .Where(qa => studentIdsToUpdate.Contains(qa.StudentId) && qa.QuizId.HasValue && quizIds.Contains(qa.QuizId.Value) && !qa.IsDeleted && qa.Status == QuizAttemptStatus.Completed)
                     .ToListAsync(ct)
                 : new List<QuizAttempt>();
 
@@ -562,7 +562,7 @@ public class AcademicGradeService : IAcademicGradeService
             var attempts = totalQuizzes > 0
                 ? await _context.QuizAttempts
                     .AsNoTracking()
-                    .Where(qa => studentIds.Contains(qa.StudentId) && quizIds.Contains(qa.QuizId) && !qa.IsDeleted && qa.Status == QuizAttemptStatus.Completed)
+                    .Where(qa => studentIds.Contains(qa.StudentId) && qa.QuizId.HasValue && quizIds.Contains(qa.QuizId.Value) && !qa.IsDeleted && qa.Status == QuizAttemptStatus.Completed)
                     .ToListAsync(ct)
                 : new List<QuizAttempt>();
 

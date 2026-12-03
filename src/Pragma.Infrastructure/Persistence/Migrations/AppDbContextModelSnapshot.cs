@@ -1839,7 +1839,7 @@ namespace Pragma.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("QuizAssignmentId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<Guid>("QuizId")
+                    b.Property<Guid?>("QuizId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime?>("ReviewedAtUtc")
@@ -2795,8 +2795,7 @@ namespace Pragma.Infrastructure.Persistence.Migrations
                     b.HasOne("Pragma.Domain.Entities.Quiz", "Quiz")
                         .WithMany("Attempts")
                         .HasForeignKey("QuizId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Quiz");
 

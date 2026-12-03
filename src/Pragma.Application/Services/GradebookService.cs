@@ -61,7 +61,7 @@ public class GradebookService : IGradebookService
         var quizIds = quizzes.Select(q => q.Id).ToList();
         var attempts = await _context.QuizAttempts
             .AsNoTracking()
-            .Where(a => quizIds.Contains(a.QuizId) && !a.IsDeleted)
+            .Where(a => a.QuizId.HasValue && quizIds.Contains(a.QuizId.Value) && !a.IsDeleted)
             .ToListAsync(ct);
 
         var attemptsByStudent = attempts

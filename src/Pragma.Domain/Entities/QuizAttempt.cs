@@ -10,7 +10,7 @@ public class QuizAttempt : BaseEntity
 {
     public Guid StudentId { get; set; }
 
-    public Guid QuizId { get; set; }
+    public Guid? QuizId { get; set; }
     public Quiz? Quiz { get; set; }
 
     /// <summary>

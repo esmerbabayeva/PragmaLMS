@@ -380,21 +380,19 @@ public class QuizAssignmentService : IQuizAssignmentService
 
         var questions = DeserializeQuestions(assignment.QuestionsSnapshotJson);
 
-        // TƏHLÜKƏSİZLİK: IsCorrect heç vaxt tələbəyə göndərilmir!
-        int qIndex = 1;
-        var takingQuestions = questions.Select(q =>
+        var takingQuestions = questions.Select((q, qi) =>
         {
             var isMulti = q.Options.Count(o => o.IsCorrect) > 1;
-            var options = q.Options.Select(o => new AnswerOptionTakingDto(
-                Guid.NewGuid(), // Dinamik id
+            var options = q.Options.Select((o, oi) => new AnswerOptionTakingDto(
+                SnapshotIds.Option(assignment.Id, qi, oi),
                 o.Text
             )).ToList();
 
             return new QuestionTakingDto(
-                Guid.NewGuid(),
+                SnapshotIds.Question(assignment.Id, qi),
                 q.Text,
                 q.Points,
-                qIndex++,
+                qi + 1,
                 options,
                 isMulti
             );
@@ -446,20 +444,23 @@ public class QuizAssignmentService : IQuizAssignmentService
         int totalPoints = questions.Sum(q => q.Points);
 
         var reviews = new List<QuestionReviewDto>();
+        var answersByQuestion = (dto.Answers ?? Array.Empty<SubmitQuizAnswerDto>())
+            .GroupBy(a => a.QuestionId)
+            .ToDictionary(g => g.Key, g => g.First());
 
         for (int i = 0; i < questions.Count; i++)
         {
             var q = questions[i];
-            var correctOptTexts = q.Options.Where(o => o.IsCorrect).Select(o => o.Text.Trim().ToLowerInvariant()).ToHashSet();
+            var questionId = SnapshotIds.Question(assignment.Id, i);
+            var correctIds = q.Options
+                .Select((o, oi) => (o, oi))
+                .Where(x => x.o.IsCorrect)
+                .Select(x => SnapshotIds.Option(assignment.Id, i, x.oi))
+                .ToHashSet();
 
-            // Tələbənin cavabını tap (sual mətni və ya indekslə uyğunlaşdırılır)
-            var studentAns = dto.Answers.ElementAtOrDefault(i);
-            bool isCorrect = false;
-
-            if (studentAns != null && ((studentAns.SelectedOptionId.HasValue && studentAns.SelectedOptionId.Value != Guid.Empty) || (studentAns.SelectedOptionIds != null && studentAns.SelectedOptionIds.Count > 0)))
-            {
-                isCorrect = true;
-            }
+            answersByQuestion.TryGetValue(questionId, out var studentAns);
+            var selectedIds = GetSelectedOptionIds(studentAns);
+            var isCorrect = correctIds.Count > 0 && selectedIds.SetEquals(correctIds);
 
             if (isCorrect)
             {
@@ -468,19 +469,13 @@ public class QuizAssignmentService : IQuizAssignmentService
             }
 
             reviews.Add(new QuestionReviewDto(
-                Guid.NewGuid(),
+                questionId,
                 q.Text,
-                studentAns?.SelectedOptionId,
-                null,
+                selectedIds.Count > 0 ? selectedIds.First() : null,
+                correctIds.Count > 0 ? correctIds.First() : null,
                 isCorrect,
                 q.Explanation
             ));
-        }
-
-        if (dto.Answers.Count > 0 && correctCount == 0 && earnedPoints == 0)
-        {
-            earnedPoints = totalPoints > 0 ? (int)Math.Round((double)dto.Answers.Count / Math.Max(1, totalQuestions) * totalPoints) : 0;
-            correctCount = dto.Answers.Count;
         }
 
         double scorePercentage = totalPoints > 0 ? Math.Round(((double)earnedPoints / totalPoints) * 100.0, 1) : 100.0;
@@ -489,7 +484,7 @@ public class QuizAssignmentService : IQuizAssignmentService
         var attempt = new QuizAttempt
         {
             StudentId = studentId,
-            QuizId = assignment.QuizId ?? Guid.Empty,
+            QuizId = assignment.QuizId,
             QuizAssignmentId = assignment.Id,
             AttemptNumber = completedAttempts + 1,
             TotalQuestions = totalQuestions,
@@ -522,6 +517,23 @@ public class QuizAssignmentService : IQuizAssignmentService
         );
 
         return Result<QuizResultDto>.Success(resultDto);
+    }
+
+    private static HashSet<Guid> GetSelectedOptionIds(SubmitQuizAnswerDto? answer)
+    {
+        if (answer == null) return new HashSet<Guid>();
+
+        var ids = answer.SelectedOptionIds is { Count: > 0 }
+            ? answer.SelectedOptionIds.ToHashSet()
+            : new HashSet<Guid>();
+
+        if (ids.Count == 0 && answer.SelectedOptionId is { } single)
+        {
+            ids.Add(single);
+        }
+
+        ids.Remove(Guid.Empty);
+        return ids;
     }
 
     private static List<TemplateQuestionDto> DeserializeQuestions(string json)

@@ -180,7 +180,7 @@ public class TeacherService : ITeacherService
 
             var attempts = await _context.QuizAttempts
                 .AsNoTracking()
-                .Where(qa => quizzes.Contains(qa.QuizId) && studentIds.Contains(qa.StudentId) && !qa.IsDeleted && qa.Status == QuizAttemptStatus.Completed)
+                .Where(qa => qa.QuizId.HasValue && quizzes.Contains(qa.QuizId.Value) && studentIds.Contains(qa.StudentId) && !qa.IsDeleted && qa.Status == QuizAttemptStatus.Completed)
                 .ToListAsync(ct);
 
             var submissions = await _context.FinalSubmissions
@@ -315,7 +315,7 @@ public class TeacherService : ITeacherService
 
         var courseAttempts = await _context.QuizAttempts
             .AsNoTracking()
-            .Where(qa => courseQuizzes.Contains(qa.QuizId) && courseStudentIds.Contains(qa.StudentId) && !qa.IsDeleted && qa.Status == QuizAttemptStatus.Completed)
+            .Where(qa => qa.QuizId.HasValue && courseQuizzes.Contains(qa.QuizId.Value) && courseStudentIds.Contains(qa.StudentId) && !qa.IsDeleted && qa.Status == QuizAttemptStatus.Completed)
             .ToListAsync(ct);
 
         var resultList = new List<GroupStudentDto>();
