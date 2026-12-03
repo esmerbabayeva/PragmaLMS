@@ -83,28 +83,16 @@ public class AcademicGradeService : IAcademicGradeService
         IEnumerable<CohortGradeEntry> studentGrades,
         Cohort cohort)
     {
-        decimal? quizAverage = null;
-        int quizzesCompleted = 0;
-
-        if (totalQuizzes > 0)
-        {
-            var bestAttemptsByQuiz = studentAttempts
-                .GroupBy(a => a.QuizId)
-                .Select(g => g.Max(a => (decimal)a.ScorePercentage))
-                .ToList();
-
-            quizzesCompleted = bestAttemptsByQuiz.Count;
-            if (quizzesCompleted > 0)
-            {
-                quizAverage = Math.Round(bestAttemptsByQuiz.Average(), 1, MidpointRounding.AwayFromZero);
-            }
-        }
-
         var gradesList = studentGrades as IList<CohortGradeEntry> ?? studentGrades.ToList();
         decimal? miniScore = gradesList.FirstOrDefault(g => g.ComponentType == GradeComponentType.MiniProject)?.Score;
         string? miniNotes = gradesList.FirstOrDefault(g => g.ComponentType == GradeComponentType.MiniProject)?.Notes;
         decimal? finalScore = gradesList.FirstOrDefault(g => g.ComponentType == GradeComponentType.Final)?.Score;
         string? finalNotes = gradesList.FirstOrDefault(g => g.ComponentType == GradeComponentType.Final)?.Notes;
+
+        var attemptsList = studentAttempts as IList<QuizAttempt> ?? studentAttempts.ToList();
+        var quizzesCompleted = CountAttemptedQuizzes(attemptsList);
+        var isOfficial = cohort.Status == CohortStatus.Finished || finalScore.HasValue;
+        var quizAverage = RoundScore(CalculateQuizAverage(attemptsList, totalQuizzes, isOfficial));
 
         var (officialScore, isProvisional) = CalculateFinalScore(
             quizAvg: quizAverage,
@@ -479,24 +467,11 @@ public class AcademicGradeService : IAcademicGradeService
                 var enrollment = cohort.Enrollments.FirstOrDefault(e => e.StudentId == studentId && !e.IsDeleted);
                 if (enrollment != null)
                 {
-                    decimal? quizAverage = null;
-                    if (totalQuizzes > 0)
-                    {
-                        var studentAttempts = attemptsByStudent[studentId];
-                        var bestAttemptsByQuiz = studentAttempts
-                            .GroupBy(a => a.QuizId)
-                            .Select(g => g.Max(a => (decimal)a.ScorePercentage))
-                            .ToList();
-
-                        if (bestAttemptsByQuiz.Count > 0)
-                        {
-                            quizAverage = Math.Round(bestAttemptsByQuiz.Average(), 1, MidpointRounding.AwayFromZero);
-                        }
-                    }
-
                     var studentGrades = activeGradesByStudent[studentId];
                     decimal? miniScore = studentGrades.FirstOrDefault(g => g.ComponentType == GradeComponentType.MiniProject)?.Score;
                     decimal? finalScore = studentGrades.FirstOrDefault(g => g.ComponentType == GradeComponentType.Final)?.Score;
+                    var isOfficial = cohort.Status == CohortStatus.Finished || finalScore.HasValue;
+                    var quizAverage = RoundScore(CalculateQuizAverage(attemptsByStudent[studentId], totalQuizzes, isOfficial));
 
                     var (officialScore, isProvisional) = CalculateFinalScore(
                         quizAvg: quizAverage,
@@ -595,20 +570,7 @@ public class AcademicGradeService : IAcademicGradeService
 
             foreach (var enr in enrollments)
             {
-                decimal? quizAverage = null;
-                if (totalQuizzes > 0)
-                {
-                    var studentAttempts = attemptsByStudent[enr.StudentId];
-                    var bestAttemptsByQuiz = studentAttempts
-                        .GroupBy(a => a.QuizId)
-                        .Select(g => g.Max(a => (decimal)a.ScorePercentage))
-                        .ToList();
-
-                    if (bestAttemptsByQuiz.Count > 0)
-                    {
-                        quizAverage = Math.Round(bestAttemptsByQuiz.Average(), 1, MidpointRounding.AwayFromZero);
-                    }
-                }
+                var quizAverage = RoundScore(CalculateQuizAverage(attemptsByStudent[enr.StudentId], totalQuizzes, isOfficial: true));
 
                 var studentGrades = gradesByStudent[enr.StudentId];
                 decimal? miniScore = studentGrades.FirstOrDefault(g => g.ComponentType == GradeComponentType.MiniProject)?.Score;
@@ -718,6 +680,34 @@ public class AcademicGradeService : IAcademicGradeService
 
         return (resultScore, !hasAllWeightedComponents);
     }
+
+    public static decimal? CalculateQuizAverage(IEnumerable<QuizAttempt> attempts, int totalQuizzes, bool isOfficial)
+    {
+        if (totalQuizzes <= 0)
+        {
+            return null;
+        }
+
+        var bestScores = BestScoresByQuiz(attempts);
+        if (isOfficial)
+        {
+            return bestScores.Sum() / totalQuizzes;
+        }
+
+        return bestScores.Count > 0 ? bestScores.Average() : null;
+    }
+
+    private static int CountAttemptedQuizzes(IEnumerable<QuizAttempt> attempts) => BestScoresByQuiz(attempts).Count;
+
+    private static List<decimal> BestScoresByQuiz(IEnumerable<QuizAttempt> attempts) =>
+        attempts
+            .Where(a => a.QuizId.HasValue)
+            .GroupBy(a => a.QuizId!.Value)
+            .Select(g => g.Max(a => (decimal)a.ScorePercentage))
+            .ToList();
+
+    private static decimal? RoundScore(decimal? value) =>
+        value.HasValue ? Math.Round(value.Value, 1, MidpointRounding.AwayFromZero) : null;
 
     private async Task<List<Guid>> GetCourseQuizIdsAsync(Guid courseId, CancellationToken ct)
     {

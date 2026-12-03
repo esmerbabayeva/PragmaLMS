@@ -558,6 +558,7 @@ public static partial class PragmaDbSeeder
             await SeedExtraLessons.MarkCompletedForFinishedEnrollmentsAsync(context, new[] { studentAytac.Id, studentLeyla.Id, studentAli.Id });
             await SeedQuizCatalog.EnsureAsync(context);
             await SeedQuizCatalog.EnsureDemoAttemptsAsync(context, new[] { studentAytac.Id, studentLeyla.Id, studentAli.Id });
+            await EnsureCourseQuizAttemptsAsync(context, course1.Id, studentLeyla.Id, scorePercentage: 60);
 
             // 9. Dərs Qeydləri (Smart Timestamp Notes)
             var firstLesson = await context.Lessons.FirstOrDefaultAsync(l => l.Module!.CourseId == course1.Id);
@@ -1068,6 +1069,39 @@ public static partial class PragmaDbSeeder
             trans.ShortDescription = shortDesc;
             trans.Description = desc;
         }
+    }
+
+    // Rəsmi Yekun balda cəhd edilməmiş quiz 0 sayılır; demo tələbəsinin kursdakı hər quiz üzrə cəhdi olmalıdır.
+    private static async Task EnsureCourseQuizAttemptsAsync(AppDbContext context, Guid courseId, Guid studentId, double scorePercentage)
+    {
+        var quizzes = await context.Quizzes
+            .Where(q => q.Lesson != null && q.Lesson.Module != null && q.Lesson.Module.CourseId == courseId)
+            .Where(q => !context.QuizAttempts.Any(a => a.QuizId == q.Id && a.StudentId == studentId))
+            .Select(q => new { q.Id, Count = q.Questions.Count, Points = q.Questions.Sum(x => x.Points) })
+            .ToListAsync();
+        if (quizzes.Count == 0)
+            return;
+
+        foreach (var quiz in quizzes)
+        {
+            context.QuizAttempts.Add(new QuizAttempt
+            {
+                StudentId = studentId,
+                QuizId = quiz.Id,
+                AttemptNumber = 1,
+                TotalQuestions = quiz.Count,
+                CorrectAnswers = (int)Math.Floor(quiz.Count * scorePercentage / 100),
+                EarnedPoints = (int)Math.Round(quiz.Points * scorePercentage / 100, MidpointRounding.AwayFromZero),
+                TotalPoints = quiz.Points,
+                ScorePercentage = scorePercentage,
+                IsPassed = scorePercentage >= SeedQuizCatalog.GatePassingScore,
+                Status = QuizAttemptStatus.Completed,
+                StartedAtUtc = DateTime.UtcNow.AddDays(-3),
+                CompletedAtUtc = DateTime.UtcNow.AddDays(-3).AddMinutes(14)
+            });
+        }
+
+        await context.SaveChangesAsync();
     }
 
     private static async Task SeedCohortsAsync(

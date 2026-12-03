@@ -1022,8 +1022,26 @@ public class AcademicCoreTests
         Assert.True(savedEnrollmentB.IsProvisional);
 
         var savedEnrollmentC = await context.CohortEnrollments.FirstAsync(e => e.CohortId == cohort.Id && e.StudentId == studentC);
-        Assert.Equal(80.0m, savedEnrollmentC.OfficialFinalScore);
+        // Final qiymətlənib → rəsmi rejim: cəhd edilməmiş quiz 0 sayılır, (0×30 + 80×40) / 70
+        Assert.Equal(45.7m, savedEnrollmentC.OfficialFinalScore);
         Assert.True(savedEnrollmentC.IsProvisional);
+    }
+
+    [Theory]
+    [InlineData(false, 100.0)]
+    [InlineData(true, 50.0)]
+    public void CalculateQuizAverage_ProvisionalUsesAttemptedOnly_OfficialCountsMissingAsZero(bool isOfficial, double expected)
+    {
+        var quizA = Guid.NewGuid();
+        var attempts = new[]
+        {
+            new QuizAttempt { QuizId = quizA, ScorePercentage = 80 },
+            new QuizAttempt { QuizId = quizA, ScorePercentage = 100 }
+        };
+
+        var average = AcademicGradeService.CalculateQuizAverage(attempts, totalQuizzes: 2, isOfficial);
+
+        Assert.Equal((decimal)expected, average);
     }
 
     [Fact]
