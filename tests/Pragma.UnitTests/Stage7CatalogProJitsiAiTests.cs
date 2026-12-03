@@ -153,7 +153,7 @@ public class Stage7CatalogProJitsiAiTests
         using var ctxDoc = System.Text.Json.JsonDocument.Parse(contextJson);
         var userEl = ctxDoc.RootElement.GetProperty("user");
         Assert.Equal("Rashad Aliyev", userEl.GetProperty("name").GetString());
-        Assert.Equal("teacher@pragma.edu.az", userEl.GetProperty("email").GetString());
+        Assert.False(userEl.TryGetProperty("email", out _));
         Assert.True(userEl.GetProperty("moderator").GetBoolean());
 
         var student = new LiveMeetingParticipant("stud-1", "Aysel Mammadova", "aytac@pragma.edu.az");
@@ -253,6 +253,73 @@ public class Stage7CatalogProJitsiAiTests
         var outsiderJoin = await service.JoinLiveSessionAsync(session.Id, outsiderId, isAdmin: false);
         Assert.False(outsiderJoin.IsSuccess);
         Assert.Equal("Auth.Forbidden", outsiderJoin.Error.Code);
+    }
+
+    [Fact]
+    public async Task LiveSessionService_LessonLiveSession_WithJaas_ReturnsTokenAndModeratorOnlyForInstructor()
+    {
+        using var context = CreateInMemoryDb();
+        using var rsa = System.Security.Cryptography.RSA.Create(2048);
+        const string appId = "vpaas-magic-cookie-lesson-test";
+
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["JaaS:AppId"] = appId,
+                ["JaaS:KeyId"] = "k1",
+                ["JaaS:PrivateKey"] = rsa.ExportPkcs8PrivateKeyPem()
+            })
+            .Build();
+        var provider = new JitsiLiveRoomProvider(configuration, NullLogger<JitsiLiveRoomProvider>.Instance);
+
+        var instructorId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        var course = new Course { Title = "Live Course", Slug = "live-course", InstructorId = instructorId };
+        var module = new Module { Title = "Module", Course = course };
+        var lesson = new Lesson { Title = "Live Lesson", Module = module };
+        context.Courses.Add(course);
+        context.Modules.Add(module);
+        context.Lessons.Add(lesson);
+        await context.SaveChangesAsync();
+
+        var userLookup = new Mock<IUserLookupService>();
+        userLookup.Setup(u => u.GetUserByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Guid id, CancellationToken _) => new UserBasicInfoDto(id, "Live User", "live@pragma.edu.az"));
+        var access = new Mock<ICourseAccessService>();
+        access.Setup(a => a.CanAccessLessonAsync(lesson.Id, It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
+        async Task<(Pragma.Application.DTOs.LiveSession.LiveSessionDto Dto, bool Moderator)> GetAsync(Guid userId)
+        {
+            var currentUser = new Mock<ICurrentUserService>();
+            currentUser.SetupGet(c => c.UserId).Returns(userId);
+            var service = new LiveSessionService(
+                context, currentUser.Object, access.Object, provider,
+                NullLogger<LiveSessionService>.Instance, userLookup.Object);
+
+            var result = await service.GetLessonLiveSessionAsync(lesson.Id);
+            Assert.True(result.IsSuccess);
+            var jwt = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler().ReadJwtToken(result.Value.Token);
+            using var ctx = System.Text.Json.JsonDocument.Parse(
+                System.Text.Json.JsonSerializer.Serialize(jwt.Payload["context"]));
+            var user = ctx.RootElement.GetProperty("user");
+            Assert.Equal("Live User", user.GetProperty("name").GetString());
+            Assert.False(user.TryGetProperty("email", out _));
+            return (result.Value, user.GetProperty("moderator").GetBoolean());
+        }
+
+        var instructor = await GetAsync(instructorId);
+        Assert.Equal("JaaS", instructor.Dto.Provider);
+        Assert.Equal("8x8.vc", instructor.Dto.Domain);
+        Assert.Equal(appId, instructor.Dto.AppId);
+        Assert.StartsWith($"{appId}/pragma-live-live-course-", instructor.Dto.RoomName);
+        Assert.True(instructor.Dto.IsInstructor);
+        Assert.True(instructor.Moderator);
+
+        var student = await GetAsync(studentId);
+        Assert.Equal(instructor.Dto.RoomName, student.Dto.RoomName);
+        Assert.False(student.Dto.IsInstructor);
+        Assert.False(student.Moderator);
     }
 
     [Fact]

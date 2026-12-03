@@ -966,6 +966,8 @@ window.PragmaI18n.az = {
     live_toast_deleted: "Canlı dərs silindi.",
     live_err_past_start: "Başlama vaxtı keçmişdə ola bilməz.",
     live_err_join: "Dərsə qoşulmaq mümkün olmadı.",
+    live_embed_unavailable: "Canlı dərs bu səhifəyə daxil edilə bilmədi (JaaS konfiqurasiya olunmayıb). Otağı yeni tabda açın.",
+    live_open_new_tab: "Yeni tabda aç",
     live_err_recording_not_found: "Video qeyd tapılmadı.",
     live_err_title_required: "Dərs başlığı daxil edilməlidir.",
     live_err_cohort_required: "Qrup seçilməyib.",

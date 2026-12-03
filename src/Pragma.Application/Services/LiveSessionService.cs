@@ -64,15 +64,42 @@ public class LiveSessionService : ILiveSessionService
         var isInstructor = course.InstructorId == currentUserId.Value || _currentUserService.IsInRole(UserRoles.Admin);
 
         var roomName = $"pragma-live-{course.Slug}-{lesson.Id.ToString()[..8]}";
-        var meetingUrl = $"https://meet.jit.si/{roomName}";
+        var validUntilUtc = DateTime.UtcNow.AddHours(LessonLiveTokenHours);
+        var participant = await BuildParticipantAsync(currentUserId.Value, cancellationToken);
+
+        var tokenResult = await _liveRoomProvider.CreateMeetingTokenAsync(
+            roomName, isInstructor, validUntilUtc, cancellationToken, participant);
+        if (tokenResult.IsFailure)
+            return Result<LiveSessionDto>.Failure(tokenResult.Error);
+
+        var meeting = tokenResult.Value;
+        var hasToken = !string.IsNullOrEmpty(meeting.Token);
 
         return Result<LiveSessionDto>.Success(new LiveSessionDto(
             lesson.Id,
             lesson.Title,
-            roomName,
-            meetingUrl,
-            isInstructor
+            meeting.RoomName ?? roomName,
+            meeting.MeetingUrl,
+            isInstructor,
+            hasToken ? meeting.Token : null,
+            meeting.Provider,
+            meeting.Domain,
+            meeting.AppId,
+            hasToken ? validUntilUtc : null
         ));
+    }
+
+    private const int LessonLiveTokenHours = 4;
+
+    private async Task<LiveMeetingParticipant?> BuildParticipantAsync(Guid userId, CancellationToken ct)
+    {
+        if (_userLookupService == null)
+            return null;
+
+        var userInfo = await _userLookupService.GetUserByIdAsync(userId, ct);
+        return userInfo == null
+            ? null
+            : new LiveMeetingParticipant(userInfo.Id.ToString(), userInfo.FullName, userInfo.Email);
     }
 
     public async Task<Result<IReadOnlyList<LiveSessionDetailDto>>> GetMyLiveSessionsAsync(
@@ -562,18 +589,7 @@ public class LiveSessionService : ILiveSessionService
         {
             var baseTime = session.StartedAtUtc ?? session.ScheduledStartUtc;
             var tokenExp = baseTime.AddMinutes(session.DurationMinutes + 60);
-            LiveMeetingParticipant? participant = null;
-            if (_userLookupService != null)
-            {
-                var userInfo = await _userLookupService.GetUserByIdAsync(currentUserId, ct);
-                if (userInfo != null)
-                {
-                    participant = new LiveMeetingParticipant(
-                        userInfo.Id.ToString(),
-                        userInfo.FullName,
-                        userInfo.Email);
-                }
-            }
+            var participant = await BuildParticipantAsync(currentUserId, ct);
 
             var tokenResult = await _liveRoomProvider.CreateMeetingTokenAsync(
                 session.RoomName,

@@ -966,6 +966,8 @@ window.PragmaI18n.ru = {
     live_toast_deleted: "Онлайн-урок удалён.",
     live_err_past_start: "Время начала не может быть в прошлом.",
     live_err_join: "Не удалось подключиться к онлайн-уроку.",
+    live_embed_unavailable: "Живой урок нельзя встроить на эту страницу (JaaS не настроен). Откройте комнату в новой вкладке.",
+    live_open_new_tab: "Открыть в новой вкладке",
     live_err_recording_not_found: "Видеозапись не найдена.",
     live_err_title_required: "Введите название урока.",
     live_err_cohort_required: "Группа не выбрана.",

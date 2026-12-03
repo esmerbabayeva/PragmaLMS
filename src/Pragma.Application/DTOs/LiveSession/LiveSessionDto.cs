@@ -7,7 +7,12 @@ public record LiveSessionDto(
     string LessonTitle,
     string RoomName,
     string MeetingUrl,
-    bool IsInstructor
+    bool IsInstructor,
+    string? Token = null,
+    string? Provider = null,
+    string? Domain = null,
+    string? AppId = null,
+    DateTime? ValidUntilUtc = null
 );
 
 public record CreateLiveSessionDto(

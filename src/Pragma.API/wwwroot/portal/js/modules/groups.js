@@ -13,9 +13,6 @@ window.PragmaGroups = function () {
         'linear-gradient(135deg, #0f766e 0%, #15803d 100%)'
     ];
 
-    // Keep external Jitsi instance outside Alpine reactive proxy so dispose() works reliably.
-    let jitsiApi = null;
-
     function resolveLiveError(ctx, res, err) {
         const code = (err && (err.code || err.errorCode || err.title)) || '';
         const detail = (err && err.detail) || '';
@@ -50,6 +47,7 @@ window.PragmaGroups = function () {
         groupAnnouncementsLoading: false,
         liveStatus: { isLive: false, sessionId: null, startedAtUtc: null, teacherName: null },
         inCall: false,
+        groupCallFallbackUrl: '',
         callBusy: false,
         callError: '',
         callSessionId: null,
@@ -334,68 +332,35 @@ window.PragmaGroups = function () {
         },
 
         async mountGroupCall(data) {
-            if (jitsiApi) {
-                try { jitsiApi.dispose(); } catch (_) {}
-                jitsiApi = null;
-            }
-
+            window.PragmaLiveEmbed.dispose(document.getElementById('group-call-container'));
             this.inCall = true;
+            this.groupCallFallbackUrl = '';
             this.callSessionId = (data && data.sessionId) || (this.liveStatus && this.liveStatus.sessionId) || null;
 
-            if (data && data.provider === 'JaaS') {
-                if (typeof this.loadJaasExternalApi === 'function') {
-                    await this.loadJaasExternalApi(data.appId);
-                } else if (!window.JitsiMeetExternalAPI) {
-                    await new Promise((resolve, reject) => {
-                        const existing = document.querySelector('script[data-jaas-external-api]');
-                        if (existing) {
-                            existing.addEventListener('load', () => resolve());
-                            existing.addEventListener('error', () => reject(new Error('Jitsi External API load failed')));
-                            return;
-                        }
-                        const script = document.createElement('script');
-                        script.src = 'https://8x8.vc/' + encodeURIComponent(data.appId) + '/external_api.js';
-                        script.async = true;
-                        script.dataset.jaasExternalApi = 'true';
-                        script.onload = () => resolve();
-                        script.onerror = () => reject(new Error('Jitsi External API load failed'));
-                        document.head.appendChild(script);
-                    });
-                }
+            if (!window.PragmaLiveEmbed.isJaas(data)) {
+                this.groupCallFallbackUrl = window.PragmaLiveEmbed.safeUrl(data && data.meetingUrl);
+                if (!this.groupCallFallbackUrl) this.leaveGroupCall();
+                return;
+            }
 
-                if (typeof this.$nextTick === 'function') {
-                    await this.$nextTick();
-                }
-
-                const parentNode = document.getElementById('group-call-container');
-                if (!parentNode || !window.JitsiMeetExternalAPI) return;
-
-                parentNode.innerHTML = '';
-                jitsiApi = new window.JitsiMeetExternalAPI('8x8.vc', {
-                    roomName: data.roomName,
-                    jwt: data.token,
-                    parentNode: parentNode,
-                    width: '100%',
-                    height: '100%'
+            if (typeof this.$nextTick === 'function') {
+                await this.$nextTick();
+            }
+            try {
+                await window.PragmaLiveEmbed.mount(document.getElementById('group-call-container'), data, {
+                    displayName: this.userFullName,
+                    onLeave: () => this.leaveGroupCall()
                 });
-                jitsiApi.addListener('videoConferenceLeft', () => {
-                    this.inCall = false;
-                    this.stopHeartbeat();
-                });
-            } else if (data && data.meetingUrl) {
-                window.open(data.meetingUrl, '_blank');
+            } catch (e) {
+                this.groupCallFallbackUrl = window.PragmaLiveEmbed.safeUrl(data.meetingUrl);
+                if (!this.groupCallFallbackUrl) this.leaveGroupCall();
+                throw new Error(this.t('live_err_join'));
             }
         },
 
         leaveGroupCall() {
-            if (jitsiApi) {
-                try { jitsiApi.dispose(); } catch (_) {}
-                jitsiApi = null;
-            }
-            const container = document.getElementById('group-call-container');
-            if (container) {
-                container.innerHTML = '';
-            }
+            window.PragmaLiveEmbed.dispose(document.getElementById('group-call-container'));
+            this.groupCallFallbackUrl = '';
             this.inCall = false;
             this.callSessionId = null;
             // Stopping teacher heartbeat does not end the session immediately; the backend auto-ends stale sessions after 120s without heartbeat.
