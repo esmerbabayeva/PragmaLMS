@@ -47,6 +47,14 @@ public class AttendanceService : IAttendanceService
             return Result<bool>.Failure(Error.NotFound("Cohort.NotFound", "Kohort tapılmadı."));
         }
 
+        var enrolledStudentIds = cohort.Enrollments.Where(e => !e.IsDeleted).Select(e => e.StudentId).ToHashSet();
+        var unknownStudentIds = dto.Entries.Select(e => e.StudentId).Where(id => !enrolledStudentIds.Contains(id)).Distinct().ToList();
+        if (unknownStudentIds.Count > 0)
+        {
+            return Result<bool>.Failure(Error.Validation("Attendance.StudentNotInCohort",
+                $"Bu tələbələr kohorta qeydiyyatda deyil: {string.Join(", ", unknownStudentIds)}."));
+        }
+
         // 1. Dərs günü yoxlanışı (Date validation: Tarix cədvəldəki dərs günlərinə uyğun olmalıdır)
         var scheduledDays = cohort.Schedules.Where(s => !s.IsDeleted).Select(s => s.DayOfWeek).Distinct().ToList();
         if (scheduledDays.Count > 0 && !scheduledDays.Contains(dto.Date.DayOfWeek))
@@ -59,6 +67,10 @@ public class AttendanceService : IAttendanceService
         var bakuNow = _timeProvider.GetBakuNow();
         var lessonDateTimeBaku = dto.Date.ToDateTime(TimeOnly.MinValue);
         var dateAge = bakuNow.Date - lessonDateTimeBaku.Date;
+        if (dateAge.TotalDays < 0)
+        {
+            return Result<bool>.Failure(Error.Validation("Attendance.FutureDate", "Gələcək tarix üçün davamiyyət yazmaq olmaz."));
+        }
 
         if (!isAdmin)
         {

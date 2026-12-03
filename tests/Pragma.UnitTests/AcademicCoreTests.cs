@@ -293,6 +293,70 @@ public class AcademicCoreTests
     }
 
     [Fact]
+    public async Task AttendanceService_StudentNotEnrolledInCohort_ReturnsValidation()
+    {
+        using var context = CreateInMemoryContext();
+        var (cohort, teacherId, studentId) = await ArrangeMondayCohortAsync(context);
+        var outsiderId = Guid.NewGuid();
+        var service = CreateAttendanceService(context, new DateTimeOffset(2026, 11, 13, 10, 0, 0, TimeSpan.FromHours(4)));
+
+        var dto = new BulkAttendanceDto(new DateOnly(2026, 11, 9), new List<AttendanceEntryDto>
+        {
+            new(studentId, AttendanceStatus.Present),
+            new(outsiderId, AttendanceStatus.Absent)
+        });
+
+        var result = await service.RecordBulkAttendanceAsync(cohort.Id, dto, teacherId, isAdmin: false);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("Attendance.StudentNotInCohort", result.Error.Code);
+        Assert.False(await context.AttendanceRecords.AnyAsync());
+    }
+
+    [Fact]
+    public async Task AttendanceService_FutureDate_ReturnsValidation()
+    {
+        using var context = CreateInMemoryContext();
+        var (cohort, teacherId, studentId) = await ArrangeMondayCohortAsync(context);
+        var service = CreateAttendanceService(context, new DateTimeOffset(2026, 11, 13, 10, 0, 0, TimeSpan.FromHours(4)));
+
+        var dto = new BulkAttendanceDto(new DateOnly(2026, 11, 16), new List<AttendanceEntryDto>
+        {
+            new(studentId, AttendanceStatus.Present)
+        });
+
+        var result = await service.RecordBulkAttendanceAsync(cohort.Id, dto, teacherId, isAdmin: true);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("Attendance.FutureDate", result.Error.Code);
+    }
+
+    private static async Task<(Cohort Cohort, Guid TeacherId, Guid StudentId)> ArrangeMondayCohortAsync(AppDbContext context)
+    {
+        var teacherId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        var course = new Course { Title = "Attendance Validation", Slug = "attendance-validation", DeliveryMode = DeliveryMode.Cohort };
+        context.Courses.Add(course);
+        var cohort = new Cohort
+        {
+            CourseId = course.Id,
+            TeacherId = teacherId,
+            Name = "Qrup Validation",
+            Status = CohortStatus.Active,
+            StartDate = DateTime.UtcNow.AddMonths(-1),
+            EndDate = DateTime.UtcNow.AddMonths(2)
+        };
+        cohort.Schedules.Add(new CohortSchedule { CohortId = cohort.Id, DayOfWeek = DayOfWeek.Monday, StartTime = new TimeSpan(19, 0, 0), EndTime = new TimeSpan(21, 0, 0) });
+        cohort.Enrollments.Add(new CohortEnrollment { CohortId = cohort.Id, StudentId = studentId, Status = CohortEnrollmentStatus.Enrolled });
+        context.Cohorts.Add(cohort);
+        await context.SaveChangesAsync();
+        return (cohort, teacherId, studentId);
+    }
+
+    private static AttendanceService CreateAttendanceService(AppDbContext context, DateTimeOffset now) =>
+        new(context, new Mock<IUserLookupService>().Object, new Mock<IAuditLogService>().Object, new FakeTimeProvider(now));
+
+    [Fact]
     public async Task AttendanceService_TeacherRecordingAfter7Days_ReturnsForbidden()
     {
         using var context = CreateInMemoryContext();
