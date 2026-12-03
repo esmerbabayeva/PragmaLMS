@@ -50,6 +50,25 @@ public class AuthService : IAuthService
         CancellationToken cancellationToken = default)
     {
         var googleIdentity = await _googleTokenValidator.ValidateAsync(idToken, cancellationToken);
+        return await SignInWithGoogleAsync(googleIdentity, ipAddress, userAgent, cancellationToken);
+    }
+
+    public async Task<Result<TokenResultDto>> GoogleAccessTokenLoginAsync(
+        string accessToken,
+        string? ipAddress,
+        string? userAgent,
+        CancellationToken cancellationToken = default)
+    {
+        var googleIdentity = await _googleTokenValidator.ValidateAccessTokenAsync(accessToken, cancellationToken);
+        return await SignInWithGoogleAsync(googleIdentity, ipAddress, userAgent, cancellationToken);
+    }
+
+    private async Task<Result<TokenResultDto>> SignInWithGoogleAsync(
+        GoogleIdentityDto? googleIdentity,
+        string? ipAddress,
+        string? userAgent,
+        CancellationToken cancellationToken)
+    {
         if (googleIdentity == null)
         {
             return Result<TokenResultDto>.Failure(Error.Unauthorized("Auth.InvalidGoogleToken", "Invalid Google credentials."));

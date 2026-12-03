@@ -149,7 +149,7 @@ public static class DependencyInjection
         services.AddScoped<IFileStorage, LocalFileStorage>();
         services.AddSingleton<IAvatarStorageService, LocalAvatarStorageService>();
         services.AddScoped<IOtpService, OtpService>();
-        services.AddScoped<IGoogleTokenValidator, GoogleTokenValidator>();
+        services.AddHttpClient<IGoogleTokenValidator, GoogleTokenValidator>(client => client.Timeout = TimeSpan.FromSeconds(10));
         services.AddScoped<IEmailSender, SmtpEmailSender>();
         services.AddScoped<ITokenService, TokenService>();
         services.AddScoped<IAuthService, AuthService>();

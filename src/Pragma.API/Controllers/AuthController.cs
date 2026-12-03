@@ -269,12 +269,15 @@ public class AuthController : BaseApiController
         [FromBody] GoogleLoginRequestDto request,
         CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(request.IdToken))
+        var hasAccessToken = !string.IsNullOrWhiteSpace(request.AccessToken);
+        if (!hasAccessToken && string.IsNullOrWhiteSpace(request.IdToken))
         {
-            return BadRequest(new { title = "Validation Error", detail = "Google IdToken is required." });
+            return BadRequest(new { title = "Validation Error", detail = "Google IdToken or AccessToken is required." });
         }
 
-        var result = await _authService.GoogleLoginAsync(request.IdToken, GetIpAddress(), GetUserAgent(), ct);
+        var result = hasAccessToken
+            ? await _authService.GoogleAccessTokenLoginAsync(request.AccessToken!, GetIpAddress(), GetUserAgent(), ct)
+            : await _authService.GoogleLoginAsync(request.IdToken!, GetIpAddress(), GetUserAgent(), ct);
         if (result.IsFailure)
         {
             return BadRequest(new { title = "Authentication Failed", detail = result.Error.Message });

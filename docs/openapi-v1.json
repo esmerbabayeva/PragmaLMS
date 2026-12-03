@@ -21212,7 +21212,13 @@
         "type": "object",
         "properties": {
           "idToken": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
+          },
+          "accessToken": {
+            "type": "string",
+            "default": null,
+            "nullable": true
           }
         }
       },

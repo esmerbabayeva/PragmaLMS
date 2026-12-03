@@ -11,6 +11,12 @@ public interface IAuthService
         string? userAgent,
         CancellationToken cancellationToken = default);
 
+    Task<Result<TokenResultDto>> GoogleAccessTokenLoginAsync(
+        string accessToken,
+        string? ipAddress,
+        string? userAgent,
+        CancellationToken cancellationToken = default);
+
     Task<Result<bool>> RequestPasswordlessCodeAsync(
         string email,
         string? ipAddress,

@@ -51,6 +51,21 @@ public class TestGoogleTokenValidator : IGoogleTokenValidator
 
         return Task.FromResult<GoogleIdentityDto?>(null);
     }
+
+    public Task<GoogleIdentityDto?> ValidateAccessTokenAsync(string accessToken, CancellationToken cancellationToken = default)
+    {
+        if (accessToken == "valid-google-access-token")
+        {
+            return Task.FromResult<GoogleIdentityDto?>(new GoogleIdentityDto(
+                Subject: "google-sub-access-777",
+                Email: "chooser@pragma.az",
+                EmailVerified: true,
+                Name: "Chooser Student",
+                PictureUrl: null));
+        }
+
+        return Task.FromResult<GoogleIdentityDto?>(null);
+    }
 }
 
 public class AuthIntegrationTestsFactory : CustomWebApplicationFactory
@@ -138,6 +153,38 @@ public class AuthIntegrationTests : IClassFixture<AuthIntegrationTestsFactory>
         tokenResult!.User.Email.Should().Be("googleuser@pragma.az");
         tokenResult.User.FullName.Should().Be("Google Student");
         tokenResult.User.Roles.Should().Contain("Student");
+    }
+
+    [Fact]
+    public async Task GoogleLogin_AccessTokenFromAccountChooser_SignsInWithoutPassword_AndReusesAccount()
+    {
+        var request = new GoogleLoginRequestDto(IdToken: null, AccessToken: "valid-google-access-token");
+
+        var first = await _client.PostAsJsonAsync("/api/v1/auth/google", request);
+        first.StatusCode.Should().Be(HttpStatusCode.OK, await first.Content.ReadAsStringAsync());
+        var firstTokens = await first.Content.ReadFromJsonAsync<TokenResultDto>();
+
+        var second = await _client.PostAsJsonAsync("/api/v1/auth/google", request);
+        second.StatusCode.Should().Be(HttpStatusCode.OK);
+        var secondTokens = await second.Content.ReadFromJsonAsync<TokenResultDto>();
+
+        firstTokens!.User.Email.Should().Be("chooser@pragma.az");
+        firstTokens.User.Roles.Should().Contain("Student");
+        secondTokens!.User.Id.Should().Be(firstTokens.User.Id);
+    }
+
+    [Fact]
+    public async Task GoogleLogin_InvalidAccessToken_ReturnsBadRequest()
+    {
+        var response = await _client.PostAsJsonAsync("/api/v1/auth/google", new GoogleLoginRequestDto(null, "forged-token"));
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task GoogleLogin_NoTokens_ReturnsBadRequest()
+    {
+        var response = await _client.PostAsJsonAsync("/api/v1/auth/google", new GoogleLoginRequestDto(null, null));
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
     [Fact]
