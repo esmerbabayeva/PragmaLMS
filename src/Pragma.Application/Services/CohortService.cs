@@ -72,6 +72,11 @@ public class CohortService : ICohortService
             return Result<Guid>.Failure(Error.Forbidden("Cohort.Forbidden", "Bu kurs üçün kohort yaratmaq səlahiyyətiniz yoxdur."));
         }
 
+        if (!await IsValidTeacherAsync(dto.TeacherId, ct))
+        {
+            return Result<Guid>.Failure(InvalidTeacherError());
+        }
+
         var cohort = new Cohort
         {
             Name = dto.Name.Trim(),
@@ -94,6 +99,14 @@ public class CohortService : ICohortService
 
         return Result<Guid>.Success(cohort.Id);
     }
+
+    private static readonly string[] CohortTeacherRoles = [UserRoles.Teacher, UserRoles.Instructor];
+
+    private Task<bool> IsValidTeacherAsync(Guid teacherId, CancellationToken ct) =>
+        _userLookup.IsActiveUserInAnyRoleAsync(teacherId, CohortTeacherRoles, ct);
+
+    private static Error InvalidTeacherError() =>
+        Error.Validation("Cohort.InvalidTeacher", "Göstərilən müəllim tapılmadı və ya Teacher/Instructor rolunda aktiv istifadəçi deyil.");
 
     public async Task<Result<CohortDetailDto>> GetCohortByIdAsync(
         Guid id,
@@ -277,6 +290,11 @@ public class CohortService : ICohortService
         if (hasStarted && (cohort.QuizWeight != dto.QuizWeight || cohort.MiniProjectWeight != dto.MiniProjectWeight || cohort.FinalWeight != dto.FinalWeight))
         {
             return Result<bool>.Failure(Error.Conflict("Cohort.WeightsLocked", "Kohort başladıqdan sonra qiymətləndirmə çəkiləri (Quiz, Mini layihə, Final) dəyişdirilə bilməz."));
+        }
+
+        if (cohort.TeacherId != dto.TeacherId && !await IsValidTeacherAsync(dto.TeacherId, ct))
+        {
+            return Result<bool>.Failure(InvalidTeacherError());
         }
 
         cohort.Name = dto.Name.Trim();

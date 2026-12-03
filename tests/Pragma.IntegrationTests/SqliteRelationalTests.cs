@@ -477,5 +477,6 @@ public class SqliteRelationalTests : IDisposable
         public Task<IReadOnlyDictionary<Guid, Pragma.Application.Contracts.UserBasicInfoDto>> GetUsersByIdsAsync(IEnumerable<Guid> userIds, CancellationToken ct = default) => Task.FromResult<IReadOnlyDictionary<Guid, Pragma.Application.Contracts.UserBasicInfoDto>>(new Dictionary<Guid, Pragma.Application.Contracts.UserBasicInfoDto>());
         public Task<IReadOnlySet<Guid>> GetUserIdsInRoleAsync(string roleName, CancellationToken ct = default) => Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid>());
         public Task<bool> IsPendingInstructorAsync(Guid userId, CancellationToken ct = default) => Task.FromResult(false);
+        public Task<bool> IsActiveUserInAnyRoleAsync(Guid userId, IReadOnlyCollection<string> roleNames, CancellationToken ct = default) => Task.FromResult(true);
     }
 }

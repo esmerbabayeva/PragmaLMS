@@ -1171,6 +1171,42 @@ public class AcademicCoreTests
         Assert.Equal("Cohort.DeliveryModeMismatch", result.Error.Code);
     }
 
+    [Theory]
+    [InlineData(false, "Cohort.InvalidTeacher")]
+    [InlineData(true, null)]
+    public async Task CohortService_CreateCohort_ValidatesTeacherRole(bool isValidTeacher, string? expectedError)
+    {
+        using var context = CreateInMemoryContext();
+        var instructorId = Guid.NewGuid();
+        var teacherId = Guid.NewGuid();
+        var course = new Course { Title = "Cohort Teacher Check", Slug = "cohort-teacher-check", InstructorId = instructorId, DeliveryMode = DeliveryMode.Cohort };
+        context.Courses.Add(course);
+        await context.SaveChangesAsync();
+
+        var userLookupMock = new Mock<IUserLookupService>();
+        userLookupMock.Setup(u => u.IsActiveUserInAnyRoleAsync(teacherId,
+                It.Is<IReadOnlyCollection<string>>(r => r.Contains(UserRoles.Teacher) && r.Contains(UserRoles.Instructor)),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(isValidTeacher);
+        var cohortService = new CohortService(
+            context,
+            userLookupMock.Object,
+            new CreateCohortValidator(),
+            new UpdateCohortValidator(),
+            new CreateCohortScheduleValidator(),
+            new Mock<IAcademicGradeService>().Object,
+            new Mock<ICertificateEligibilityPolicy>().Object);
+
+        var dto = new CreateCohortDto("Qrup Teacher", course.Id, teacherId, DateTime.UtcNow.AddDays(7), DateTime.UtcNow.AddMonths(3), 60, 30, 30, 40, 6, 3);
+        var result = await cohortService.CreateCohortAsync(dto, instructorId, isAdmin: false);
+
+        Assert.Equal(expectedError == null, result.IsSuccess);
+        if (expectedError != null)
+        {
+            Assert.Equal(expectedError, result.Error.Code);
+        }
+    }
+
     #endregion
 
     #region 5. Səlahiyyət və Giriş Sərhədləri (Authorization Boundaries)
