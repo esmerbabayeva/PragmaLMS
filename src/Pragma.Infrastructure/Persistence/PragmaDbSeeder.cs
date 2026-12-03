@@ -83,32 +83,6 @@ public static partial class PragmaDbSeeder
         IConfiguration? configuration,
         IHostEnvironment? environment)
     {
-        // Relational bazalar üçün AuditLogs cədvəlinin mövcudluğunu təmin etmək
-        if (context.Database.IsRelational())
-        {
-            await context.Database.ExecuteSqlRawAsync(@"
-                IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'AuditLogs')
-                BEGIN
-                    CREATE TABLE [AuditLogs] (
-                        [Id] UNIQUEIDENTIFIER NOT NULL PRIMARY KEY,
-                        [UserId] UNIQUEIDENTIFIER NULL,
-                        [UserEmail] NVARCHAR(256) NULL,
-                        [Action] NVARCHAR(100) NOT NULL,
-                        [EntityName] NVARCHAR(100) NOT NULL,
-                        [EntityId] NVARCHAR(100) NOT NULL,
-                        [Details] NVARCHAR(MAX) NOT NULL,
-                        [IpAddress] NVARCHAR(64) NULL,
-                        [CreatedAtUtc] DATETIME2 NOT NULL,
-                        [UpdatedAtUtc] DATETIME2 NULL,
-                        [IsDeleted] BIT NOT NULL DEFAULT 0,
-                        [RowVersion] ROWVERSION NOT NULL
-                    );
-                    CREATE INDEX [IX_AuditLogs_CreatedAtUtc] ON [AuditLogs] ([CreatedAtUtc]);
-                    CREATE INDEX [IX_AuditLogs_UserId] ON [AuditLogs] ([UserId]);
-                END
-            ");
-        }
-
         // 1. Rolların yaradılması (bütün mühitlərdə)
         string[] roles = [UserRoles.Admin, UserRoles.Instructor, UserRoles.Teacher, UserRoles.Student, UserRoles.Moderator];
         foreach (var role in roles)
