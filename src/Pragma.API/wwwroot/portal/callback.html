@@ -44,7 +44,7 @@
                     body: JSON.stringify({ email: email, code: code })
                 });
 
-                const data = await res.json();
+                const data = await res.json().catch(() => ({}));
                 if (res.ok) {
                     PragmaSession.save(data);
 
@@ -64,10 +64,21 @@
                         }
                     }, 500);
                 } else {
-                    showError(data.detail || "Giriş kodu yanlışdır və ya vaxtı bitib.");
+                    showError(res.status === 429
+                        ? rateLimitedText()
+                        : (data.detail || "Giriş kodu yanlışdır və ya vaxtı bitib."));
                 }
             } catch (err) {
                 showError("Şəbəkə xətası baş verdi.");
+            }
+
+            function rateLimitedText() {
+                const lang = (localStorage.getItem('pragma-lang') || 'az').toLowerCase();
+                return {
+                    az: 'Çox cəhd, bir az sonra yenidən cəhd edin.',
+                    en: 'Too many attempts, please try again a bit later.',
+                    ru: 'Слишком много попыток, попробуйте немного позже.'
+                }[lang] || 'Çox cəhd, bir az sonra yenidən cəhd edin.';
             }
 
             function showError(msg) {

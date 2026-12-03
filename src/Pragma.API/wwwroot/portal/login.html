@@ -178,6 +178,11 @@
                     return (texts[lang] || texts.az)[key];
                 },
 
+                problemText(res, data, fallback) {
+                    if (res.status === 429) return this.authText('rateLimited');
+                    return (data && (data.detail || (data.errors && Object.values(data.errors).flat()[0]))) || fallback;
+                },
+
                 formatCountdown(totalSeconds) {
                     const s = Math.max(0, parseInt(totalSeconds, 10) || 0);
                     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -259,12 +264,12 @@
                             body: JSON.stringify(response)
                         });
 
-                        const data = await res.json();
+                        const data = await res.json().catch(() => ({}));
                         if (res.ok) {
                             this.saveAndRedirect(data);
                         } else {
                             this.isError = true;
-                            this.message = data.detail || 'Google ilə giriş uğursuz oldu.';
+                            this.message = this.problemText(res, data, 'Google ilə giriş uğursuz oldu.');
                         }
                     } catch (err) {
                         this.isError = true;
@@ -292,9 +297,9 @@
                             this.startResendTimer();
                             this.message = 'Birdəfəlik kod e-poçtunuza göndərildi.';
                         } else {
-                            const data = await res.json();
+                            const data = await res.json().catch(() => ({}));
                             this.isError = true;
-                            this.message = data.detail || 'Xəta baş verdi.';
+                            this.message = this.problemText(res, data, 'Xəta baş verdi.');
                         }
                     } catch (e) {
                         this.isError = true;
@@ -317,13 +322,13 @@
                             body: JSON.stringify({ email: this.email, code: this.otpCode })
                         });
 
-                        const data = await res.json();
+                        const data = await res.json().catch(() => ({}));
                         if (res.ok) {
                             this.message = 'Giriş uğurludur! Yönləndirilirsiniz...';
                             setTimeout(() => { this.saveAndRedirect(data); }, 500);
                         } else {
                             this.isError = true;
-                            this.message = data.detail || 'Təsdiq kodu yanlışdır.';
+                            this.message = this.problemText(res, data, 'Təsdiq kodu yanlışdır.');
                         }
                     } catch (e) {
                         this.isError = true;
@@ -358,7 +363,7 @@
                             this.isError = true;
                             this.message = typeof data.remainingAttempts === 'number'
                                 ? this.authText('remaining', data.remainingAttempts)
-                                : (data.detail || data.title || 'Email və ya şifrə yanlışdır.');
+                                : this.problemText(res, data, 'Email və ya şifrə yanlışdır.');
                         }
                     } catch (e) {
                         this.isError = true;

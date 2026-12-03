@@ -5987,7 +5987,17 @@
         const notificationPoller = { timer: null, visibilityHandler: null };
         const proactiveRefresh = { timer: null };
         const PROBLEM_CODE_KEYS = {
-            InstructorPendingApproval: 'err_instructor_pending_approval'
+            InstructorPendingApproval: 'err_instructor_pending_approval',
+            'QuizAssignment.NotAssigned': 'err_quiz_not_assigned',
+            'QuizAssignment.Inactive': 'err_quiz_assignment_inactive',
+            'QuizAssignment.NotStarted': 'err_quiz_assignment_not_started',
+            'Attendance.StudentNotInCohort': 'err_attendance_student_not_in_cohort',
+            'Attendance.FutureDate': 'err_attendance_future_date',
+            'Attendance.UseAttendanceEndpoint': 'err_attendance_use_journal',
+            'Cohort.ReinstateAdminOnly': 'err_cohort_reinstate_admin_only',
+            'Cohort.StudentDropped': 'err_cohort_student_dropped',
+            'Cohort.InvalidTeacher': 'err_cohort_invalid_teacher',
+            'Grade.NothingToAdjust': 'err_grade_nothing_to_adjust'
         };
 
         function pragmaApp() {
@@ -12231,7 +12241,7 @@
                             }
                         } else {
                             const err = await res.json().catch(() => ({}));
-                            this.showToast('Test göndərilə bilmədi: ' + (err.detail || res.statusText), 'error');
+                            this.showToast(this.extractProblemMessage(err, res.statusText), 'error');
                         }
                     } catch (e) {
                         this.showToast('Xəta: ' + e.message, 'error');
@@ -13420,7 +13430,7 @@
 
                 async readProblemMessage(res) {
                     const body = await res.json().catch(() => null);
-                    return body?.detail || body?.title || res.statusText || '';
+                    return this.extractProblemMessage(body, res.statusText || '');
                 },
 
                 async saveJournal() {
@@ -13575,8 +13585,7 @@
                             this.showToast(this.t('msg_grade_saved'), 'success');
                         } else {
                             const err = await res.json().catch(() => ({}));
-                            const errMsg = err.detail || err.title || (typeof err === 'string' ? err : await res.text().catch(() => ''));
-                            this.showToast((this.t('msg_grade_error') || 'Xəta baş verdi: ') + (errMsg ? ': ' + errMsg : ''), 'error');
+                            this.showToast((this.t('msg_grade_error') || 'Xəta baş verdi') + ': ' + this.extractProblemMessage(err, res.statusText), 'error');
                         }
                     } catch (e) {
                         this.showToast(this.t('lbl_error') + ': ' + e.message, 'error');
@@ -13631,8 +13640,7 @@
                             this.showToast(this.t('msg_attendance_saved'), 'success');
                         } else {
                             const err = await res.json().catch(() => ({}));
-                            const errMsg = err.detail || err.title || (typeof err === 'string' ? err : await res.text().catch(() => ''));
-                            this.showToast((this.t('msg_grade_error') || 'Xəta baş verdi: ') + (errMsg ? ': ' + errMsg : ''), 'error');
+                            this.showToast((this.t('msg_grade_error') || 'Xəta baş verdi') + ': ' + this.extractProblemMessage(err, res.statusText), 'error');
                         }
                     } catch (e) {
                         this.showToast(this.t('lbl_error') + ': ' + e.message, 'error');
@@ -14445,7 +14453,7 @@
                             this.refreshQuizSession();
                         } else {
                             const err = await res.json().catch(() => ({}));
-                            this.showToast(err.detail || 'İmtahana başlamaq mümkün olmadı.', 'error');
+                            this.showToast(this.extractProblemMessage(err, this.t('lbl_generic_error')), 'error');
                         }
                     } catch (e) {
                         this.showToast(this.t('lbl_error') + ': ' + e.message, 'error');
@@ -14487,7 +14495,7 @@
                             await this.loadStudentAssignedQuizzes();
                         } else {
                             const err = await res.json().catch(() => ({}));
-                            this.showToast((this.t('lbl_error') || 'Xəta') + ': ' + (err.detail || res.statusText), 'error');
+                            this.showToast(this.extractProblemMessage(err, res.statusText), 'error');
                         }
                     } catch (e) {
                         this.showToast(this.t('lbl_error') + ': ' + e.message, 'error');
