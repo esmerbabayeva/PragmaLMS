@@ -5271,67 +5271,6 @@
         </div>
     </div>
 
-    <!-- DAVAMİYYƏT QEYD ETMƏ MODALI (TEACHER ATTENDANCE MODAL) -->
-    <div x-show="showAttendanceModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 dark:bg-black/80 backdrop-blur-sm">
-        <div @click.away="showAttendanceModal = false" class="bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-3xl max-w-md w-full p-6 sm:p-7 space-y-5 shadow-2xl text-neutral-900 dark:text-white">
-            <div class="flex items-center justify-between border-b border-neutral-100 dark:border-neutral-800 pb-3">
-                <div>
-                    <h3 class="text-base font-bold text-neutral-900 dark:text-white" x-text="t('modal_attendance_title')">Davamiyyət Qeydiyyatı</h3>
-                    <p class="text-xs text-neutral-500" x-text="selectedStudentForAttendance?.fullName || t('lbl_default_student')"></p>
-                </div>
-                <button @click="showAttendanceModal = false" class="text-neutral-400 hover:text-neutral-600 dark:hover:text-white p-1 cursor-pointer">✕</button>
-            </div>
-
-            <div class="space-y-4 text-xs">
-                <!-- Xülasə kartı (Qüvvədə olan qayıb və limit) -->
-                <div class="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 space-y-2">
-                    <div class="flex items-center justify-between">
-                        <span class="text-amber-800 dark:text-amber-300 font-semibold" x-text="t('lbl_effective_absences')">Qüvvədə olan qayıb:</span>
-                        <span class="font-mono font-extrabold text-sm text-amber-900 dark:text-amber-200"
-                              x-text="(parseInt(attendanceForm.absentCount || 0) + Math.floor(parseInt(attendanceForm.lateCount || 0) / 3)) + ' / 6'">0 / 6</span>
-                    </div>
-                    <div class="text-[11px] text-amber-700 dark:text-amber-400" x-text="t('att_rule_desc')">
-                        Qayda: Hər 3 gecikmə 1 qayıb sayılır. Limit 6 qayıbdır (aşarsa tələbə xaric olunur).
-                    </div>
-                </div>
-
-                <!-- Davamiyyət (Qayıb və Gecikmə) -->
-                <div class="grid grid-cols-2 gap-3">
-                    <div class="p-3 rounded-2xl border border-neutral-200 dark:border-neutral-700 bg-neutral-50/50 dark:bg-[#111113]">
-                        <label class="block font-semibold mb-2 text-neutral-700 dark:text-neutral-300" x-text="t('lbl_absent_count')">Qayıb Sayı:</label>
-                        <div class="flex items-center gap-2">
-                            <button type="button" @click="attendanceForm.absentCount = Math.max(0, (parseInt(attendanceForm.absentCount) || 0) - 1)" class="w-9 h-9 rounded-xl bg-neutral-200 dark:bg-neutral-800 text-neutral-700 dark:text-white font-bold cursor-pointer hover:bg-neutral-300 dark:hover:bg-neutral-700 transition flex items-center justify-center text-sm">-</button>
-                            <input type="number" min="0" x-model.number="attendanceForm.absentCount" class="w-full text-center py-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#18181b] font-mono font-bold text-sm">
-                            <button type="button" @click="attendanceForm.absentCount = (parseInt(attendanceForm.absentCount) || 0) + 1" class="w-9 h-9 rounded-xl bg-neutral-200 dark:bg-neutral-800 text-neutral-700 dark:text-white font-bold cursor-pointer hover:bg-neutral-300 dark:hover:bg-neutral-700 transition flex items-center justify-center text-sm">+</button>
-                        </div>
-                    </div>
-                    <div class="p-3 rounded-2xl border border-neutral-200 dark:border-neutral-700 bg-neutral-50/50 dark:bg-[#111113]">
-                        <label class="block font-semibold mb-2 text-neutral-700 dark:text-neutral-300" x-text="t('lbl_late_count')">Gecikmə (Late):</label>
-                        <div class="flex items-center gap-2">
-                            <button type="button" @click="attendanceForm.lateCount = Math.max(0, (parseInt(attendanceForm.lateCount) || 0) - 1)" class="w-9 h-9 rounded-xl bg-neutral-200 dark:bg-neutral-800 text-neutral-700 dark:text-white font-bold cursor-pointer hover:bg-neutral-300 dark:hover:bg-neutral-700 transition flex items-center justify-center text-sm">-</button>
-                            <input type="number" min="0" x-model.number="attendanceForm.lateCount" class="w-full text-center py-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#18181b] font-mono font-bold text-sm">
-                            <button type="button" @click="attendanceForm.lateCount = (parseInt(attendanceForm.lateCount) || 0) + 1" class="w-9 h-9 rounded-xl bg-neutral-200 dark:bg-neutral-800 text-neutral-700 dark:text-white font-bold cursor-pointer hover:bg-neutral-300 dark:hover:bg-neutral-700 transition flex items-center justify-center text-sm">+</button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Müəllim Şərhi / Səbəb -->
-                <div>
-                    <label class="block font-semibold mb-1 text-neutral-700 dark:text-neutral-300" x-text="t('att_feedback_label')">Qeyd / Qayıb Səbəbi (İxtiyari):</label>
-                    <textarea x-model="attendanceForm.feedback" rows="2" :placeholder="t('att_feedback_ph')" placeholder="Qayıb və ya gecikmə haqqında qeyd..." class="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-[#111113] text-neutral-900 dark:text-white focus:outline-none focus:border-amber-500"></textarea>
-                </div>
-            </div>
-
-            <div class="flex items-center justify-end gap-3 pt-3 border-t border-neutral-100 dark:border-neutral-800">
-                <button @click="showAttendanceModal = false" class="px-4 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 text-xs font-semibold text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer" x-text="t('btn_cancel_edit')">Ləğv et</button>
-                <button @click="submitAttendance()" :disabled="isSavingAttendance" :class="isSavingAttendance ? 'opacity-70 cursor-wait' : 'cursor-pointer hover:bg-amber-700'" class="px-5 py-2 rounded-xl bg-amber-600 text-white font-bold text-xs shadow-md transition flex items-center gap-1.5">
-                    <svg x-show="isSavingAttendance" class="animate-spin w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
-                    <span x-text="t('btn_save_attendance')">Davamiyyəti Yadda Saxla</span>
-                </button>
-            </div>
-        </div>
-    </div>
-
     <!-- MÜƏLLİM ŞƏRH VƏ DAXİLİ QEYD MODALI (TEACHER NOTES MODAL) -->
     <div x-show="showNotesModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 dark:bg-black/80 backdrop-blur-sm overflow-y-auto">
         <div @click.away="showNotesModal = false" class="bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-3xl max-w-2xl w-full p-6 sm:p-8 space-y-6 shadow-2xl text-neutral-900 dark:text-white max-h-[90vh] overflow-y-auto">
@@ -6310,13 +6249,6 @@
                     score: '',
                     feedback: ''
                 },
-                showAttendanceModal: false,
-                selectedStudentForAttendance: null,
-                attendanceForm: {
-                    absentCount: 0,
-                    lateCount: 0,
-                    feedback: ''
-                },
                 showNewQuizModal: false,
                 quizLessonLocked: false,
                 // ==========================================
@@ -6385,7 +6317,6 @@
                 showNotesModal: false,
                 selectedStudentForNotes: null,
                 isExportingGroupExcel: false,
-                isSavingAttendance: false,
                 isSavingGrade: false,
                 notesList: [],
                 notesLoading: false,
@@ -13591,61 +13522,6 @@
                         this.showToast(this.t('lbl_error') + ': ' + e.message, 'error');
                     } finally {
                         this.isSavingGrade = false;
-                    }
-                },
-
-                openAttendanceModal(student) {
-                    this.selectedStudentForAttendance = student;
-                    this.attendanceForm = {
-                        absentCount: student.absentCount ?? 0,
-                        lateCount: student.lateCount ?? 0,
-                        feedback: ''
-                    };
-                    this.showAttendanceModal = true;
-                },
-
-                async submitAttendance() {
-                    if (!this.selectedStudentForAttendance) return;
-                    if (this.isSavingAttendance) return;
-
-                    const targetGroupId = this.selectedTeacherGroupId || (this.teacherGroups && this.teacherGroups[0] ? this.teacherGroups[0].id : '');
-                    if (!targetGroupId) {
-                        this.showToast(this.t('msg_select_group_alert') || 'Zəhmət olmasa qrup seçin.', 'error');
-                        return;
-                    }
-
-                    try {
-                        this.isSavingAttendance = true;
-                        const payload = {
-                            groupId: targetGroupId,
-                            studentId: this.selectedStudentForAttendance.studentId,
-                            absentCount: parseInt(this.attendanceForm.absentCount) || 0,
-                            lateCount: parseInt(this.attendanceForm.lateCount) || 0,
-                            miniProjectGrade: null,
-                            finalGrade: null,
-                            teacherFeedback: this.attendanceForm.feedback || ''
-                        };
-
-                        const res = await this.apiFetch('/api/teacher/grades', {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json'
-                            },
-                            body: JSON.stringify(payload)
-                        });
-
-                        if (res.ok) {
-                            this.showAttendanceModal = false;
-                            await this.loadGroupStudents(targetGroupId);
-                            this.showToast(this.t('msg_attendance_saved'), 'success');
-                        } else {
-                            const err = await res.json().catch(() => ({}));
-                            this.showToast((this.t('msg_grade_error') || 'Xəta baş verdi') + ': ' + this.extractProblemMessage(err, res.statusText), 'error');
-                        }
-                    } catch (e) {
-                        this.showToast(this.t('lbl_error') + ': ' + e.message, 'error');
-                    } finally {
-                        this.isSavingAttendance = false;
                     }
                 },
 
