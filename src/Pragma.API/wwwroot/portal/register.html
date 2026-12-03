@@ -467,19 +467,8 @@
                     });
                 },
 
-                saveAndRedirect(data) {
-                    PragmaSession.save(data);
-
-                    const roles = data.user?.roles || [];
-                    if (roles.includes('Admin')) {
-                        window.location.href = '/portal/index.html?view=admin';
-                    } else if (roles.includes('Instructor')) {
-                        window.location.href = '/portal/index.html?view=instructor';
-                    } else if (roles.includes('Teacher')) {
-                        window.location.href = '/portal/index.html?view=teacher';
-                    } else {
-                        window.location.href = '/portal/index.html?view=dashboard';
-                    }
+                async saveAndRedirect(data) {
+                    await PragmaSession.completeLogin(data);
                 },
 
                 async handleGoogleCredential(response) {

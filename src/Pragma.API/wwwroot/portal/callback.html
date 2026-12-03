@@ -46,23 +46,9 @@
 
                 const data = await res.json().catch(() => ({}));
                 if (res.ok) {
-                    PragmaSession.save(data);
-
                     document.getElementById('statusTitle').innerText = "Giriş uğurludur!";
                     document.getElementById('statusDesc').innerText = "Müvafiq kabinetə yönləndirilirsiniz...";
-                    
-                    const roles = data.user?.roles || [];
-                    setTimeout(() => {
-                        if (roles.includes('Admin')) {
-                            window.location.href = '/portal/index.html?view=admin';
-                        } else if (roles.includes('Instructor')) {
-                            window.location.href = '/portal/index.html?view=instructor';
-                        } else if (roles.includes('Teacher')) {
-                            window.location.href = '/portal/index.html?view=teacher';
-                        } else {
-                            window.location.href = '/portal/index.html?view=dashboard';
-                        }
-                    }, 500);
+                    setTimeout(() => PragmaSession.completeLogin(data), 500);
                 } else {
                     showError(res.status === 429
                         ? rateLimitedText()

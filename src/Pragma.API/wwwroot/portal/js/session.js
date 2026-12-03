@@ -69,5 +69,34 @@
         SESSION_KEYS.forEach(k => sessionStorage.removeItem(k));
     }
 
-    root.PragmaSession = { save, saveTokens, nextRefreshDelayMs, clear };
+    async function redirectAdminToPanel() {
+        clear();
+        await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => null);
+        const cfg = await fetch('/api/config').then(r => (r.ok ? r.json() : {})).catch(() => ({}));
+        const base = (cfg.adminPanelUrl || 'http://localhost:5089').replace(/\/+$/, '');
+        window.location.replace(`${base}/Account/Login`);
+    }
+
+    function portalUrlFor(user) {
+        const roles = user.roles || [];
+        if (roles.includes('Instructor')) {
+            return user.isPendingInstructorApproval
+                ? '/portal/index.html?view=instructor&pending=1'
+                : '/portal/index.html?view=instructor';
+        }
+        if (roles.includes('Teacher')) return '/portal/index.html?view=teacher';
+        return '/portal/index.html?view=dashboard';
+    }
+
+    async function completeLogin(data) {
+        const user = (data && data.user) || {};
+        if ((user.roles || []).includes('Admin')) {
+            await redirectAdminToPanel();
+            return;
+        }
+        save(data);
+        window.location.href = portalUrlFor(user);
+    }
+
+    root.PragmaSession = { save, saveTokens, nextRefreshDelayMs, clear, completeLogin };
 })(window);
