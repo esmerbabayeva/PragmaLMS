@@ -674,12 +674,14 @@ public class CohortService : ICohortService
             return Result<FinishCohortResultDto>.Failure(Error.Forbidden("Cohort.Forbidden", "Kohortu bitirmək səlahiyyətiniz yoxdur."));
         }
 
-        // Kohort statusunu Finished edirik
+        var finalized = await _gradeService.FinalizeCohortGradesAsync(cohortId, currentUserId, isAdmin, ct);
+        if (finalized.IsFailure)
+        {
+            return Result<FinishCohortResultDto>.Failure(finalized.Error);
+        }
+
         cohort.Status = CohortStatus.Finished;
         cohort.EndDate ??= DateTime.UtcNow;
-
-        // Balların rəsmiləşdirilməsi
-        await _gradeService.FinalizeCohortGradesAsync(cohortId, currentUserId, isAdmin, ct);
 
         // Hər bir tələbə üçün sertifikat siyasətinin qiymətləndirilməsi
         var enrollments = cohort.Enrollments.Where(e => !e.IsDeleted).ToList();
