@@ -118,7 +118,11 @@ public class GroupService : IGroupService
             && !e.IsDeleted);
 
         if (!isAdmin && !isTeacher && !isEnrolled)
-            return Result<GroupDetailDto>.Failure(Error.Forbidden("Bu qrupun məlumatlarını görmək icazəniz yoxdur."));
+        {
+            if (isInstructor && await CohortHostAccess.IsPendingAsync(_userLookupService, currentUserId, ct))
+                return Result<GroupDetailDto>.Failure(CohortHostAccess.PendingInstructorError());
+            return Result<GroupDetailDto>.Failure(Error.Forbidden("Group.AccessDenied", "Bu qrupun məlumatlarını görmək icazəniz yoxdur."));
+        }
 
         var activeEnrollments = cohort.Enrollments
             .Where(e => !e.IsDeleted && e.Status != CohortEnrollmentStatus.Dropped)
@@ -185,7 +189,8 @@ public class GroupService : IGroupService
             LiveStatus: liveStatus,
             Participants: participants,
             UpcomingSessions: upcomingSessions,
-            PastSessions: pastSessions
+            PastSessions: pastSessions,
+            CanHost: isTeacher
         ));
     }
 

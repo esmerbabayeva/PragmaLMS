@@ -43,5 +43,6 @@ public record GroupDetailDto(
     CohortLiveStatusDto LiveStatus,
     IReadOnlyList<GroupParticipantDto> Participants,
     IReadOnlyList<LiveSessionDetailDto> UpcomingSessions,
-    IReadOnlyList<LiveSessionDetailDto> PastSessions
+    IReadOnlyList<LiveSessionDetailDto> PastSessions,
+    bool CanHost = false
 );

@@ -95,6 +95,21 @@ public class LiveSessionService : ILiveSessionService
     private Task<bool> IsCohortHostAsync(Cohort cohort, Guid userId, CancellationToken ct) =>
         CohortHostAccess.CanHostAsync(_context, _userLookupService, cohort, userId, _currentUserService.IsInRole(UserRoles.Instructor), ct);
 
+    private async Task<Error?> GetScheduleAccessErrorAsync(Cohort cohort, Guid userId, bool isAdmin, CancellationToken ct)
+    {
+        if (await IsCohortHostAsync(cohort, userId, ct)) return null;
+
+        if (isAdmin)
+            return Error.Forbidden("LiveSession.AdminCannotManage",
+                "Admin qrupun dərs cədvəlini idarə etmir. Dərsləri qrupun müəllimi və ya kursun təsdiqlənmiş instruktoru planlaşdırır.");
+
+        if (_currentUserService.IsInRole(UserRoles.Instructor) && await CohortHostAccess.IsPendingAsync(_userLookupService, userId, ct))
+            return CohortHostAccess.PendingInstructorError();
+
+        return Error.Forbidden("LiveSession.NotCohortHost",
+            "Dərsləri yalnız qrupun müəllimi və ya kursun təsdiqlənmiş instruktoru idarə edə bilər.");
+    }
+
     private async Task<bool> CanModerateAsync(Guid userId, bool isOwner, CancellationToken ct)
     {
         if (!isOwner) return false;
@@ -346,8 +361,8 @@ public class LiveSessionService : ILiveSessionService
         if (cohort == null)
             return Result<Guid>.Failure(Error.NotFound("Kohort tapılmadı."));
 
-        if (!isAdmin && cohort.TeacherId != currentUserId)
-            return Result<Guid>.Failure(Error.Forbidden("Canlı dərsi yalnız kohortun müəllimi və ya admin təyin edə bilər."));
+        if (await GetScheduleAccessErrorAsync(cohort, currentUserId, isAdmin, ct) is { } createError)
+            return Result<Guid>.Failure(createError);
 
         if (!LiveSessionUrlValidator.IsValidUrl(dto.MeetingUrl, out var meetingUrlError))
             return Result<Guid>.Failure(Error.Validation("LiveSession.InvalidMeetingUrl", meetingUrlError!));
@@ -443,8 +458,8 @@ public class LiveSessionService : ILiveSessionService
         if (session == null || session.Cohort == null)
             return Result.Failure(Error.NotFound("Canlı dərs tapılmadı."));
 
-        if (!isAdmin && session.Cohort.TeacherId != currentUserId)
-            return Result.Failure(Error.Forbidden("Dərs məlumatlarını yalnız qrupun müəllimi və ya admin dəyişə bilər."));
+        if (await GetScheduleAccessErrorAsync(session.Cohort, currentUserId, isAdmin, ct) is { } updateError)
+            return Result.Failure(updateError);
 
         var newStartUtc = CreateLiveSessionValidator.EnsureUtc(dto.ScheduledStartUtc);
         var existingStartUtc = CreateLiveSessionValidator.EnsureUtc(session.ScheduledStartUtc);
@@ -491,8 +506,8 @@ public class LiveSessionService : ILiveSessionService
         if (session == null || session.Cohort == null)
             return Result.Failure(Error.NotFound("Canlı dərs tapılmadı."));
 
-        if (!isAdmin && session.Cohort.TeacherId != currentUserId)
-            return Result.Failure(Error.Forbidden("Dərsi yalnız qrupun müəllimi və ya admin ləğv edə bilər."));
+        if (await GetScheduleAccessErrorAsync(session.Cohort, currentUserId, isAdmin, ct) is { } cancelError)
+            return Result.Failure(cancelError);
 
         session.Status = LiveSessionStatus.Cancelled;
         await _context.SaveChangesAsync(ct);
@@ -512,8 +527,8 @@ public class LiveSessionService : ILiveSessionService
         if (session == null || session.Cohort == null)
             return Result.Failure(Error.NotFound("Canlı dərs tapılmadı."));
 
-        if (!isAdmin && session.Cohort.TeacherId != currentUserId)
-            return Result.Failure(Error.Forbidden("Dərsi yalnız qrupun müəllimi və ya admin silə bilər."));
+        if (await GetScheduleAccessErrorAsync(session.Cohort, currentUserId, isAdmin, ct) is { } deleteError)
+            return Result.Failure(deleteError);
 
         if (ResolveEffectiveStatus(session, DateTime.UtcNow) == LiveSessionStatus.Live)
             return Result.Failure(Error.Validation("LiveSession.CannotDeleteLive", "Hazırda canlı gedən dərs silinə bilməz."));
@@ -758,8 +773,8 @@ public class LiveSessionService : ILiveSessionService
         if (session == null || session.Cohort == null)
             return Result.Failure(Error.NotFound("Canlı dərs tapılmadı."));
 
-        if (!isAdmin && session.Cohort.TeacherId != currentUserId)
-            return Result.Failure(Error.Forbidden("Dərsi yalnız qrupun müəllimi və ya admin başlada bilər."));
+        if (await GetScheduleAccessErrorAsync(session.Cohort, currentUserId, isAdmin, ct) is { } startError)
+            return Result.Failure(startError);
 
         var now = DateTime.UtcNow;
         await MarkStaleLiveSessionsAsEndedAsync(session.CohortId, now, ct);

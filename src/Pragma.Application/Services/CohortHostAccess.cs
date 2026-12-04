@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Pragma.Application.Common;
 using Pragma.Application.Contracts;
 using Pragma.Domain.Entities;
 
@@ -25,6 +26,9 @@ internal static class CohortHostAccess
 
         return courseInstructorId == userId && !await IsPendingAsync(userLookup, userId, ct);
     }
+
+    public static Error PendingInstructorError() =>
+        Error.Forbidden("InstructorPendingApproval", "Instructor hesabınız hələ admin tərəfindən təsdiqlənməyib.");
 
     public static async Task<bool> IsPendingAsync(IUserLookupService? userLookup, Guid userId, CancellationToken ct) =>
         userLookup != null && await userLookup.IsPendingInstructorAsync(userId, ct);

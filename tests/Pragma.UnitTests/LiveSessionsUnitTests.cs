@@ -524,7 +524,7 @@ public class LiveSessionsUnitTests
     }
 
     [Fact]
-    public async Task CreateLiveSession_WithEmptyCohortId_ReturnsValidationFailure_AndEnforcesTeacherOwnership()
+    public async Task CreateLiveSession_WithEmptyCohortId_ReturnsValidationFailure_AndOnlyCohortHostMaySchedule()
     {
         using var context = CreateInMemoryContext();
         var teacherId = Guid.NewGuid();
@@ -562,7 +562,8 @@ public class LiveSessionsUnitTests
             new CreateLiveSessionDto(cohort.Id, "Admin Created", DateTime.UtcNow.AddHours(1), 60, "https://meet.jit.si/admin-created"),
             adminId,
             isAdmin: true);
-        Assert.True(adminRes.IsSuccess);
+        Assert.Equal(ErrorType.Forbidden, adminRes.Error.Type);
+        Assert.Equal("LiveSession.AdminCannotManage", adminRes.Error.Code);
     }
 
     [Fact]

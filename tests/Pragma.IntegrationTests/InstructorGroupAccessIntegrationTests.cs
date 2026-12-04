@@ -116,4 +116,57 @@ public class InstructorGroupAccessIntegrationTests : IClassFixture<CustomWebAppl
         (await pending.GetAsync($"/api/groups/{cohortId}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await pending.PostAsync($"/api/live-sessions/groups/{cohortId}/start-now", null)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
+
+    private static CreateLiveSessionDto Schedule(Guid cohortId) =>
+        new(cohortId, "Planlı dərs", DateTime.UtcNow.AddHours(2), 60, null);
+
+    private static UpdateLiveSessionDto Reschedule() =>
+        new("Yenilənmiş dərs", DateTime.UtcNow.AddHours(3), 45, null);
+
+    private async Task<HttpClient> AdminClientAsync()
+    {
+        var admin = _factory.CreateClient();
+        var login = await admin.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto("admin@pragma.edu.az", CustomWebApplicationFactory.TestAdminPassword));
+        admin.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", (await login.Content.ReadFromJsonAsync<AuthResponseDto>())!.AccessToken);
+        return admin;
+    }
+
+    [Fact]
+    public async Task ApprovedCourseInstructor_CanScheduleUpdateCancelAndDeleteSessions()
+    {
+        var (owner, ownerId) = await RegisterInstructorAsync(approve: true);
+        var cohortId = await CreateCohortForCourseOwnedByAsync(ownerId);
+
+        var create = await owner.PostAsJsonAsync("/api/live-sessions", Schedule(cohortId));
+        create.StatusCode.Should().Be(HttpStatusCode.Created, await create.Content.ReadAsStringAsync());
+        var sessionId = await create.Content.ReadFromJsonAsync<Guid>();
+
+        (await owner.PutAsJsonAsync($"/api/live-sessions/{sessionId}", Reschedule())).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await owner.PostAsync($"/api/live-sessions/{sessionId}/cancel", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await owner.DeleteAsync($"/api/live-sessions/{sessionId}")).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task ScheduleEndpoints_ForbidOtherInstructorPendingInstructorAndAdmin()
+    {
+        var (owner, ownerId) = await RegisterInstructorAsync(approve: true);
+        var (other, _) = await RegisterInstructorAsync(approve: true);
+        var (pending, pendingId) = await RegisterInstructorAsync(approve: false);
+        var admin = await AdminClientAsync();
+        var cohortId = await CreateCohortForCourseOwnedByAsync(ownerId);
+        var pendingCohortId = await CreateCohortForCourseOwnedByAsync(pendingId);
+        var sessionId = await (await owner.PostAsJsonAsync("/api/live-sessions", Schedule(cohortId))).Content.ReadFromJsonAsync<Guid>();
+
+        foreach (var client in new[] { other, admin })
+        {
+            (await client.PostAsJsonAsync("/api/live-sessions", Schedule(cohortId))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await client.PutAsJsonAsync($"/api/live-sessions/{sessionId}", Reschedule())).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await client.PostAsync($"/api/live-sessions/{sessionId}/cancel", null)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await client.DeleteAsync($"/api/live-sessions/{sessionId}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
+
+        var pendingCreate = await pending.PostAsJsonAsync("/api/live-sessions", Schedule(pendingCohortId));
+        pendingCreate.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await pendingCreate.Content.ReadAsStringAsync()).Should().Contain("InstructorPendingApproval");
+    }
 }

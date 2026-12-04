@@ -61,7 +61,9 @@ public class InstructorGroupAccessTests
     [Fact]
     public async Task ApprovedOwner_CanOpenGroupAndStartNow()
     {
-        Assert.True((await Groups().GetGroupDetailAsync(_ownerCohortId, _ownerId, isAdmin: false, isInstructor: true)).IsSuccess);
+        var detail = await Groups().GetGroupDetailAsync(_ownerCohortId, _ownerId, isAdmin: false, isInstructor: true);
+        Assert.True(detail.IsSuccess);
+        Assert.True(detail.Value.CanHost);
 
         var live = Live(isInstructor: true);
         var start = await live.StartNowAsync(_ownerCohortId, _ownerId, isAdmin: false);
@@ -101,5 +103,77 @@ public class InstructorGroupAccessTests
         Assert.Equal([_ownerCohortId], owner.Value.Select(g => g.CohortId));
         Assert.Empty(pending.Value);
         Assert.Empty(other.Value);
+    }
+
+    private static CreateLiveSessionDto Schedule(Guid cohortId) =>
+        new(cohortId, "Planlı dərs", DateTime.UtcNow.AddHours(2), 60, null);
+
+    private static UpdateLiveSessionDto Reschedule() =>
+        new("Yenilənmiş dərs", DateTime.UtcNow.AddHours(3), 45, null);
+
+    [Fact]
+    public async Task ApprovedOwner_CanCreateUpdateCancelAndDeleteScheduledSession()
+    {
+        var live = Live(isInstructor: true);
+
+        var created = await live.CreateLiveSessionAsync(Schedule(_ownerCohortId), _ownerId, isAdmin: false);
+        Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Message : null);
+
+        Assert.True((await live.UpdateLiveSessionAsync(created.Value, Reschedule(), _ownerId, isAdmin: false)).IsSuccess);
+        Assert.True((await live.CancelLiveSessionAsync(created.Value, _ownerId, isAdmin: false)).IsSuccess);
+        Assert.True((await live.DeleteLiveSessionAsync(created.Value, _ownerId, isAdmin: false)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task ScheduleOperations_RejectOtherInstructorPendingInstructorModeratorAndAdmin()
+    {
+        var sessionId = (await Live(true).CreateLiveSessionAsync(Schedule(_ownerCohortId), _ownerId, false)).Value;
+        var pendingSession = new LiveSession
+        {
+            CohortId = _pendingCohortId,
+            Title = "Pending",
+            ScheduledStartUtc = DateTime.UtcNow.AddHours(2),
+            DurationMinutes = 60,
+            Status = LiveSessionStatus.Scheduled
+        };
+        _context.LiveSessions.Add(pendingSession);
+        await _context.SaveChangesAsync();
+        var pendingSessionId = pendingSession.Id;
+
+        var cases = new (LiveSessionService Service, Guid CohortId, Guid SessionId, Guid UserId, bool IsAdmin, string Code)[]
+        {
+            (Live(true), _ownerCohortId, sessionId, _otherId, false, "LiveSession.NotCohortHost"),
+            (Live(true), _pendingCohortId, pendingSessionId, _pendingId, false, "InstructorPendingApproval"),
+            (Live(false), _ownerCohortId, sessionId, _ownerId, false, "LiveSession.NotCohortHost"),
+            (Live(false), _ownerCohortId, sessionId, Guid.NewGuid(), true, "LiveSession.AdminCannotManage"),
+        };
+
+        foreach (var c in cases)
+        {
+            AssertForbidden(await c.Service.CreateLiveSessionAsync(Schedule(c.CohortId), c.UserId, c.IsAdmin), c.Code);
+            AssertForbidden(await c.Service.UpdateLiveSessionAsync(c.SessionId, Reschedule(), c.UserId, c.IsAdmin), c.Code);
+            AssertForbidden(await c.Service.CancelLiveSessionAsync(c.SessionId, c.UserId, c.IsAdmin), c.Code);
+            AssertForbidden(await c.Service.DeleteLiveSessionAsync(c.SessionId, c.UserId, c.IsAdmin), c.Code);
+        }
+    }
+
+    [Fact]
+    public async Task PendingInstructor_GetsPendingCodeOnGroupDetail()
+    {
+        var result = await Groups().GetGroupDetailAsync(_pendingCohortId, _pendingId, false, isInstructor: true);
+
+        Assert.Equal("InstructorPendingApproval", result.Error.Code);
+    }
+
+    private static void AssertForbidden(Result result, string code)
+    {
+        Assert.Equal(ErrorType.Forbidden, result.Error.Type);
+        Assert.Equal(code, result.Error.Code);
+    }
+
+    private static void AssertForbidden<T>(Result<T> result, string code)
+    {
+        Assert.Equal(ErrorType.Forbidden, result.Error.Type);
+        Assert.Equal(code, result.Error.Code);
     }
 }

@@ -37,13 +37,26 @@ public class LiveSessionsIntegrationTests : IClassFixture<CustomWebApplicationFa
         return tokenResult!.AccessToken;
     }
 
-    private async Task<(Guid CohortId, Guid SessionId)> SeedCohortAndLiveSessionAsync(DateTime? scheduledStartUtc = null)
+    private async Task<(Guid CohortId, Guid SessionId)> SeedCohortAndLiveSessionAsync(DateTime? scheduledStartUtc = null, Guid? courseInstructorId = null)
     {
         using var scope = _factory.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<IAppDbContext>();
 
         var teacher = await context.Cohorts.Select(c => c.TeacherId).FirstOrDefaultAsync();
         var course = await context.Courses.FirstOrDefaultAsync();
+        if (courseInstructorId is { } instructorId && course != null)
+        {
+            var suffix = Guid.NewGuid().ToString("N")[..8];
+            course = new Course
+            {
+                Title = $"Foreign course {suffix}",
+                Slug = $"foreign-course-{suffix}",
+                CategoryId = course.CategoryId,
+                InstructorId = instructorId,
+                Status = CourseStatus.Published
+            };
+            context.Courses.Add(course);
+        }
 
         var cohort = new Cohort
         {
@@ -188,9 +201,9 @@ public class LiveSessionsIntegrationTests : IClassFixture<CustomWebApplicationFa
     }
 
     [Fact]
-    public async Task Instructor_AttemptingToCreateUpdateCancelLiveSession_Returns403Forbidden()
+    public async Task InstructorOfAnotherCourse_AttemptingToCreateUpdateCancelLiveSession_Returns403Forbidden()
     {
-        var (cohortId, sessionId) = await SeedCohortAndLiveSessionAsync();
+        var (cohortId, sessionId) = await SeedCohortAndLiveSessionAsync(courseInstructorId: Guid.NewGuid());
         var instructorToken = await LoginAsync("instructor@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", instructorToken);
 
