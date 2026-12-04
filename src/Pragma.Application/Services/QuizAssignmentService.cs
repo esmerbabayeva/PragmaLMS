@@ -2,6 +2,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Hybrid;
 using Pragma.Application.Common;
 using Pragma.Application.Contracts;
 using Pragma.Application.DTOs.Quizzes;
@@ -22,15 +23,18 @@ public class QuizAssignmentService : IQuizAssignmentService
     private readonly IAppDbContext _context;
     private readonly IValidator<CreateQuizAssignmentDto> _validator;
     private readonly IQuizService _legacyQuizService;
+    private readonly HybridCache? _cache;
 
     public QuizAssignmentService(
         IAppDbContext context,
         IValidator<CreateQuizAssignmentDto> validator,
-        IQuizService legacyQuizService)
+        IQuizService legacyQuizService,
+        HybridCache? cache = null)
     {
         _context = context;
         _validator = validator;
         _legacyQuizService = legacyQuizService;
+        _cache = cache;
     }
 
     public async Task<Result<Guid>> CreateAssignmentAsync(CreateQuizAssignmentDto dto, Guid teacherId, bool isAdmin, CancellationToken ct = default)
@@ -125,6 +129,7 @@ public class QuizAssignmentService : IQuizAssignmentService
 
         _context.QuizAssignments.Add(assignment);
         await _context.SaveChangesAsync(ct);
+        await InvalidateCohortQuizCacheAsync(assignment.CohortId, ct);
 
         return Result<Guid>.Success(assignment.Id);
     }
@@ -248,6 +253,7 @@ public class QuizAssignmentService : IQuizAssignmentService
 
         assignment.IsActive = !assignment.IsActive;
         await _context.SaveChangesAsync(ct);
+        await InvalidateCohortQuizCacheAsync(assignment.CohortId, ct);
         return Result<bool>.Success(assignment.IsActive);
     }
 
@@ -266,6 +272,7 @@ public class QuizAssignmentService : IQuizAssignmentService
 
         assignment.MarkDeleted();
         await _context.SaveChangesAsync(ct);
+        await InvalidateCohortQuizCacheAsync(assignment.CohortId, ct);
         return Result<bool>.Success(true);
     }
 
@@ -273,7 +280,7 @@ public class QuizAssignmentService : IQuizAssignmentService
     {
         var studentCohortIds = await _context.CohortEnrollments
             .AsNoTracking()
-            .Where(e => e.StudentId == studentId && !e.IsDeleted)
+            .Where(e => e.StudentId == studentId && !e.IsDeleted && e.Status != CohortEnrollmentStatus.Dropped)
             .Select(e => e.CohortId)
             .ToListAsync(ct);
 
@@ -313,7 +320,7 @@ public class QuizAssignmentService : IQuizAssignmentService
 
             var isExpired = a.EndDateUtc.HasValue && now > a.EndDateUtc.Value;
             var isNotStarted = a.StartDateUtc.HasValue && now < a.StartDateUtc.Value;
-            var isAvailable = !isExpired && !isNotStarted && attemptsUsed < a.MaxAttempts;
+            var isAvailable = !isExpired && !isNotStarted && (a.MaxAttempts <= 0 || attemptsUsed < a.MaxAttempts);
 
             double? bestScore = attempts.Count > 0 ? attempts.Max(at => at.ScorePercentage) : null;
             bool isPassed = attempts.Any(at => at.IsPassed);
@@ -378,7 +385,7 @@ public class QuizAssignmentService : IQuizAssignmentService
             .AsNoTracking()
             .CountAsync(a => a.QuizAssignmentId == assignmentId && a.StudentId == studentId && a.Status == QuizAttemptStatus.Completed, ct);
 
-        if (completedAttempts >= assignment.MaxAttempts)
+        if (assignment.MaxAttempts > 0 && completedAttempts >= assignment.MaxAttempts)
         {
             return Result<QuizTakingDto>.Failure(Error.Forbidden("QuizAssignment.MaxAttempts", $"Maksimum cəhd limitiniz ({assignment.MaxAttempts}) bitmişdir."));
         }
@@ -452,7 +459,7 @@ public class QuizAssignmentService : IQuizAssignmentService
         var completedAttempts = await _context.QuizAttempts
             .CountAsync(a => a.QuizAssignmentId == assignmentId && a.StudentId == studentId && a.Status == QuizAttemptStatus.Completed, ct);
 
-        if (completedAttempts >= assignment.MaxAttempts)
+        if (assignment.MaxAttempts > 0 && completedAttempts >= assignment.MaxAttempts)
         {
             return Result<QuizResultDto>.Failure(Error.Forbidden("QuizAssignment.MaxAttempts", "Maksimum cəhd limitiniz bitmişdir."));
         }
@@ -537,6 +544,16 @@ public class QuizAssignmentService : IQuizAssignmentService
         );
 
         return Result<QuizResultDto>.Success(resultDto);
+    }
+
+    private async Task InvalidateCohortQuizCacheAsync(Guid? cohortId, CancellationToken ct)
+    {
+        if (_cache == null) return;
+        if (cohortId.HasValue && cohortId.Value != Guid.Empty)
+        {
+            await _cache.RemoveByTagAsync($"cohort-quizzes:{cohortId.Value}", ct);
+        }
+        await _cache.RemoveByTagAsync("cohort-quizzes:all", ct);
     }
 
     private static readonly Error NotAssignedError =

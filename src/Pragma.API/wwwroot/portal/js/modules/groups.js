@@ -171,6 +171,30 @@ window.PragmaGroups = function () {
             this.groupTab = tab || 'stream';
         },
 
+        groupQuizStatusText(status) {
+            const keyMap = {
+                pending: 'group_quiz_status_pending',
+                active: 'group_quiz_status_active',
+                ended: 'group_quiz_status_ended',
+                submitted: 'group_quiz_status_submitted'
+            };
+            return this.t(keyMap[status] || 'group_quiz_status_active');
+        },
+
+        groupQuizStatusClass(status) {
+            if (status === 'active') return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300';
+            if (status === 'submitted') return 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300';
+            if (status === 'pending') return 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300';
+            return 'bg-neutral-200 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300';
+        },
+
+        startGroupQuiz(quiz) {
+            if (!quiz || !quiz.id) return;
+            if (typeof this.takeAssignedQuiz === 'function') {
+                return this.takeAssignedQuiz(quiz);
+            }
+        },
+
         groupGradient(seed) {
             const idx = Math.abs(Number(seed) || 0) % GROUP_GRADIENTS.length;
             return GROUP_GRADIENTS[idx];
@@ -381,7 +405,7 @@ window.PragmaGroups = function () {
             if (!this.canStartNowGroup() || this.callBusy) return;
             const sessionId = this.callSessionId || (this.liveStatus && this.liveStatus.sessionId);
             if (!sessionId) return;
-            if (!window.confirm(this.t('group_end_confirm'))) return;
+            if (!(await this.confirmAction({ message: this.t('group_end_confirm'), danger: true }))) return;
             this.callBusy = true;
             try {
                 const res = await this.apiFetch('/api/live-sessions/' + encodeURIComponent(sessionId) + '/end', {

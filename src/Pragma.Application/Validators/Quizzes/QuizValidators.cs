@@ -101,7 +101,9 @@ public class CreateQuizAssignmentValidator : AbstractValidator<CreateQuizAssignm
             .NotEmpty().WithMessage("Quiz şablonu (TemplateId) mütləq seçilməlidir.");
 
         RuleFor(x => x)
-            .Must(x => x.CohortId.HasValue || x.CourseId.HasValue || (x.StudentIds != null && x.StudentIds.Count > 0))
+            .Must(x => (x.CohortId.HasValue && x.CohortId.Value != Guid.Empty)
+                    || (x.CourseId.HasValue && x.CourseId.Value != Guid.Empty)
+                    || (x.StudentIds != null && x.StudentIds.Any(id => id != Guid.Empty)))
             .WithMessage("Hədəf qrup (CohortId), kurs (CourseId) və ya konkret tələbələr (StudentIds) seçilməlidir.");
 
         When(x => x.PassingScorePercentage.HasValue, () =>
