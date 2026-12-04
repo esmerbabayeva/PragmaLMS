@@ -32,7 +32,7 @@ Portalda tərcümə lüğətləri `window.PragmaI18n.az`, `.en`, `.ru` obyektlə
 
 ### 2.1 JWT və Refresh Token axını necə işləyir?
 İstifadəçi şifrə, Google Sign-In və ya şifrəsiz e-poçt kodu ilə daxil olduqda qısaömürlü JWT access token və `RefreshTokens` cədvəlində hash-lənmiş refresh token yaradılır. `JwtBearer` yoxlaması `ValidateIssuerSigningKey`, `ValidateIssuer`, `ValidateAudience`, `ValidateLifetime` ilə yanaşı `OnTokenValidated` daxilində istifadəçinin `SecurityStamp` və aktivlik statusunu da yoxlayır; portalda `apiFetch` / `PragmaApi` 401 aldıqda `/api/v1/auth/refresh` ilə tokeni avtomatik yeniləyir.
-- **Fayllar:** `src/Pragma.Infrastructure/Services/AuthService.cs`, `src/Pragma.Infrastructure/DependencyInjection.cs`, `src/Pragma.API/wwwroot/portal/js/api.js`
+- **Fayllar:** `src/Pragma.Infrastructure/Services/AuthService.cs`, `src/Pragma.Infrastructure/DependencyInjection.cs`, `src/Pragma.API/wwwroot/portal/index.html` (`refreshAccessToken`, `apiFetch`)
 
 ### 2.2 Rol əsaslı icazələr və siyasətlər necə tətbiq olunur?
 API endpoint-ləri `[Authorize]` atributu, rol məhdudiyyətləri (`Admin`, `Teacher`, `Instructor`, `Student`) və adlandırılmış siyasətlərlə (`AuthorizationPolicies.CanManageCohorts` kimi) qorunur. Hər controller əməliyyatından əvvəl `ICurrentUserService` üzərindən cari istifadəçi identifikatoru və rolları oxunaraq servis qatına ötürülür.
