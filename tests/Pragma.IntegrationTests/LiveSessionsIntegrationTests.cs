@@ -493,4 +493,38 @@ public class LiveSessionsIntegrationTests : IClassFixture<CustomWebApplicationFa
         var joinAfterEnd = await _client.PostAsync($"/api/live-sessions/{join1.SessionId}/join", null);
         joinAfterEnd.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
+
+    [Fact]
+    public async Task LiveStatus_ClosesLiveSessionThatNeverSentHeartbeat()
+    {
+        var (cohortId, _) = await SeedCohortAndLiveSessionAsync();
+        Guid staleId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<IAppDbContext>();
+            var stale = new LiveSession
+            {
+                CohortId = cohortId,
+                Title = "Köhnə canlı dərs",
+                ScheduledStartUtc = DateTime.UtcNow.AddDays(-5),
+                StartedAtUtc = DateTime.UtcNow.AddDays(-5),
+                DurationMinutes = 90,
+                Status = LiveSessionStatus.Live,
+                MeetingUrl = "https://meet.jit.si/stale-no-heartbeat"
+            };
+            context.LiveSessions.Add(stale);
+            await context.SaveChangesAsync();
+            staleId = stale.Id;
+        }
+
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
+            await LoginAsync("admin@pragma.edu.az", CustomWebApplicationFactory.TestAdminPassword));
+        var res = await _client.GetAsync($"/api/live-sessions/groups/{cohortId}/live-status");
+
+        res.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await res.Content.ReadAsStringAsync()).Should().Contain("\"isLive\":false");
+        using var verify = _factory.Services.CreateScope();
+        var db = verify.ServiceProvider.GetRequiredService<IAppDbContext>();
+        (await db.LiveSessions.AsNoTracking().SingleAsync(s => s.Id == staleId)).Status.Should().Be(LiveSessionStatus.Ended);
+    }
 }

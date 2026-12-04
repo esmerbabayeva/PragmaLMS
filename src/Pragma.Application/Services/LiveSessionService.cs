@@ -298,11 +298,7 @@ public class LiveSessionService : ILiveSessionService
 
         if (session.Status == LiveSessionStatus.Live)
         {
-            if (session.LastHeartbeatUtc.HasValue && session.LastHeartbeatUtc.Value < nowUtc.AddSeconds(-120))
-            {
-                return LiveSessionStatus.Ended;
-            }
-            return LiveSessionStatus.Live;
+            return LiveSessionStaleness.IsStale(session, nowUtc) ? LiveSessionStatus.Ended : LiveSessionStatus.Live;
         }
 
         if (!session.IsInstant && nowUtc > session.ScheduledStartUtc.AddMinutes(session.DurationMinutes))
@@ -313,32 +309,8 @@ public class LiveSessionService : ILiveSessionService
         return LiveSessionStatus.Scheduled;
     }
 
-    private async Task MarkStaleLiveSessionsAsEndedAsync(Guid? cohortId, DateTime nowUtc, CancellationToken ct)
-    {
-        var staleThreshold = nowUtc.AddSeconds(-120);
-        var query = _context.LiveSessions
-            .Where(s => s.Status == LiveSessionStatus.Live
-                && !s.IsDeleted
-                && s.LastHeartbeatUtc.HasValue
-                && s.LastHeartbeatUtc.Value < staleThreshold);
-
-        if (cohortId.HasValue)
-        {
-            query = query.Where(s => s.CohortId == cohortId.Value);
-        }
-
-        var staleSessions = await query.ToListAsync(ct);
-        if (staleSessions.Count == 0)
-            return;
-
-        foreach (var stale in staleSessions)
-        {
-            stale.Status = LiveSessionStatus.Ended;
-            stale.EndedAtUtc = stale.LastHeartbeatUtc;
-        }
-
-        await _context.SaveChangesAsync(ct);
-    }
+    private Task MarkStaleLiveSessionsAsEndedAsync(Guid? cohortId, DateTime nowUtc, CancellationToken ct) =>
+        LiveSessionStaleness.MarkStaleAsEndedAsync(_context, cohortId, nowUtc, ct);
 
     public async Task<Result<Guid>> CreateLiveSessionAsync(
         CreateLiveSessionDto dto,

@@ -220,32 +220,8 @@ public class GroupService : IGroupService
         );
     }
 
-    private async Task MarkStaleLiveSessionsAsEndedAsync(Guid? cohortId, DateTime nowUtc, CancellationToken ct)
-    {
-        var staleThreshold = nowUtc.AddSeconds(-120);
-        var query = _context.LiveSessions
-            .Where(s => s.Status == LiveSessionStatus.Live
-                && !s.IsDeleted
-                && s.LastHeartbeatUtc.HasValue
-                && s.LastHeartbeatUtc.Value < staleThreshold);
-
-        if (cohortId.HasValue)
-        {
-            query = query.Where(s => s.CohortId == cohortId.Value);
-        }
-
-        var staleSessions = await query.ToListAsync(ct);
-        if (staleSessions.Count == 0)
-            return;
-
-        foreach (var stale in staleSessions)
-        {
-            stale.Status = LiveSessionStatus.Ended;
-            stale.EndedAtUtc = stale.LastHeartbeatUtc;
-        }
-
-        await _context.SaveChangesAsync(ct);
-    }
+    private Task MarkStaleLiveSessionsAsEndedAsync(Guid? cohortId, DateTime nowUtc, CancellationToken ct) =>
+        LiveSessionStaleness.MarkStaleAsEndedAsync(_context, cohortId, nowUtc, ct);
 
     private static int ComputeColorSeed(Guid cohortId)
     {
