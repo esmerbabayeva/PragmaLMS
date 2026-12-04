@@ -263,8 +263,8 @@
 
             <!-- Əsas Menyu Düymələri -->
             <div class="px-3 py-4 space-y-6">
-                <!-- 0. QRUPLARIM (TƏLƏBƏ VƏ MÜƏLLİM ÜÇÜN; ADMIN VƏ INSTRUCTOR YALNIZ İDARƏ EDİR) -->
-                <template x-if="token && !isAdmin && !isInstructor">
+                <!-- 0. QRUPLARIM (TƏLƏBƏ, MÜƏLLİM VƏ TƏSDİQLƏNMİŞ INSTRUCTOR ÜÇÜN; ADMIN YALNIZ İDARƏ EDİR) -->
+                <template x-if="token && !isAdmin && !(isInstructor && instructorPendingApproval)">
                     <div>
                         <nav class="space-y-1">
                             <button type="button"
@@ -4321,7 +4321,7 @@
                                                 <div class="space-y-3">
                                                     <div class="flex flex-wrap items-center justify-between gap-2">
                                                         <h3 class="text-xs font-mono font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400" x-text="t('group_sessions_upcoming')">Gələcək dərslər</h3>
-                                                        <button x-show="canStartNowGroup()"
+                                                        <button x-show="canManageGroupSessions()"
                                                                 type="button"
                                                                 @click="openCreateSessionForGroup()"
                                                                 class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs transition cursor-pointer">
@@ -4347,7 +4347,7 @@
                                                                           x-text="getSessionStatusText(s.status)"></span>
                                                                 </div>
 
-                                                                <div x-show="canStartNowGroup()" class="pt-2 border-t border-neutral-200 dark:border-neutral-800/80 space-y-2">
+                                                                <div x-show="canManageGroupSessions()" class="pt-2 border-t border-neutral-200 dark:border-neutral-800/80 space-y-2">
                                                                     <div class="flex flex-wrap items-center gap-2">
                                                                         <button type="button"
                                                                                 :disabled="callBusy"
@@ -9851,6 +9851,7 @@
                             this.hasPassword = data.hasPassword !== false;
                             this.proExpiresAt = data.proExpiresAtUtc || null;
                             this.userCreatedAtUtc = data.createdAtUtc || null;
+                            this.instructorPendingApproval = Boolean(data.isPendingInstructorApproval);
                             if (Array.isArray(data.roles) && data.roles.length > 0) {
                                 this.userRoles = data.roles;
                                 localStorage.setItem('pragma-user-roles', JSON.stringify(data.roles));
@@ -12922,9 +12923,15 @@
                             this.showLoginModal = true;
                             return true;
                         }
-                        if ((this.isInstructor || this.isAdmin) && !this.isTeacher && !this.isStudent) {
-                            history.replaceState(null, '', this.isAdmin ? window.location.pathname : '#instructor');
-                            this.activeView = this.isAdmin ? 'catalog' : 'instructor';
+                        if (this.isAdmin && !this.isTeacher && !this.isStudent) {
+                            history.replaceState(null, '', window.location.pathname);
+                            this.activeView = 'catalog';
+                            return true;
+                        }
+                        if (this.isInstructor && this.instructorPendingApproval && !this.isTeacher && !this.isStudent) {
+                            history.replaceState(null, '', '#instructor');
+                            this.activeView = 'instructor';
+                            this.loadInstructorData();
                             return true;
                         }
                         this.activeView = 'groups';

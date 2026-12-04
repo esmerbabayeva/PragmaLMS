@@ -185,6 +185,10 @@ window.PragmaGroups = function () {
             return Boolean(this.isTeacher || this.isInstructor || this.isAdmin);
         },
 
+        canManageGroupSessions() {
+            return Boolean(this.isTeacher || this.isAdmin);
+        },
+
         canJoinGroupCall() {
             if (this.canStartNowGroup()) return true;
             return Boolean(this.liveStatus && this.liveStatus.isLive);
