@@ -98,6 +98,8 @@ builder.Services.AddRateLimiter(options =>
                 PermitLimit = builder.Environment.IsEnvironment("Testing") ? 10_000 : 10,
                 Window = TimeSpan.FromMinutes(1)
             }));
+    options.AddPolicy(SessionRateLimitPolicy.Name, httpContext =>
+        SessionRateLimitPolicy.Create(httpContext, builder.Environment.IsEnvironment("Testing")));
     options.AddPolicy("ai", httpContext =>
         RateLimitPartition.GetFixedWindowLimiter(
             partitionKey: httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",

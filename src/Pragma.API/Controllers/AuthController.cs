@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Pragma.API.Middlewares;
 using Pragma.Application.Common;
 using Pragma.Application.Contracts;
 using Pragma.Application.DTOs.Auth;
@@ -334,7 +335,7 @@ public class AuthController : BaseApiController
         return Ok(AuthResponseDto.From(result.Value));
     }
 
-    [EnableRateLimiting("auth")]
+    [EnableRateLimiting(SessionRateLimitPolicy.Name)]
     [HttpPost("refresh")]
     [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]

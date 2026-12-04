@@ -6155,6 +6155,7 @@
                 loginLockoutSeconds: 0,
                 loginLockoutTimer: null,
                 _refreshPromise: null,
+                _refreshRateLimited: false,
                 themePreference: localStorage.getItem('pragma-theme') || 'system',
                 prefSaving: false,
 
@@ -9448,26 +9449,38 @@
                 async refreshAccessToken() {
                     if (this._refreshPromise) return await this._refreshPromise;
                     const staleToken = this.token;
+                    this._refreshRateLimited = false;
                     this._refreshPromise = PragmaSession.withRefreshLock(async () => {
                         try {
-                            const adopted = PragmaSession.freshStoredAccessToken();
-                            if (adopted && adopted !== staleToken) {
-                                this.token = adopted;
-                                this.scheduleProactiveRefresh();
-                                return adopted;
-                            }
-                            const res = await fetch('/api/v1/auth/refresh', {
-                                method: 'POST',
-                                credentials: 'include'
-                            });
-                            if (!res.ok) return null;
-                            const data = await res.json().catch(() => null);
-                            if (!data || !data.accessToken) return null;
+                            for (let attempt = 0; ; attempt++) {
+                                const adopted = PragmaSession.freshStoredAccessToken();
+                                if (adopted && adopted !== staleToken) {
+                                    this.token = adopted;
+                                    this.scheduleProactiveRefresh();
+                                    return adopted;
+                                }
+                                const res = await fetch('/api/v1/auth/refresh', {
+                                    method: 'POST',
+                                    credentials: 'include'
+                                });
+                                if (res.status === 429) {
+                                    if (attempt >= 2) {
+                                        this._refreshRateLimited = true;
+                                        return null;
+                                    }
+                                    const delayMs = await this.retryAfterMs(res);
+                                    await new Promise(resolve => setTimeout(resolve, delayMs));
+                                    continue;
+                                }
+                                if (!res.ok) return null;
+                                const data = await res.json().catch(() => null);
+                                if (!data || !data.accessToken) return null;
 
-                            this.token = data.accessToken;
-                            PragmaSession.saveTokens(data);
-                            this.scheduleProactiveRefresh();
-                            return data.accessToken;
+                                this.token = data.accessToken;
+                                PragmaSession.saveTokens(data);
+                                this.scheduleProactiveRefresh();
+                                return data.accessToken;
+                            }
                         } catch {
                             return null;
                         }
@@ -9475,6 +9488,16 @@
                         this._refreshPromise = null;
                     });
                     return await this._refreshPromise;
+                },
+
+                async retryAfterMs(res) {
+                    let seconds = parseInt(res.headers.get('Retry-After') || '', 10);
+                    if (!Number.isFinite(seconds)) {
+                        const body = await res.json().catch(() => null);
+                        seconds = Number(body && body.retryAfterSeconds);
+                    }
+                    if (!Number.isFinite(seconds) || seconds < 1) seconds = 5;
+                    return Math.min(seconds, 60) * 1000;
                 },
 
                 scheduleProactiveRefresh() {
@@ -9519,7 +9542,11 @@
                     }
                     const newToken = await this.refreshAccessToken();
                     if (!newToken) {
-                        this.handleSessionExpired();
+                        if (this._refreshRateLimited) {
+                            this.showToast(this.t('login_rate_limited'), 'error');
+                        } else {
+                            this.handleSessionExpired();
+                        }
                         return res;
                     }
                     return await this.apiFetch(url, {

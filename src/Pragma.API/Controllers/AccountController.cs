@@ -3,6 +3,7 @@ using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Pragma.API.Middlewares;
 using Pragma.Application.Common;
 using Pragma.Application.Contracts;
 using Pragma.Application.DTOs.Account;
@@ -395,7 +396,7 @@ public class AccountController : BaseApiController
     /// İstifadəçinin profil şəklini yükləyir və ya yeniləyir (JPG, PNG, WebP, maksimum 2 MB).
     /// </summary>
     [HttpPost("avatar")]
-    [EnableRateLimiting("auth")]
+    [EnableRateLimiting(SessionRateLimitPolicy.Name)]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(2 * 1024 * 1024 + 65536)]
     [RequestFormLimits(MultipartBodyLengthLimit = 2 * 1024 * 1024 + 65536)]
@@ -428,7 +429,7 @@ public class AccountController : BaseApiController
     /// İstifadəçinin profil şəklini silir.
     /// </summary>
     [HttpDelete("avatar")]
-    [EnableRateLimiting("auth")]
+    [EnableRateLimiting(SessionRateLimitPolicy.Name)]
     [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<bool>> DeleteAvatar(CancellationToken ct)
