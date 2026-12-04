@@ -14,6 +14,7 @@ if (-not [string]::IsNullOrWhiteSpace($envTracked)) {
 $scanFiles = Get-ChildItem -Path . -Recurse -File -Include *.md,*.json,*.cs,*.http,*.html,*.yml,*.yaml,*.ps1 |
     Where-Object {
         $_.FullName -notmatch '[\\/](\.git|bin|obj|node_modules|TestResults|build_out|test_out)[\\/]' -and
+        $_.FullName -notmatch '[\\/]\.claude[\\/]worktrees([\\/]|$)' -and
         $_.Name -ne 'openapi-v1.json'
     }
 
