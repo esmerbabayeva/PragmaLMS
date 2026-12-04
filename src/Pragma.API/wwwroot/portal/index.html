@@ -1110,9 +1110,9 @@
                             <span class="text-neutral-400 font-mono text-[11px] uppercase font-semibold" x-text="t('filter_label_level')">Səviyyə:</span>
                             <select x-model="catalogLevel" @change="loadCourses()" class="bg-neutral-50 dark:bg-[#111113] border border-neutral-300 dark:border-neutral-700 rounded-xl px-2.5 py-1.5 text-xs text-neutral-800 dark:text-neutral-200 focus:outline-none focus:border-blue-500 cursor-pointer">
                                 <option value="" x-text="t('filter_level_all')">Bütün Səviyyələr</option>
-                                <option value="0" x-text="t('level_beginner')">Beginner (Başlanğıc)</option>
-                                <option value="1" x-text="t('level_intermediate')">Intermediate (Orta)</option>
-                                <option value="2" x-text="t('level_advanced')">Advanced (İrəli)</option>
+                                <option value="1" x-text="t('level_beginner')">Beginner (Başlanğıc)</option>
+                                <option value="2" x-text="t('level_intermediate')">Intermediate (Orta)</option>
+                                <option value="3" x-text="t('level_advanced')">Advanced (İrəli)</option>
                             </select>
                         </div>
 
@@ -2426,9 +2426,9 @@
                             <div>
                                 <label class="block font-semibold mb-1 text-neutral-700 dark:text-neutral-300" x-text="t('instructor_label_level')">Səviyyə:</label>
                                 <select x-model.number="newCourseForm.level" class="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-[#111113]">
-                                    <option :value="0" x-text="t('level_beginner')">Başlanğıc (Beginner)</option>
-                                    <option :value="1" x-text="t('level_intermediate')">Orta (Intermediate)</option>
-                                    <option :value="2" x-text="t('level_advanced')">İrəli (Advanced)</option>
+                                    <option :value="1" x-text="t('level_beginner')">Başlanğıc (Beginner)</option>
+                                    <option :value="2" x-text="t('level_intermediate')">Orta (Intermediate)</option>
+                                    <option :value="3" x-text="t('level_advanced')">İrəli (Advanced)</option>
                                 </select>
                             </div>
                         </div>
@@ -6222,7 +6222,7 @@
                     description: '',
                     price: 0,
                     isFree: true,
-                    level: 0,
+                    level: 1,
                     categoryId: '',
                     thumbnailUrl: ''
                 },
@@ -9258,12 +9258,12 @@
                 getLevelName(level) {
                     const lang = (this.currentLang || 'az').toLowerCase();
                     const l = Number(level);
-                    if (l === 0) {
+                    if (l === 1) {
                         if (lang === 'ru') return 'Начальный';
                         if (lang === 'en') return 'Beginner';
                         return 'Başlanğıc';
                     }
-                    if (l === 1) {
+                    if (l === 2) {
                         if (lang === 'ru') return 'Средний';
                         if (lang === 'en') return 'Intermediate';
                         return 'Orta';
@@ -12679,7 +12679,7 @@
                             thumbnailUrl: this.newCourseForm.thumbnailUrl || null,
                             price: this.newCourseForm.isFree ? 0 : parseFloat(this.newCourseForm.price) || 0,
                             isFree: !!this.newCourseForm.isFree,
-                            level: parseInt(this.newCourseForm.level) || 0,
+                            level: parseInt(this.newCourseForm.level) || 1,
                             categoryId: this.newCourseForm.categoryId
                         };
 
