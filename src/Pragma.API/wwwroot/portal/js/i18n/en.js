@@ -586,6 +586,8 @@ window.PragmaI18n.en = {
     instr_pending_title: "Your account is awaiting admin approval",
     instr_pending_desc: "Your instructor account has been created. You can create courses and build the curriculum once an admin approves it.",
     err_instructor_pending_approval: "Your account has not been approved by an admin yet.",
+    err_forbidden_generic: "You do not have permission for this action.",
+    err_unauthenticated: "Your session has ended. Please sign in again.",
     err_live_not_cohort_host: "Only the group's teacher or the course's approved instructor can manage this group's sessions.",
     err_live_admin_cannot_manage: "Admins do not manage a group's schedule. The teacher or the course instructor schedules sessions.",
     err_live_admin_cannot_join: "Admins do not join live sessions; they only manage them.",

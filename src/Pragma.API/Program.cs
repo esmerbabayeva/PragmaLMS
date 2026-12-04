@@ -236,7 +236,7 @@ builder.Services.AddAuthorization(options =>
         policy.RequireAuthenticatedUser());
 });
 builder.Services.AddScoped<IAuthorizationHandler, InstructorApprovedHandler>();
-builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, PendingInstructorAuthorizationResultHandler>();
+builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, ProblemDetailsAuthorizationResultHandler>();
 
 var corsSectionOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 var rootAllowedOrigins = builder.Configuration.GetSection("AllowedOrigins").Get<string[]>() ?? [];

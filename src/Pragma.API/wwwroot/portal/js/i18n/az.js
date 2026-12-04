@@ -586,6 +586,8 @@ window.PragmaI18n.az = {
     instr_pending_title: "Hesabınız admin təsdiqini gözləyir",
     instr_pending_desc: "Müəllim hesabınız yaradıldı. Admin təsdiqlədikdən sonra kurs yarada və kurrikulum qura biləcəksiniz.",
     err_instructor_pending_approval: "Hesabınız hələ admin tərəfindən təsdiqlənməyib.",
+    err_forbidden_generic: "Bu əməliyyat üçün icazəniz yoxdur.",
+    err_unauthenticated: "Sessiyanız bitib. Zəhmət olmasa yenidən daxil olun.",
     err_live_not_cohort_host: "Bu qrupun dərslərini yalnız qrupun müəllimi və ya kursun təsdiqlənmiş instruktoru idarə edə bilər.",
     err_live_admin_cannot_manage: "Admin qrupun dərs cədvəlini idarə etmir. Dərsləri müəllim və ya kursun instruktoru planlaşdırır.",
     err_live_admin_cannot_join: "Admin canlı dərsə qoşulmur, yalnız idarə edir.",
