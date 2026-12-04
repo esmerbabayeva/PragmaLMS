@@ -165,7 +165,7 @@ Limit aşıldıqda `429` + `ProblemDetails` (`code: RateLimit.TooManyRequests`, 
 | Siyasət | Limit / dəq | Açar | Endpoint-lər |
 | :--- | :---: | :--- | :--- |
 | `auth` | 10 | Müştəri IP | `auth/register`, `auth/login`, `auth/google`, `auth/passwordless/request`, `auth/passwordless/verify`, `account/email`, `account/email/resend`, `account/password`, `account/set-password` |
-| `session` | 60 | İstifadəçi, yoxdursa IP | `auth/refresh`, `account/avatar` (POST/DELETE) |
+| `session` | 60 | İstifadəçi, yoxdursa IP | `auth/refresh`, `account/avatar` (POST/DELETE), `/hubs/notifications` |
 | `verify` | 20 | Müştəri IP | `certificates/verify/{code}` |
 | `payments` | 20 | İstifadəçi, yoxdursa IP | `subscription/checkout*` |
 | AI Mentor | 15 | İstifadəçi | `ai/ask`, `lessons/{id}/ai-ask` (controller daxilində `IMemoryCache`, `title: RateLimit.Exceeded`) |
@@ -190,6 +190,28 @@ Konfiqurasiya dəyəri mühit dəyişənindən üstündür. Açarlar heç vaxt k
 * Müəllim səhifədə «otaqdadır» vəziyyətində qalır və heartbeat göndərməyə davam edir, ona görə tələbənin «Qoşul» düyməsi aktiv olur və dərs davamiyyəti işləyir.
 * Məhdudiyyətlər: meet.jit.si-də moderator rolu JWT ilə verilmir (otağı ilk açan, adətən meet.jit.si hesabı ilə daxil olan şəxs moderator olur). Bulud qeydi yoxdur, qeyd linki müəllim tərəfindən `RecordingUrl` kimi əl ilə əlavə olunur.
 * «Qeydi İzlə» pəncərəsi YouTube linklərini daxili pleyerdə, birbaşa video fayllarını (`.mp4`, `.webm`) `<video>` ilə oynadır. Digər platformalar üçün «Yeni tabda aç» düyməsi göstərilir.
+
+### Real vaxt bildirişləri (SignalR)
+Bildirişlər verilənlər bazasına (`Notifications`) mövcud `INotificationService` vasitəsilə yazıldıqdan dərhal sonra `INotificationPublisher` (`SignalRNotificationPublisher`) ilə yalnız hədəf istifadəçiyə (`Clients.User(userId)`) push olunur:
+
+* **Hub ünvanı və hadisə:** `/hubs/notifications` (`NotificationHub`, `[Authorize]`). Serverdən müştəriyə `notificationReceived` hadisəsi göndərilir (`id`, `type`, `title`, `message`, `createdAtUtc`, `link`). Hub yalnız read-only bildiriş kanalıdır; müştəridən serverə çağırılan metod yoxdur və ilk qoşulmada köhnə bildirişlər göndərilmir (portal mövcud `/api/v1/notifications` endpoint-indən çəkir).
+* **Auth (JWT, CORS, CSP, Rate Limit):** Brauzer WebSocket bağlantısında `Authorization` başlığı göndərə bilmədiyi üçün `JwtBearerEvents.OnMessageReceived` yalnız `/hubs` yolu üçün `access_token` query parametrini oxuyur (digər API yollarına tətbiq olunmur) və `NameIdentifierUserIdProvider` istifadəçi ID-sini normallaşdırır. CORS `"AllowAll"` policy-si `AllowedOrigins` / `Cors:AllowedOrigins` siyahısı ilə `AllowCredentials()` istifadə edir (`AllowAnyOrigin` yoxdur). `SecurityHeadersMiddleware` `connect-src`-ə yalnız cari `Host` üçün eyni origin `ws:` / `wss:` icazəsini əlavə edir (`*` yoxdur). Hub endpoint-i `session` rate limit siyasəti altındadır.
+* **Reverse proxy tələbi (Nginx WebSocket / Upgrade):** Docker və ya istehsal mühitində API reverse proxy arxasında işlədikdə proxy WebSocket `Upgrade` və `Connection` başlıqlarını ötürməlidir (`docker-compose.yml`-də hazırda ayrı nginx konteyneri yoxdur; xarici nginx üçün nümunə):
+  ```nginx
+  location /hubs/ {
+      proxy_pass http://pragma-api:8080;
+      proxy_http_version 1.1;
+      proxy_set_header Upgrade $http_upgrade;
+      proxy_set_header Connection "Upgrade";
+      proxy_set_header Host $host;
+      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      proxy_set_header X-Forwarded-Proto $scheme;
+      proxy_read_timeout 3600s;
+  }
+  ```
+* **Fallback davranışı:**
+  * **Server tərəfi:** Hub göndərişi xəta versə belə (`try/catch` + warning loq), bildirişin DB-yə yazılması və əsas biznes əməliyyatı (qiymət yazmaq, elan paylaşmaq və s.) uğurla tamamlanır.
+  * **Portal tərəfi (`wwwroot/portal`):** Login olduqda `@microsoft/signalr` (`8.0.7`) `withAutomaticReconnect()` ilə qoşulur, token yenilənəndə yenidən qoşulur, logout-da dayanır. WebSocket bloklandıqda və ya hub `401`/`404` qaytardıqda konsola yalnız qısa xəbərdarlıq yazılır, sessiya qırılmır və mövcud 60 saniyəlik `/api/v1/notifications/unread-count` HTTP polling-i işləməyə davam edir.
 
 ---
 
