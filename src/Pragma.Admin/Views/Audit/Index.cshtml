@@ -81,7 +81,7 @@
                     {
                         <tr>
                             <td class="ps-4 font-monospace small">
-                                @log.CreatedAtUtc.ToString("dd.MM.yyyy HH:mm:ss")
+                                @log.CreatedAtUtc.ToBakuString("dd.MM.yyyy HH:mm:ss")
                             </td>
                             <td>
                                 <div class="fw-semibold">@(string.IsNullOrEmpty(log.UserEmail) ? "Sistem / Anonim" : log.UserEmail)</div>

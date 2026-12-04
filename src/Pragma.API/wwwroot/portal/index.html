@@ -12430,7 +12430,7 @@
                         this.quizSessionTimer = null;
                     }
                     const raw = session && session.expiresAtUtc ? String(session.expiresAtUtc) : '';
-                    const expiresMs = raw ? new Date(/Z$|[+-]\d\d:\d\d$/.test(raw) ? raw : raw + 'Z').getTime() - Date.now() : 0;
+                    const expiresMs = raw ? new Date(raw).getTime() - Date.now() : 0;
                     this.quizSessionActive = !!session && expiresMs > 0;
                     if (!this.quizSessionActive) return;
                     this.globalAiOpen = false;

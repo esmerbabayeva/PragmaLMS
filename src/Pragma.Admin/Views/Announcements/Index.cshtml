@@ -78,7 +78,7 @@
                                 }
                             </td>
                             <td class="small">@(string.IsNullOrWhiteSpace(item.AuthorName) ? "Admin" : item.AuthorName)</td>
-                            <td class="font-monospace small text-muted">@item.CreatedAtUtc.ToString("dd.MM.yyyy HH:mm")</td>
+                            <td class="font-monospace small text-muted">@item.CreatedAtUtc.ToBakuString("dd.MM.yyyy HH:mm")</td>
                             <td class="text-end pe-4">
                                 <form asp-action="Delete" asp-route-id="@item.Id" method="post" class="d-inline" onsubmit="return confirm('Bu elanı silmək istədiyinizə əminsiniz?');">
                                     @Html.AntiForgeryToken()

@@ -41,8 +41,8 @@ public class AuditController : Controller
             });
         }
 
-        var fromUtc = fromDate.HasValue ? DateTime.SpecifyKind(fromDate.Value.Date, DateTimeKind.Utc) : (DateTime?)null;
-        var toUtc = toDate.HasValue ? DateTime.SpecifyKind(toDate.Value.Date.AddDays(1).AddTicks(-1), DateTimeKind.Utc) : (DateTime?)null;
+        var fromUtc = fromDate.HasValue ? BakuTime.StartOfBakuDayUtc(fromDate.Value) : (DateTime?)null;
+        var toUtc = toDate.HasValue ? BakuTime.StartOfBakuDayUtc(toDate.Value.AddDays(1)).AddTicks(-1) : (DateTime?)null;
 
         var logs = await _apiClient.GetAuditLogsAsync(pageNumber, 25, effectiveAction, fromUtc, toUtc, user);
 

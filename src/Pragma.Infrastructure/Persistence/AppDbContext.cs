@@ -5,6 +5,7 @@ using Pragma.Domain.Common;
 using Pragma.Domain.Entities;
 using Pragma.Domain.Enums;
 using Pragma.Infrastructure.Identity;
+using Pragma.Infrastructure.Persistence.Converters;
 
 namespace Pragma.Infrastructure.Persistence;
 
@@ -52,6 +53,13 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public DbSet<LiveSession> LiveSessions => Set<LiveSession>();
     public DbSet<QuizSession> QuizSessions => Set<QuizSession>();
     public DbSet<ProPayment> ProPayments => Set<ProPayment>();
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        base.ConfigureConventions(configurationBuilder);
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+        configurationBuilder.Properties<DateTime?>().HaveConversion<NullableUtcDateTimeConverter>();
+    }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
