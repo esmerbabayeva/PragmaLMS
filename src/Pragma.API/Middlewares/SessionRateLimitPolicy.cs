@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Threading.RateLimiting;
+using Pragma.API.Configuration;
 
 namespace Pragma.API.Middlewares;
 
@@ -13,7 +14,7 @@ public static class SessionRateLimitPolicy
         var userId = httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier);
         return userId is not null
             ? $"user:{userId}"
-            : $"ip:{httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown"}";
+            : $"ip:{ProxyAwareClientIp.PartitionKey(httpContext)}";
     }
 
     public static RateLimitPartition<string> Create(HttpContext httpContext, bool isTesting) =>

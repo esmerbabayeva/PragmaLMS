@@ -48,6 +48,8 @@ services:
       - AllowedOrigins__0=http://localhost:${ADMIN_PORT:-8082}
       - AllowedOrigins__1=http://localhost:${API_PORT:-8081}
       - Storage__AvatarsPath=/app/avatars
+      - ForwardedHeaders__Enabled=${FORWARDED_HEADERS_ENABLED:-false}
+      - ForwardedHeaders__KnownNetworks__0=${FORWARDED_KNOWN_NETWORK:-}
     volumes:
       - pragma_uploads:/app/wwwroot/uploads
       - pragma_avatars:/app/avatars

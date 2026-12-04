@@ -93,7 +93,7 @@ builder.Services.AddRateLimiter(options =>
     options.OnRejected = (context, ct) => new ValueTask(RateLimitProblemWriter.WriteAsync(context.HttpContext, context.Lease, ct));
     options.AddPolicy("auth", httpContext =>
         RateLimitPartition.GetFixedWindowLimiter(
-            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            partitionKey: ProxyAwareClientIp.PartitionKey(httpContext),
             factory: _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = builder.Environment.IsEnvironment("Testing") ? 10_000 : 10,
@@ -103,7 +103,7 @@ builder.Services.AddRateLimiter(options =>
         SessionRateLimitPolicy.Create(httpContext, builder.Environment.IsEnvironment("Testing")));
     options.AddPolicy("ai", httpContext =>
         RateLimitPartition.GetFixedWindowLimiter(
-            partitionKey: httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            partitionKey: httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? ProxyAwareClientIp.PartitionKey(httpContext),
             factory: _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = 30,
@@ -111,7 +111,7 @@ builder.Services.AddRateLimiter(options =>
             }));
     options.AddPolicy("verify", httpContext =>
         RateLimitPartition.GetFixedWindowLimiter(
-            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            partitionKey: ProxyAwareClientIp.PartitionKey(httpContext),
             factory: _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = builder.Environment.IsEnvironment("Testing") ? 10_000 : 20,
@@ -119,7 +119,7 @@ builder.Services.AddRateLimiter(options =>
             }));
     options.AddPolicy("payments", httpContext =>
         RateLimitPartition.GetFixedWindowLimiter(
-            partitionKey: httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            partitionKey: httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? ProxyAwareClientIp.PartitionKey(httpContext),
             factory: _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = builder.Environment.IsEnvironment("Testing") ? 10_000 : 20,
@@ -127,30 +127,10 @@ builder.Services.AddRateLimiter(options =>
             }));
 });
 
-var forwardedHeadersEnabled = builder.Configuration.GetValue<bool>("ForwardedHeaders:Enabled");
+var forwardedHeadersEnabled = ProxyAwareClientIp.IsEnabled(builder.Configuration);
 if (forwardedHeadersEnabled)
 {
-    builder.Services.Configure<ForwardedHeadersOptions>(options =>
-    {
-        options.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto;
-        var knownProxies = builder.Configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? Array.Empty<string>();
-        foreach (var proxy in knownProxies)
-        {
-            if (System.Net.IPAddress.TryParse(proxy, out var ip))
-            {
-                options.KnownProxies.Add(ip);
-            }
-        }
-        var knownNetworks = builder.Configuration.GetSection("ForwardedHeaders:KnownNetworks").Get<string[]>() ?? Array.Empty<string>();
-        foreach (var net in knownNetworks)
-        {
-            var parts = net.Split('/');
-            if (parts.Length == 2 && System.Net.IPAddress.TryParse(parts[0], out var prefixIp) && int.TryParse(parts[1], out var prefixLength))
-            {
-                options.KnownIPNetworks.Add(new System.Net.IPNetwork(prefixIp, prefixLength));
-            }
-        }
-    });
+    builder.Services.Configure<ForwardedHeadersOptions>(options => ProxyAwareClientIp.Configure(options, builder.Configuration));
 }
 
 builder.Services.AddSingleton(TimeProvider.System);
@@ -348,8 +328,10 @@ builder.Services.AddOpenApi(options =>
 
 var app = builder.Build();
 
-if (builder.Configuration.GetValue<bool>("ForwardedHeaders:Enabled"))
+if (forwardedHeadersEnabled)
 {
+    if (!ProxyAwareClientIp.HasCustomProxies(app.Configuration))
+        app.Logger.LogWarning("ForwardedHeaders aktivdir, lakin KnownProxies/KnownNetworks boşdur: yalnız loopback proxy-yə etibar edilir. Proxy arxasında rate limit bütün istifadəçiləri bir IP kimi sayacaq.");
     app.UseForwardedHeaders();
 }
 
