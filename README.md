@@ -213,6 +213,11 @@ Bildirişlər verilənlər bazasına (`Notifications`) mövcud `INotificationSer
   * **Server tərəfi:** Hub göndərişi xəta versə belə (`try/catch` + warning loq), bildirişin DB-yə yazılması və əsas biznes əməliyyatı (qiymət yazmaq, elan paylaşmaq və s.) uğurla tamamlanır.
   * **Portal tərəfi (`wwwroot/portal`):** Login olduqda `@microsoft/signalr` (`8.0.7`) `withAutomaticReconnect()` ilə qoşulur, token yenilənəndə yenidən qoşulur, logout-da dayanır. WebSocket bloklandıqda və ya hub `401`/`404` qaytardıqda konsola yalnız qısa xəbərdarlıq yazılır, sessiya qırılmır və mövcud 60 saniyəlik `/api/v1/notifications/unread-count` HTTP polling-i işləməyə davam edir.
 
+#### Məlum məhdudiyyətlər
+* **JWT yoxlaması yalnız qoşulma zamanı aparılır:** `JwtBearerEvents` (`OnMessageReceived` / `OnTokenValidated`) hub əl sıxması / bağlantısı qurularkən yoxlanır. Açıq qalan WebSocket bağlantısı tokenin vaxtı bitdikdən və ya istifadəçi hesabı deaktiv edildikdən sonra da dərhal kəsilməyə bilər (növbəti yenidən qoşulmada rədd olunur); brauzerdə logout zamanı client tərəfi hub bağlantısını dərhal dayandırır.
+* **Backplane yoxdur (tək nüsxə):** SignalR yalnız prosesdaxili (in-memory) hub konteksti ilə işləyir (Redis və ya SQL/Azure SignalR backplane qoşulmayıb). API bir neçə paralel nüsxə (instance) ilə işlədilərsə, bir nüsxədə yaranan bildiriş başqa nüsxəyə qoşulmuş istifadəçiyə real vaxtda çatmaya bilər.
+* **CDN asılılığı və SRI olmaması:** Portal `@microsoft/signalr@8.0.7` UMD faylını `cdn.jsdelivr.net`-dən SRI (`integrity` atributu) olmadan yükləyir. CDN əlçatmaz olduqda və ya bloklandıqda portal qırılmır və mövcud 60 saniyəlik HTTP polling fallback-i ilə işləməyə davam edir.
+
 ---
 
 ## 🚀 Quraşdırma və İşə Salma
