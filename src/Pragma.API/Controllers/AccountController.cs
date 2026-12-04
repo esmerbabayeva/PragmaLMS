@@ -1,3 +1,4 @@
+using Pragma.API.Configuration;
 using Asp.Versioning;
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
@@ -456,7 +457,7 @@ public class AccountController : BaseApiController
         {
             Status = StatusCodes.Status400BadRequest,
             Title = "Validation Error",
-            Detail = "One or more validation errors occurred.",
+            Detail = LocalizedModelBindingMessages.ValidationDetail,
             Instance = HttpContext?.Request?.Path
         };
         foreach (var e in v.Errors)

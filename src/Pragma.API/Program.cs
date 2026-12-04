@@ -78,9 +78,10 @@ builder.Services.Configure<ApiBehaviorOptions>(options =>
         {
             Status = StatusCodes.Status400BadRequest,
             Title = "Validation Error",
-            Detail = "One or more validation errors occurred.",
+            Detail = LocalizedModelBindingMessages.ValidationDetail,
             Instance = context.HttpContext.Request.Path
         };
+        problemDetails.Extensions["code"] = LocalizedModelBindingMessages.ValidationCode;
         problemDetails.Extensions["traceId"] = context.HttpContext.TraceIdentifier;
         return new BadRequestObjectResult(problemDetails);
     };
@@ -160,6 +161,7 @@ builder.Services.AddHealthChecks()
 builder.Services.AddControllers(options =>
 {
     options.Filters.Add<ValidationFilter>();
+    LocalizedModelBindingMessages.Apply(options);
 });
 
 builder.Services.AddAuthorization(options =>
