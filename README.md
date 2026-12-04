@@ -169,6 +169,7 @@ Limit aşıldıqda `429` + `ProblemDetails` (`code: RateLimit.TooManyRequests`, 
 | `verify` | 20 | Müştəri IP | `certificates/verify/{code}` |
 | `payments` | 20 | İstifadəçi, yoxdursa IP | `subscription/checkout*` |
 | AI Mentor | 15 | İstifadəçi | `ai/ask`, `lessons/{id}/ai-ask` (controller daxilində `IMemoryCache`, `title: RateLimit.Exceeded`) |
+| `ai` | 30 | İstifadəçi, yoxdursa IP | Program.cs-də təyin olunub, lakin heç bir endpoint-ə bağlanmayıb. Faktiki AI limiti yuxarıdakı 15/dəq-dir |
 
 `Testing` mühitində limitlər 10 000-dir. Reverse proxy (nginx/Caddy) arxasında müştəri IP-sini düzgün görmək üçün `ForwardedHeaders:Enabled=true` və proxy ünvanı `ForwardedHeaders:KnownProxies` / `KnownNetworks` (Docker: `FORWARDED_HEADERS_ENABLED=true`, `FORWARDED_KNOWN_NETWORK=172.18.0.0/16`) yazılmalıdır. Əks halda yalnız loopback proxy-yə etibar edilir, bütün istifadəçilər proxy-nin IP-si ilə bir limit səbətinə düşür, startup-da xəbərdarlıq loqlanır. `ForwardLimit=1` saxta `X-Forwarded-For` zəncirinin yalnız etibarlı proxy-nin əlavə etdiyi son ünvanını qəbul edir.
 
@@ -392,7 +393,7 @@ Bunlar düzəldilməyib və ya yoxlanmayıb. Hər birinin yanında səbəbi və 
 * **Süni İntellekt (AI Mentoru) və Rate Limiting:**
   * Provider seçimi (`Gemini`, `Local7B`, `Fallback`). Gemini açarı və ya Local7B əlçatmaz olduqda və ya `Provider = "Fallback"` olduqda akademik fallback cavabı qaytarır, çökmür, 15 saniyəlik timeout tətbiq olunur.
   * Prompt injection qorunması: istifadəçi sualı sistem təlimatından təcrid edilir və sistem qaydaları dəyişdirilə bilməz.
-  * AI endpoint-i (`/api/ai/ask`) autentifikasiya tələb edir və dəqiqədə maksimum 15 sorğu rate limit (IMemoryCache) ilə qorunur.
+  * AI endpoint-i (`/api/ai/ask`) autentifikasiya tələb edir və dəqiqədə maksimum 15 sorğu rate limit (controller daxilində IMemoryCache) ilə qorunur. Program.cs-dəki `ai` siyasəti (30/dəq) hazırda heç bir endpoint-ə tətbiq olunmur.
 
 * **Konfiqurasiya Açarları (Yalnız adlar, sirlər heç vaxt repozitoriyada saxlanılmır):**
   * `Subscription:AllowDemoUpgrade`
