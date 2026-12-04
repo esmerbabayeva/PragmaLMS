@@ -12,15 +12,27 @@ public class GamificationService : IGamificationService
     private readonly IAppDbContext _context;
     private readonly ICurrentUserService _currentUserService;
     private readonly IUserLookupService _userLookup;
+    private readonly TimeProvider _timeProvider;
 
     public GamificationService(
         IAppDbContext context,
         ICurrentUserService currentUserService,
-        IUserLookupService userLookup)
+        IUserLookupService userLookup,
+        TimeProvider? timeProvider = null)
     {
         _context = context;
         _currentUserService = currentUserService;
         _userLookup = userLookup;
+        _timeProvider = timeProvider ?? TimeProvider.System;
+    }
+
+    private static DateOnly ToBakuDate(DateTime utc) =>
+        DateOnly.FromDateTime(FinalDeadlineHelper.ToBakuLocal(utc));
+
+    private DateTime BakuTodayStartUtc()
+    {
+        var bakuMidnight = _timeProvider.GetBakuNow().Date;
+        return TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(bakuMidnight, DateTimeKind.Unspecified), FinalDeadlineHelper.BakuTimeZone);
     }
 
     public async Task RecordActivityAsync(Guid userId, CancellationToken cancellationToken = default)
@@ -28,7 +40,8 @@ public class GamificationService : IGamificationService
         var streak = await _context.UserStreaks
             .FirstOrDefaultAsync(s => s.UserId == userId && !s.IsDeleted, cancellationToken);
 
-        var today = DateTime.UtcNow.Date;
+        var nowUtc = _timeProvider.GetUtcNow().UtcDateTime;
+        var today = _timeProvider.GetBakuToday();
 
         if (streak == null)
         {
@@ -38,7 +51,7 @@ public class GamificationService : IGamificationService
                 CurrentStreak = 1,
                 LongestStreak = 1,
                 TotalXp = 10,
-                LastActivityDateUtc = DateTime.UtcNow
+                LastActivityDateUtc = nowUtc
             };
             _context.UserStreaks.Add(streak);
         }
@@ -46,8 +59,7 @@ public class GamificationService : IGamificationService
         {
             if (streak.LastActivityDateUtc.HasValue)
             {
-                var lastDate = streak.LastActivityDateUtc.Value.Date;
-                var diff = (today - lastDate).TotalDays;
+                var diff = today.DayNumber - ToBakuDate(streak.LastActivityDateUtc.Value).DayNumber;
 
                 if (diff == 1)
                 {
@@ -78,7 +90,7 @@ public class GamificationService : IGamificationService
                 streak.TotalXp += 10;
             }
 
-            streak.LastActivityDateUtc = DateTime.UtcNow;
+            streak.LastActivityDateUtc = nowUtc;
             streak.MarkUpdated();
         }
 
@@ -215,7 +227,7 @@ public class GamificationService : IGamificationService
         var passedQuizzes = await _context.QuizAttempts
             .CountAsync(a => a.StudentId == currentUserId.Value && a.IsPassed && !a.IsDeleted, cancellationToken);
 
-        var todayStart = DateTime.UtcNow.Date;
+        var todayStart = BakuTodayStartUtc();
         var todayProgressRows = await _context.LessonProgresses
             .AsNoTracking()
             .Where(p => p.StudentId == currentUserId.Value && !p.IsDeleted &&
