@@ -611,6 +611,7 @@ public static partial class PragmaDbSeeder
 
             // 13.25 Əlavə real adlı demo tələbələr (kurs tərəqqisi, XP, rəylər)
             await SeedRosterStudentsAsync(context, userManager, defaultPass, new[] { course1, course2, course3 }, logger);
+            await SeedFinishDemoCohortAsync(context, teacherUser.Id, course1);
 
             // 13.3 Dərs videoları və canlı dərs arxivləri (yoxlanılmış YouTube linkləri)
             await SeedVideoCatalog.EnsureAsync(context);
