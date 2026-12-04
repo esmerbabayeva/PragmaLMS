@@ -141,6 +141,48 @@ Təhlükəsizlik baxımından sirlər koda yazılmır, `dotnet user-secrets` və
 ### Qruplarım (Canlı Dərs Otağı)
 Portalın `#groups` və `#groups/<id>` bölməsi Google Classroom üslubunda qrup mərkəzi təqdim edir (Lent/elanlar, gələcək və keçmiş dərslər, iştirakçılar və daxili JaaS video otağı). Tələbələr yalnız aktiv üzv olduqları qrupları, Müəllim/Instructor öz tədris etdiyi qrupları, Admin isə bütün qrupları görür. Müəllim istənilən vaxt «Dərsi indi başlat» və ya planlı dərs üzərindən canlı dərsi başlada bilər (`start-now` idempotentdir); tələbə üçün qoşulma düyməsi yalnız müəllim otağa girdikdən sonra polling ilə aktivləşir. Müəllim zəngdə olduqda sistem hər 40 saniyədən bir heartbeat göndərir; müəllim otaqdan ayrılıb 120 saniyə ərzində qayıtmazsa dərs avtomatik `Ended` statusuna keçir.
 
+**Qrup hüquqları (server tərəfində `CohortHostAccess`):**
+
+| Rol | Qrupları görür | Dərsi başladır / cədvəl yaradır, dəyişir, ləğv edir, silir |
+| :--- | :--- | :--- |
+| Teacher | Müəllimi olduğu qruplar | Bəli, yalnız öz qrupunda |
+| Instructor (təsdiqlənmiş) | Kursunun müəllimi olduğu qruplar | Bəli, yalnız öz kursunun qruplarında |
+| Instructor (təsdiq gözləyir) | Heç biri | Xeyr, `403 InstructorPendingApproval` |
+| Admin | Bütün qruplar (yalnız baxış) | Xeyr, `403 LiveSession.AdminCannotManage` |
+| Moderator | Müəllimi olmadığı üçün heç biri | Xeyr, `403 LiveSession.NotCohortHost` |
+| Student | Aktiv üzv olduğu qruplar | Xeyr, yalnız müəllim otaqdadırsa qoşulur |
+
+Başqa kursun Instructor-u həmin qrupa daxil olduqda `403 Group.AccessDenied` alır, portal bunu «Bu qrupa giriş icazəniz yoxdur» mesajı ilə göstərir. Heartbeat göndərməyən (məs. brauzer bağlanıb) `Live` sessiya planlı başlanğıc + müddət + 30 dəqiqə keçdikdən sonra avtomatik `Ended` olur. Seed heç vaxt `Live` statuslu sessiya yaratmır.
+
+### Vaxt qaydası (UTC / Asia/Baku)
+* Bazada bütün vaxtlar UTC saxlanılır (`*Utc` sahələri), UI-da `Asia/Baku` vaxtı ilə göstərilir.
+* «Gün» anlayışı olan hər qayda Bakı gününə görə hesablanır: streak günləri, «bu gün» öyrənmə dəqiqələri, final layihə son tarixi. Məsələn, Bakı vaxtı 03:59 və 04:01 eyni gündür (UTC-də isə fərqli günlərdir).
+* Server kodu `TimeProvider` (`GetBakuNow()` / `GetBakuToday()`) istifadə edir. Testlər sabit saatla gün sərhədlərini yoxlayır.
+
+### Rate limit qaydaları
+Limit aşıldıqda `429` + `ProblemDetails` (`code: RateLimit.TooManyRequests`, `retryAfterSeconds`, `Retry-After` başlığı) qayıdır. Pəncərə 1 dəqiqəlik fixed window-dur.
+
+| Siyasət | Limit / dəq | Açar | Endpoint-lər |
+| :--- | :---: | :--- | :--- |
+| `auth` | 10 | Müştəri IP | `auth/register`, `auth/login`, `auth/google`, `auth/passwordless/request`, `auth/passwordless/verify`, `account/email`, `account/email/resend`, `account/password`, `account/set-password` |
+| `session` | 60 | İstifadəçi, yoxdursa IP | `auth/refresh`, `account/avatar` (POST/DELETE) |
+| `verify` | 20 | Müştəri IP | `certificates/verify/{code}` |
+| `payments` | 20 | İstifadəçi, yoxdursa IP | `subscription/checkout*` |
+| AI Mentor | 15 | İstifadəçi | `ai/ask`, `lessons/{id}/ai-ask` (controller daxilində `IMemoryCache`, `title: RateLimit.Exceeded`) |
+
+`Testing` mühitində limitlər 10 000-dir. Reverse proxy (nginx/Caddy) arxasında müştəri IP-sini düzgün görmək üçün `ForwardedHeaders:Enabled=true` və proxy ünvanı `ForwardedHeaders:KnownProxies` / `KnownNetworks` (Docker: `FORWARDED_HEADERS_ENABLED=true`, `FORWARDED_KNOWN_NETWORK=172.18.0.0/16`) yazılmalıdır. Əks halda yalnız loopback proxy-yə etibar edilir, bütün istifadəçilər proxy-nin IP-si ilə bir limit səbətinə düşür, startup-da xəbərdarlıq loqlanır. `ForwardLimit=1` saxta `X-Forwarded-For` zəncirinin yalnız etibarlı proxy-nin əlavə etdiyi son ünvanını qəbul edir.
+
+### JaaS (8x8) konfiqurasiyası
+| user-secrets açarı | Mühit dəyişəni (Docker) | Təsvir |
+| :--- | :--- | :--- |
+| `JaaS:AppId` | `JAAS_APP_ID` | JaaS App ID (`vpaas-magic-cookie-...`) |
+| `JaaS:KeyId` | `JAAS_KEY_ID` | API Key ID (`<AppId>/<kid>`) |
+| `JaaS:PrivateKey` | `JAAS_PRIVATE_KEY` | RSA private key (PEM; env-də sətir sonları `
+` ilə) |
+| `JaaS:Domain` | – | İxtiyari, default `8x8.vc` |
+
+Konfiqurasiya dəyəri mühit dəyişənindən üstündür. Açarlar heç vaxt koda və ya `appsettings.json`-a yazılmır.
+
 ---
 
 ## 🚀 Quraşdırma və İşə Salma
@@ -365,7 +407,7 @@ Production mühitində e-poçt təsdiq linklərinin (o cümlədən e-poçt dəyi
 * **Demo Pro upgrade qapalıdır:** `Subscription:AllowDemoUpgrade` Production-da `false`-dur (tələbə özü Pro aktivləşdirə bilməz; Pro abunəliyi Admin MVC paneldə **İstifadəçilər > Pro Ver** ilə təyin olunur).
 * **Scalar / OpenAPI qapalıdır:** `/scalar` və `/openapi/v1.json` `404 Not Found` qaytarır.
 * **Exception gizliliyi:** Gözlənilməz xətalar RFC 7807 `ProblemDetails` (`traceId`) qaytarır; stack trace gizlədilir.
-* **HTTPS, HSTS və Reverse Proxy:** `ForwardedHeaders:Enabled=true` (`appsettings.Production.json`), `UseHsts()` və `UseHttpsRedirection()` aktivdir.
+* **HTTPS, HSTS və Reverse Proxy:** `ForwardedHeaders:Enabled=true` (`appsettings.Production.json`), `UseHsts()` və `UseHttpsRedirection()` aktivdir. Proxy-nin IP/şəbəkəsini `ForwardedHeaders__KnownProxies__0` və ya `ForwardedHeaders__KnownNetworks__0` ilə mütləq yazın (bax: «Rate limit qaydaları»).
 * **Sağlamlıq yoxlanışı:** API `/health` (DB yoxlaması ilə) və Admin `/health` `200 OK` qaytarır.
 
 ### 1. Məcburi Mühit Dəyişənləri (`Environment Variables`)

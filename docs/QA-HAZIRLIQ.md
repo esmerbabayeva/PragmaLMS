@@ -99,7 +99,7 @@ Tələbə dərs tamamladıqda `GamificationService.RecordActivityAsync` vasitəs
 - **Fayllar:** `src/Pragma.API/Controllers/SubscriptionController.cs`, `src/Pragma.Infrastructure/Services/UserLookupService.cs`, `README.md`
 
 ### 4.4 Canlı dərs sistemi (JaaS 8x8.vc, daimi otaqlar, heartbeat və 120s qaydası) necə işləyir?
-`JitsiLiveRoomProvider` JaaS (`8x8.vc`) üçün RS256 JWT generasiya edərək müəllimə `moderator=true`, tələbəyə `moderator=false` icazəsi verir; müəllim `POST /api/live-sessions/groups/{cohortId}/start-now` ilə istənilən vaxt qrup otağını idempotent başladır. Tələbə yalnız dərs `Live` olduqda qoşula bilir (əks halda `LiveSession.TeacherNotJoined`), müəllim tərəfi isə 40 saniyədən bir `heartbeat` göndərir və 120 saniyədən köhnə heartbeat aşkarlandıqda dərs oxuma/qoşulma zamanı avtomatik `Ended` edilir.
+`JitsiLiveRoomProvider` JaaS (`8x8.vc`) üçün RS256 JWT generasiya edərək müəllimə `moderator=true`, tələbəyə `moderator=false` icazəsi verir; müəllim `POST /api/live-sessions/groups/{cohortId}/start-now` ilə istənilən vaxt qrup otağını idempotent başladır. Tələbə yalnız dərs `Live` olduqda qoşula bilir (əks halda `LiveSession.TeacherNotJoined`), müəllim tərəfi isə 40 saniyədən bir `heartbeat` göndərir və 120 saniyədən köhnə heartbeat aşkarlandıqda dərs oxuma/qoşulma zamanı avtomatik `Ended` edilir. Heç heartbeat göndərməyən sessiya planlı başlanğıc + müddət + 30 dəqiqədən sonra `Ended` olur (`LiveSessionStaleness`). Dərsi başlatmaq və cədvəli idarə etmək hüququ tək yerdədir (`CohortHostAccess`): qrupun müəllimi və ya kursun **təsdiqlənmiş** Instructor-u. Admin `403 LiveSession.AdminCannotManage`, təsdiq gözləyən Instructor `403 InstructorPendingApproval`, başqa kursun Instructor-u `403 LiveSession.NotCohortHost` / `Group.AccessDenied` alır.
 - **Fayllar:** `src/Pragma.Infrastructure/Services/JitsiLiveRoomProvider.cs`, `src/Pragma.Application/Services/LiveSessionService.cs`, `src/Pragma.API/Controllers/LiveSessionsController.cs`, `src/Pragma.API/wwwroot/portal/js/modules/groups.js`
 
 ### 4.5 Davamiyyət və Gradebook hesablamaları necə aparılır?
@@ -137,3 +137,9 @@ JaaS (`8x8.vc`) istifadəsi xarici 8x8 hesabının plan kvotalarından (aylıq a
 ### 5.4 Gələcək inkişaf istiqamətləri nələrdir?
 Növbəti mərhələdə B2-P2 UI inteqrasiyasının tamamlanması, 15 saniyəlik `live-status` polling-in SignalR real-vaxt bildirişləri ilə əvəzlənməsi, genişləndirilmiş müəllim/admin analitika hesabatları və tələbələr üçün PWA / mobil tətbiq dəstəyi planlaşdırıla bilər.
 - **Fayllar:** `src/Pragma.API/wwwroot/portal/js/modules/groups.js`, `src/Pragma.API/Controllers/GroupsController.cs`, `src/Pragma.API/Controllers/NotificationsController.cs`
+
+### Rate limit proxy arxasında necə işləyir?
+Rate limit siyasətləri (`auth` 10/dəq, `session` 60/dəq, `verify` 20/dəq, `payments` 20/dəq) müştəri IP-si və ya istifadəçi ID-si ilə bölünür. Reverse proxy arxasında `ForwardedHeaders:Enabled=true` və proxy-nin ünvanı `KnownProxies`/`KnownNetworks`-ə yazılır, beləliklə `X-Forwarded-For`-dan real IP götürülür (`ForwardLimit=1`, etibarsız mənbədən gələn başlıq nəzərə alınmır). Detallar README-nin «Rate limit qaydaları» bölməsindədir.
+
+### Niyə «gün» UTC ilə yox, Bakı vaxtı ilə hesablanır?
+Bazada vaxt UTC saxlanılır, amma istifadəçi üçün gün Bakı gecəyarısında dəyişir. UTC gecəyarısı Bakıda 04:00-dır, ona görə streak və «bu gün» statistikaları `TimeProvider.GetBakuToday()` ilə hesablanır: 03:59 və 04:01 eyni gündür. `StreakBakuDayTests` bu sərhədi sabit saatla yoxlayır.
