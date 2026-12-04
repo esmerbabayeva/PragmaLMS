@@ -27,6 +27,7 @@ public class Stage11FixesIntegrationTests : IClassFixture<CustomWebApplicationFa
     private readonly CustomWebApplicationFactory _factory;
     private readonly AdminMvcWebApplicationFactory _adminFactory;
     private readonly HttpClient _client;
+    private readonly Dictionary<Guid, string> _refreshTokens = new();
 
     public Stage11FixesIntegrationTests(
         CustomWebApplicationFactory factory,
@@ -34,7 +35,7 @@ public class Stage11FixesIntegrationTests : IClassFixture<CustomWebApplicationFa
     {
         _factory = factory;
         _adminFactory = adminFactory;
-        _client = factory.CreateClient();
+        _client = factory.CreateClient(new() { HandleCookies = false });
     }
 
     private static string RuntimePassword() => $"TestStg11!{Guid.NewGuid():N}1a";
@@ -52,6 +53,7 @@ public class Stage11FixesIntegrationTests : IClassFixture<CustomWebApplicationFa
         res.StatusCode.Should().Be(HttpStatusCode.OK);
         var auth = await res.Content.ReadFromJsonAsync<AuthResponseDto>();
         auth.Should().NotBeNull();
+        _refreshTokens[auth!.User.Id] = RefreshCookie.Read(res);
         return (auth!, pw);
     }
 
@@ -173,9 +175,9 @@ public class Stage11FixesIntegrationTests : IClassFixture<CustomWebApplicationFa
         loginErrJson.GetProperty("detail").GetString().Should().NotBeNullOrWhiteSpace();
 
         // 2. Refresh token rotates and produces working access token
-        var refreshRes = await _client.PostAsJsonAsync("/api/v1/auth/refresh", new RefreshTokenRequestDto(auth.RefreshToken!));
+        var refreshRes = await RefreshCookie.RefreshAsync(_client, _refreshTokens[auth.User.Id]);
         refreshRes.StatusCode.Should().Be(HttpStatusCode.OK);
-        var refreshed = await refreshRes.Content.ReadFromJsonAsync<TokenResultDto>();
+        var refreshed = await refreshRes.Content.ReadFromJsonAsync<AuthResponseDto>();
         refreshed.Should().NotBeNull();
         refreshed!.AccessToken.Should().NotBeNullOrWhiteSpace();
 
@@ -219,8 +221,7 @@ public class Stage11FixesIntegrationTests : IClassFixture<CustomWebApplicationFa
             .ReturnsAsync(new AuthResponseDto(
                 "token",
                 60,
-                new UserDto(adminId, "admin@pragma.edu.az", "Admin", "User", "Admin User", null, ["Admin"], false),
-                "refresh"));
+                new UserDto(adminId, "admin@pragma.edu.az", "Admin", "User", "Admin User", null, ["Admin"], false)));
         _adminFactory.ApiClientMock.Setup(x => x.GetMyProfileAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new AdminApp::Pragma.Admin.Services.AdminAccountProfileDto(
                 adminId, "admin@pragma.edu.az", "Admin", "User", "Admin User", null, null, "/media/avatars/sample.png"));

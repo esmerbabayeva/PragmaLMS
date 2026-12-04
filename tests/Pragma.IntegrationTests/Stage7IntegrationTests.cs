@@ -56,7 +56,7 @@ public class Stage7IntegrationTests : IClassFixture<CustomWebApplicationFactory>
 
         var loginResponse = await _client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto(email, password));
         loginResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-        var tokenResult = await loginResponse.Content.ReadFromJsonAsync<TokenResultDto>();
+        var tokenResult = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>();
         tokenResult.Should().NotBeNull();
 
         return (tokenResult!.AccessToken, user.Id);
@@ -353,7 +353,7 @@ public class Stage7IntegrationTests : IClassFixture<CustomWebApplicationFactory>
 
         var loginResponse = await _client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto(email, password));
         loginResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-        var tokenResult = await loginResponse.Content.ReadFromJsonAsync<TokenResultDto>();
+        var tokenResult = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>();
         tokenResult.Should().NotBeNull();
 
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenResult!.AccessToken);
@@ -441,7 +441,7 @@ public class Stage7IntegrationTests : IClassFixture<CustomWebApplicationFactory>
 
             var loginRes = await _client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto(email, pw));
             loginRes.EnsureSuccessStatusCode();
-            var tok = await loginRes.Content.ReadFromJsonAsync<TokenResultDto>();
+            var tok = await loginRes.Content.ReadFromJsonAsync<AuthResponseDto>();
             return tok!.AccessToken;
         }
 

@@ -259,7 +259,6 @@ process.stdout.write(JSON.stringify({{ mTitle, lTitle }}));
 const events = [];
 const store = {{
     'pragma-token': 'old-access-token',
-    'pragma-refresh-token': 'valid-refresh-token',
     'pragma-lang': 'az'
 }};
 global.localStorage = {{
@@ -279,7 +278,7 @@ global.CustomEvent = function(name) {{ this.type = name; }};
 
 const fetchCalls = [];
 global.fetch = async (url, opts) => {{
-    fetchCalls.push({{ url, auth: opts?.headers?.Authorization || '' }});
+    fetchCalls.push({{ url, auth: opts?.headers?.Authorization || '', credentials: opts?.credentials, body: opts?.body }});
     if (url === '/api/auth/login') {{
         return {{
             ok: false,
@@ -294,7 +293,7 @@ global.fetch = async (url, opts) => {{
             ok: true,
             status: 200,
             headers: {{ get: () => 'application/json' }},
-            json: async () => ({{ accessToken: 'new-access-token', refreshToken: 'new-refresh-token' }})
+            json: async () => ({{ accessToken: 'new-access-token', refreshTokenExpiresUtc: '2026-12-31T00:00:00Z' }})
         }};
     }}
     if (url === '/api/courses/my-courses') {{
@@ -341,9 +340,11 @@ const api = require('{apiJsPath}');
     const res = await api.get('courses/my-courses');
     if (!res || !res.ok) throw new Error('Protected retry failed');
     if (store['pragma-token'] !== 'new-access-token') throw new Error('Access token not updated');
-    if (store['pragma-refresh-token'] !== 'new-refresh-token') throw new Error('Refresh token not rotated');
-    const refreshCount = fetchCalls.filter(c => c.url === '/api/v1/auth/refresh').length;
-    if (refreshCount !== 1) throw new Error('Expected 1 refresh call, got ' + refreshCount);
+    if ('pragma-refresh-token' in store) throw new Error('Refresh token must not be stored in localStorage');
+    const refreshCalls = fetchCalls.filter(c => c.url === '/api/v1/auth/refresh');
+    if (refreshCalls.length !== 1) throw new Error('Expected 1 refresh call, got ' + refreshCalls.length);
+    if (refreshCalls[0].credentials !== 'include') throw new Error('Refresh must send the HttpOnly cookie');
+    if (refreshCalls[0].body) throw new Error('Refresh must not send a token in the body');
 
     process.stdout.write('OK');
 }})().catch(e => {{ console.error(e); process.exit(1); }});

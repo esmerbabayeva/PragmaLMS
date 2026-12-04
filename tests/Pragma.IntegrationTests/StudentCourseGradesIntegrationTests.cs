@@ -54,7 +54,7 @@ public class StudentCourseGradesIntegrationTests : IClassFixture<CustomWebApplic
 
         var teacher = _factory.CreateClient();
         var login = await teacher.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto("teacher@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword));
-        teacher.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", (await login.Content.ReadFromJsonAsync<TokenResultDto>())!.AccessToken);
+        teacher.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", (await login.Content.ReadFromJsonAsync<AuthResponseDto>())!.AccessToken);
         (await teacher.GetAsync("/api/student/my-grades/courses")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 }

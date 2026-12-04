@@ -33,7 +33,7 @@ public class Defense9StepsVerificationTests : IClassFixture<CustomWebApplication
         AdminMvcWebApplicationFactory adminFactory)
     {
         _factory = factory;
-        _client = factory.CreateClient();
+        _client = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
         _noRedirectClient = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         _adminClient = adminFactory.CreateClient();
         _noRedirectAdminClient = adminFactory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
@@ -45,7 +45,7 @@ public class Defense9StepsVerificationTests : IClassFixture<CustomWebApplication
         response.EnsureSuccessStatusCode();
         var authResult = await response.Content.ReadFromJsonAsync<AuthResponseDto>();
         authResult.Should().NotBeNull();
-        return (authResult!.AccessToken, authResult.RefreshToken ?? string.Empty);
+        return (authResult!.AccessToken, RefreshCookie.Read(response));
     }
 
     private void SetBearerToken(string token)
@@ -77,14 +77,13 @@ public class Defense9StepsVerificationTests : IClassFixture<CustomWebApplication
         aliToken.Should().NotBeNullOrWhiteSpace();
 
         // 2. Token refresh rotation yoxlanışı
-        var refreshResponse = await _client.PostAsJsonAsync("/api/auth/refresh", new RefreshTokenRequestDto(teacherRefresh));
+        var refreshResponse = await RefreshCookie.PostAsync(_client, "/api/auth/refresh", teacherRefresh);
         refreshResponse.StatusCode.Should().Be(HttpStatusCode.OK);
 
         var refreshResult = await refreshResponse.Content.ReadFromJsonAsync<AuthResponseDto>();
         refreshResult.Should().NotBeNull();
         refreshResult!.AccessToken.Should().NotBeNullOrWhiteSpace();
-        refreshResult.RefreshToken.Should().NotBeNullOrWhiteSpace();
-        refreshResult.RefreshToken.Should().NotBe(teacherRefresh, "Yeni refresh token köhnədən fərqli olmalıdır (rotation).");
+        RefreshCookie.Read(refreshResponse).Should().NotBe(teacherRefresh, "Yeni refresh token köhnədən fərqli olmalıdır (rotation).");
     }
 
     // =========================================================================

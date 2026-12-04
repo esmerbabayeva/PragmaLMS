@@ -25,7 +25,7 @@ public class AdminUserSoftDeleteIntegrationTests : IClassFixture<CustomWebApplic
     [Fact]
     public async Task AdminRoleChange_InvalidatesExistingSessions()
     {
-        var (student, admin) = await RegisterStudentAndLoginAdminAsync();
+        var (student, studentRefreshToken, admin) = await RegisterStudentAndLoginAdminAsync();
 
         var change = new HttpRequestMessage(HttpMethod.Put, $"/api/admin/users/{student.User.Id}/roles")
         {
@@ -39,18 +39,18 @@ public class AdminUserSoftDeleteIntegrationTests : IClassFixture<CustomWebApplic
         me.Headers.Authorization = new AuthenticationHeaderValue("Bearer", student.AccessToken);
         (await _client.SendAsync(me)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 
-        var refresh = await _client.PostAsJsonAsync("/api/v1/auth/refresh", new RefreshTokenRequestDto(student.RefreshToken));
+        var refresh = await RefreshCookie.RefreshAsync(_client, studentRefreshToken);
         refresh.StatusCode.Should().NotBe(HttpStatusCode.OK);
     }
 
     [Fact]
     public async Task AdminResetPassword_WeakPasswordKeepsOldOne_StrongPasswordRevokesSessions()
     {
-        var (student, admin) = await RegisterStudentAndLoginAdminAsync();
+        var (student, studentRefreshToken, admin) = await RegisterStudentAndLoginAdminAsync();
 
         var weak = await SendAsAdminAsync(admin, $"/api/admin/users/{student.User.Id}/reset-password", new ResetUserPasswordDto("1"));
         weak.IsSuccessStatusCode.Should().BeFalse();
-        (await _client.PostAsJsonAsync("/api/v1/auth/refresh", new RefreshTokenRequestDto(student.RefreshToken)))
+        (await RefreshCookie.RefreshAsync(_client, studentRefreshToken))
             .StatusCode.Should().Be(HttpStatusCode.OK, "a failed reset must not touch the account");
 
         var strongPassword = $"Nw!{Guid.NewGuid():N}1aA";
@@ -68,7 +68,7 @@ public class AdminUserSoftDeleteIntegrationTests : IClassFixture<CustomWebApplic
         return await _client.SendAsync(request);
     }
 
-    private async Task<(AuthResponseDto Student, AuthResponseDto Admin)> RegisterStudentAndLoginAdminAsync()
+    private async Task<(AuthResponseDto Student, string StudentRefreshToken, AuthResponseDto Admin)> RegisterStudentAndLoginAdminAsync()
     {
         var email = $"roles_{Guid.NewGuid():N}@pragma.az";
         var password = $"Rl!{Guid.NewGuid():N}1aA";
@@ -77,7 +77,7 @@ public class AdminUserSoftDeleteIntegrationTests : IClassFixture<CustomWebApplic
         register.StatusCode.Should().Be(HttpStatusCode.OK);
         var adminLogin = await _client.PostAsJsonAsync("/api/v1/auth/login",
             new LoginRequestDto("admin@pragma.edu.az", CustomWebApplicationFactory.TestAdminPassword));
-        return ((await register.Content.ReadFromJsonAsync<AuthResponseDto>())!, (await adminLogin.Content.ReadFromJsonAsync<AuthResponseDto>())!);
+        return ((await register.Content.ReadFromJsonAsync<AuthResponseDto>())!, RefreshCookie.Read(register), (await adminLogin.Content.ReadFromJsonAsync<AuthResponseDto>())!);
     }
 
     [Fact]
@@ -89,6 +89,7 @@ public class AdminUserSoftDeleteIntegrationTests : IClassFixture<CustomWebApplic
             new RegisterRequestDto("Soft", "Delete", email, password, password, "Student"));
         register.StatusCode.Should().Be(HttpStatusCode.OK, await register.Content.ReadAsStringAsync());
         var student = (await register.Content.ReadFromJsonAsync<AuthResponseDto>())!;
+        var studentRefreshToken = RefreshCookie.Read(register);
 
         var adminLogin = await _client.PostAsJsonAsync("/api/v1/auth/login",
             new LoginRequestDto("admin@pragma.edu.az", CustomWebApplicationFactory.TestAdminPassword));
@@ -110,7 +111,7 @@ public class AdminUserSoftDeleteIntegrationTests : IClassFixture<CustomWebApplic
         var login = await _client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto(email, password));
         login.StatusCode.Should().NotBe(HttpStatusCode.OK);
 
-        var refresh = await _client.PostAsJsonAsync("/api/v1/auth/refresh", new RefreshTokenRequestDto(student.RefreshToken));
+        var refresh = await RefreshCookie.RefreshAsync(_client, studentRefreshToken);
         refresh.StatusCode.Should().NotBe(HttpStatusCode.OK);
 
         var me = new HttpRequestMessage(HttpMethod.Get, "/api/v1/auth/me");

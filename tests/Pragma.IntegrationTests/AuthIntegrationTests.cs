@@ -88,7 +88,7 @@ public class AuthIntegrationTests : IClassFixture<AuthIntegrationTestsFactory>
 
     public AuthIntegrationTests(AuthIntegrationTestsFactory factory)
     {
-        _client = factory.CreateClient();
+        _client = factory.CreateClient(new() { HandleCookies = false });
     }
 
     [Fact]
@@ -116,10 +116,10 @@ public class AuthIntegrationTests : IClassFixture<AuthIntegrationTestsFactory>
         var verifyContent = await verifyResponse.Content.ReadAsStringAsync();
         verifyResponse.StatusCode.Should().Be(HttpStatusCode.OK, verifyContent);
 
-        var tokenResult = await verifyResponse.Content.ReadFromJsonAsync<TokenResultDto>();
+        var tokenResult = await verifyResponse.Content.ReadFromJsonAsync<AuthResponseDto>();
         tokenResult.Should().NotBeNull();
         tokenResult!.AccessToken.Should().NotBeNullOrEmpty();
-        tokenResult.RefreshToken.Should().NotBeNullOrEmpty();
+        RefreshCookie.TryRead(verifyResponse).Should().NotBeNullOrEmpty();
 
         var meRequest = new HttpRequestMessage(HttpMethod.Get, "/api/v1/auth/me");
         meRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokenResult.AccessToken);
@@ -149,7 +149,7 @@ public class AuthIntegrationTests : IClassFixture<AuthIntegrationTestsFactory>
         var response = await _client.PostAsJsonAsync("/api/v1/auth/google", new GoogleLoginRequestDto("valid-google-token"));
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var tokenResult = await response.Content.ReadFromJsonAsync<TokenResultDto>();
+        var tokenResult = await response.Content.ReadFromJsonAsync<AuthResponseDto>();
         tokenResult.Should().NotBeNull();
         tokenResult!.User.Email.Should().Be("googleuser@pragma.az");
         tokenResult.User.FullName.Should().Be("Google Student");
@@ -163,11 +163,11 @@ public class AuthIntegrationTests : IClassFixture<AuthIntegrationTestsFactory>
 
         var first = await _client.PostAsJsonAsync("/api/v1/auth/google", request);
         first.StatusCode.Should().Be(HttpStatusCode.OK, await first.Content.ReadAsStringAsync());
-        var firstTokens = await first.Content.ReadFromJsonAsync<TokenResultDto>();
+        var firstTokens = await first.Content.ReadFromJsonAsync<AuthResponseDto>();
 
         var second = await _client.PostAsJsonAsync("/api/v1/auth/google", request);
         second.StatusCode.Should().Be(HttpStatusCode.OK);
-        var secondTokens = await second.Content.ReadFromJsonAsync<TokenResultDto>();
+        var secondTokens = await second.Content.ReadFromJsonAsync<AuthResponseDto>();
 
         firstTokens!.User.Email.Should().Be("chooser@pragma.az");
         firstTokens.User.Roles.Should().Contain("Student");
@@ -212,15 +212,15 @@ public class AuthIntegrationTests : IClassFixture<AuthIntegrationTestsFactory>
 
         var verifyResponse = await _client.PostAsJsonAsync("/api/v1/auth/passwordless/verify", new PasswordlessVerifyDto(testEmail, code));
         verifyResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-        var initialTokens = await verifyResponse.Content.ReadFromJsonAsync<TokenResultDto>();
+        var initialRefreshToken = RefreshCookie.Read(verifyResponse);
 
-        var refreshResponse = await _client.PostAsJsonAsync("/api/v1/auth/refresh", new RefreshTokenRequestDto(initialTokens!.RefreshToken));
+        var refreshResponse = await RefreshCookie.RefreshAsync(_client, initialRefreshToken);
         refreshResponse.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var rotatedTokens = await refreshResponse.Content.ReadFromJsonAsync<TokenResultDto>();
+        var rotatedTokens = await refreshResponse.Content.ReadFromJsonAsync<AuthResponseDto>();
         rotatedTokens.Should().NotBeNull();
         rotatedTokens!.AccessToken.Should().NotBeNullOrEmpty();
-        rotatedTokens.RefreshToken.Should().NotBe(initialTokens.RefreshToken);
+        RefreshCookie.Read(refreshResponse).Should().NotBe(initialRefreshToken);
     }
 
     [Fact]
@@ -232,7 +232,7 @@ public class AuthIntegrationTests : IClassFixture<AuthIntegrationTestsFactory>
         var register = await _client.PostAsJsonAsync("/api/v1/auth/register",
             new RegisterRequestDto("Squat", "Ter", email, squatterPassword, squatterPassword, "Student"));
         register.StatusCode.Should().Be(HttpStatusCode.OK, await register.Content.ReadAsStringAsync());
-        var squatter = await register.Content.ReadFromJsonAsync<AuthResponseDto>();
+        var squatterRefreshToken = RefreshCookie.Read(register);
 
         await _client.PostAsJsonAsync("/api/v1/auth/passwordless/request", new PasswordlessRequestDto(email));
         string code;
@@ -248,7 +248,7 @@ public class AuthIntegrationTests : IClassFixture<AuthIntegrationTestsFactory>
         var passwordLogin = await _client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto(email, squatterPassword));
         passwordLogin.StatusCode.Should().NotBe(HttpStatusCode.OK);
 
-        var refresh = await _client.PostAsJsonAsync("/api/v1/auth/refresh", new RefreshTokenRequestDto(squatter!.RefreshToken));
+        var refresh = await RefreshCookie.RefreshAsync(_client, squatterRefreshToken);
         refresh.StatusCode.Should().NotBe(HttpStatusCode.OK);
     }
 
@@ -261,7 +261,7 @@ public class AuthIntegrationTests : IClassFixture<AuthIntegrationTestsFactory>
         var authResult = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>();
         authResult.Should().NotBeNull();
         authResult!.AccessToken.Should().NotBeNullOrEmpty();
-        authResult.RefreshToken.Should().NotBeNullOrEmpty();
+        RefreshCookie.TryRead(loginResponse).Should().NotBeNullOrEmpty();
         authResult.ExpiresInMinutes.Should().BeGreaterThanOrEqualTo(60);
         authResult.ExpiresUtc.Should().BeAfter(DateTime.UtcNow);
         authResult.RefreshTokenExpiresUtc.Should().BeAfter(authResult.ExpiresUtc!.Value);
@@ -283,18 +283,18 @@ public class AuthIntegrationTests : IClassFixture<AuthIntegrationTestsFactory>
         loginResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         var authResult = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>();
         authResult.Should().NotBeNull();
-        var oldRefreshToken = authResult!.RefreshToken!;
+        var oldRefreshToken = RefreshCookie.Read(loginResponse);
 
         // 1. Rotate refresh token
-        var refreshResponse = await _client.PostAsJsonAsync("/api/v1/auth/refresh", new RefreshTokenRequestDto(oldRefreshToken));
+        var refreshResponse = await RefreshCookie.RefreshAsync(_client, oldRefreshToken);
         refreshResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-        var rotatedTokens = await refreshResponse.Content.ReadFromJsonAsync<TokenResultDto>();
+        var rotatedTokens = await refreshResponse.Content.ReadFromJsonAsync<AuthResponseDto>();
         rotatedTokens.Should().NotBeNull();
         rotatedTokens!.AccessToken.Should().NotBeNullOrEmpty();
-        rotatedTokens.RefreshToken.Should().NotBe(oldRefreshToken);
+        RefreshCookie.Read(refreshResponse).Should().NotBe(oldRefreshToken);
 
         // 2. Reusing used refresh token should be rejected (Theft detection -> 401 Unauthorized)
-        var reuseResponse = await _client.PostAsJsonAsync("/api/v1/auth/refresh", new RefreshTokenRequestDto(oldRefreshToken));
+        var reuseResponse = await RefreshCookie.RefreshAsync(_client, oldRefreshToken);
         reuseResponse.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
@@ -312,7 +312,7 @@ public class AuthIntegrationTests : IClassFixture<AuthIntegrationTestsFactory>
         }
         var verifyResponse = await _client.PostAsJsonAsync("/api/v1/auth/passwordless/verify", new PasswordlessVerifyDto(testEmail, code));
         verifyResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-        var passwordlessResult = await verifyResponse.Content.ReadFromJsonAsync<TokenResultDto>();
+        var passwordlessResult = await verifyResponse.Content.ReadFromJsonAsync<AuthResponseDto>();
         passwordlessResult!.ExpiresInMinutes.Should().Be(15);
 
         // 2. Password login -> >= 60 dəqiqə (appsettings-də 120)

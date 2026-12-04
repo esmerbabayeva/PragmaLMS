@@ -24,7 +24,7 @@ public class CohortPaginationIntegrationTests : IClassFixture<CustomWebApplicati
     {
         var loginResponse = await _client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto(email, password));
         loginResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-        var tokenResult = await loginResponse.Content.ReadFromJsonAsync<TokenResultDto>();
+        var tokenResult = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>();
         tokenResult.Should().NotBeNull();
         return tokenResult!.AccessToken;
     }

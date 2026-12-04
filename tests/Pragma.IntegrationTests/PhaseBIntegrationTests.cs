@@ -58,6 +58,7 @@ public class PhaseBIntegrationTests : IClassFixture<AccountIntegrationTestsFacto
     private readonly AccountIntegrationTestsFactory _factory;
     private readonly AdminMvcWebApplicationFactory _adminFactory;
     private readonly HttpClient _client;
+    private readonly Dictionary<Guid, string> _refreshTokens = new();
 
     public PhaseBIntegrationTests(
         AccountIntegrationTestsFactory factory,
@@ -65,7 +66,7 @@ public class PhaseBIntegrationTests : IClassFixture<AccountIntegrationTestsFacto
     {
         _factory = factory;
         _adminFactory = adminFactory;
-        _client = factory.CreateClient();
+        _client = factory.CreateClient(new() { HandleCookies = false });
     }
 
     private static string NewRuntimePassword(string suffix = "1a!") => $"TestPb!{Guid.NewGuid():N}{suffix}";
@@ -98,6 +99,7 @@ public class PhaseBIntegrationTests : IClassFixture<AccountIntegrationTestsFacto
         var loginRes = await _client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto(email, pw));
         loginRes.StatusCode.Should().Be(HttpStatusCode.OK);
         var auth = (await loginRes.Content.ReadFromJsonAsync<AuthResponseDto>())!;
+        _refreshTokens[auth.User.Id] = RefreshCookie.Read(loginRes);
         return (auth, pw);
     }
 
@@ -351,7 +353,7 @@ public class PhaseBIntegrationTests : IClassFixture<AccountIntegrationTestsFacto
         lockRes.StatusCode.Should().Be(HttpStatusCode.OK);
 
         (await studentClient.GetAsync("/api/v1/account/me")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        (await _client.PostAsJsonAsync("/api/v1/auth/refresh", new RefreshTokenRequestDto(student.RefreshToken))).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await RefreshCookie.RefreshAsync(_client, _refreshTokens[student.User.Id])).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await _client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto(student.User.Email, studentPw))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
         var unlockRes = await adminClient.PostAsync($"/api/admin/users/{student.User.Id}/toggle-lock", null);
@@ -408,8 +410,7 @@ public class PhaseBIntegrationTests : IClassFixture<AccountIntegrationTestsFacto
             .Setup(x => x.LoginAsync("admin@pragma.edu.az", adminPw, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new AuthResponseDto(
                 "fake-admin-jwt", 120,
-                new UserDto(Guid.NewGuid(), "admin@pragma.edu.az", "Admin", "Super", "Admin Super", null, [UserRoles.Admin]),
-                RefreshToken: "fake-rt"));
+                new UserDto(Guid.NewGuid(), "admin@pragma.edu.az", "Admin", "Super", "Admin Super", null, [UserRoles.Admin])));
 
         var loginPost = await mvcClient.PostAsync("/Account/Login", new FormUrlEncodedContent(new Dictionary<string, string>
         {

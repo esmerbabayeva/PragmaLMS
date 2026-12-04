@@ -30,7 +30,7 @@ public class InstructorRegistrationIntegrationTests : IClassFixture<CustomWebApp
         var client = _factory.CreateClient();
         var res = await client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto(email, password));
         res.StatusCode.Should().Be(HttpStatusCode.OK);
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", (await res.Content.ReadFromJsonAsync<TokenResultDto>())!.AccessToken);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", (await res.Content.ReadFromJsonAsync<AuthResponseDto>())!.AccessToken);
         return client;
     }
 
