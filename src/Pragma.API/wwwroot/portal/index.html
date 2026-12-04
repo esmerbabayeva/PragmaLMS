@@ -4075,9 +4075,9 @@
                         <div class="w-12 h-12 mx-auto rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-100 dark:border-indigo-900/60 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
                             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                         </div>
-                        <p class="text-sm font-semibold text-neutral-800 dark:text-neutral-200" x-text="canStartNowGroup() ? t('groups_empty_teacher') : t('groups_empty_student')"></p>
-                        <p x-show="!canStartNowGroup()" class="text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed" x-text="t('groups_empty_student_hint')"></p>
-                        <div x-show="!canStartNowGroup()" class="pt-2 flex flex-wrap items-center justify-center gap-2.5">
+                        <p class="text-sm font-semibold text-neutral-800 dark:text-neutral-200" x-text="instructorPendingApproval ? t('err_instructor_pending_groups') : (isGroupHostRole() ? t('groups_empty_teacher') : t('groups_empty_student'))"></p>
+                        <p x-show="!isGroupHostRole()" class="text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed" x-text="t('groups_empty_student_hint')"></p>
+                        <div x-show="!isGroupHostRole()" class="pt-2 flex flex-wrap items-center justify-center gap-2.5">
                             <button type="button" @click="guardNavigation(() => { activeView = 'dashboard'; history.replaceState(null, '', '#dashboard'); })"
                                     class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition cursor-pointer"
                                     x-text="t('groups_empty_btn_courses')">Mənim Dərslərim</button>
@@ -5942,6 +5942,10 @@
         const proactiveRefresh = { timer: null };
         const PROBLEM_CODE_KEYS = {
             InstructorPendingApproval: 'err_instructor_pending_approval',
+            'LiveSession.NotCohortHost': 'err_live_not_cohort_host',
+            'LiveSession.AdminCannotManage': 'err_live_admin_cannot_manage',
+            'LiveSession.AdminCannotJoin': 'err_live_admin_cannot_join',
+            'Group.AccessDenied': 'err_group_access_denied',
             'QuizAssignment.NotAssigned': 'err_quiz_not_assigned',
             'QuizAssignment.Inactive': 'err_quiz_assignment_inactive',
             'QuizAssignment.NotStarted': 'err_quiz_assignment_not_started',

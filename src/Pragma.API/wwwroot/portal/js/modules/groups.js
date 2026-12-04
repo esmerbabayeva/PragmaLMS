@@ -29,7 +29,7 @@ window.PragmaGroups = function () {
             return ctx.t('err_already_live');
         }
         if (res && res.status === 403) {
-            return ctx.extractProblemMessage(err, ctx.t('group_not_found'));
+            return ctx.problemCodeMessage(err) || ctx.t('err_group_access_denied');
         }
         return ctx.extractProblemMessage(err, ctx.t('lbl_generic_error'));
     }
@@ -90,9 +90,11 @@ window.PragmaGroups = function () {
                 const res = await this.apiFetch('/api/groups/' + encodeURIComponent(id));
                 if (!res.ok) {
                     const err = await res.json().catch(() => ({}));
-                    const msg = res.status === 403 || res.status === 404
+                    const msg = res.status === 404
                         ? this.t('group_not_found')
-                        : resolveLiveError(this, res, err);
+                        : res.status === 403
+                            ? (this.problemCodeMessage(err) || this.t('err_group_access_denied'))
+                            : resolveLiveError(this, res, err);
                     this.groupError = msg;
                     this.group = null;
                     this.showToast(msg, 'error');
@@ -181,12 +183,16 @@ window.PragmaGroups = function () {
             return (words[0][0] + words[1][0]).toUpperCase();
         },
 
+        isGroupHostRole() {
+            return Boolean(this.isTeacher || this.isInstructor);
+        },
+
         canStartNowGroup() {
-            return Boolean(this.isTeacher || this.isInstructor || this.isAdmin);
+            return Boolean(this.group && this.group.canHost);
         },
 
         canManageGroupSessions() {
-            return Boolean(this.isTeacher || this.isAdmin);
+            return this.canStartNowGroup();
         },
 
         canJoinGroupCall() {
