@@ -46,7 +46,7 @@ public class AnnouncementsController : BaseApiController
     /// Yeni elan paylaşımı (Admin qlobal və ya qrup elanı, Teacher yalnız öz qrupunun elanını yarada bilər).
     /// </summary>
     [HttpPost]
-    [Authorize(Roles = "Admin,Teacher,Instructor")]
+    [Authorize(Policy = AuthorizationPolicies.CanPostAnnouncements)]
     [ProducesResponseType(typeof(AnnouncementDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]

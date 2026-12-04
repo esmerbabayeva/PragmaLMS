@@ -5,6 +5,7 @@ using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Pragma.Application.Contracts;
+using Pragma.Application.DTOs.Announcements;
 using Pragma.Application.DTOs.Auth;
 using Pragma.Application.DTOs.Groups;
 using Pragma.Application.DTOs.LiveSession;
@@ -168,5 +169,17 @@ public class InstructorGroupAccessIntegrationTests : IClassFixture<CustomWebAppl
         var pendingCreate = await pending.PostAsJsonAsync("/api/live-sessions", Schedule(pendingCohortId));
         pendingCreate.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await pendingCreate.Content.ReadAsStringAsync()).Should().Contain("InstructorPendingApproval");
+    }
+
+    [Fact]
+    public async Task PendingInstructor_CannotPostAnnouncement()
+    {
+        var (pending, pendingId) = await RegisterInstructorAsync(approve: false);
+        var cohortId = await CreateCohortForCourseOwnedByAsync(pendingId);
+
+        var response = await pending.PostAsJsonAsync("/api/v1/announcements", new CreateAnnouncementDto("Elan", "Mətn", cohortId));
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("InstructorPendingApproval");
     }
 }

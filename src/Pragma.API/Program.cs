@@ -212,6 +212,10 @@ builder.Services.AddAuthorization(options =>
         policy.RequireRole(UserRoles.Admin, UserRoles.Instructor, UserRoles.Teacher)
               .AddRequirements(new InstructorApprovedRequirement()));
 
+    options.AddPolicy(AuthorizationPolicies.CanPostAnnouncements, policy =>
+        policy.RequireRole(UserRoles.Admin, UserRoles.Teacher, UserRoles.Instructor)
+              .AddRequirements(new InstructorApprovedRequirement()));
+
     options.AddPolicy(AuthorizationPolicies.CanViewResults, policy =>
         policy.RequireRole(UserRoles.Admin, UserRoles.Moderator, UserRoles.Instructor, UserRoles.Teacher));
 
