@@ -6173,9 +6173,19 @@
                     type: 'success',
                     timeoutId: null
                 },
+                isNetworkErrorText(text) {
+                    return typeof text === 'string' && /failed to fetch|networkerror|load failed|network request failed/i.test(text);
+                },
+
+                errorText(e) {
+                    const message = e && e.message;
+                    if (!message || this.isNetworkErrorText(message)) return this.t(message ? 'err_network' : 'lbl_generic_error');
+                    return message;
+                },
+
                 showToast(message, type = 'success') {
                     if (this.toast.timeoutId) clearTimeout(this.toast.timeoutId);
-                    this.toast.message = message;
+                    this.toast.message = this.isNetworkErrorText(message) ? this.t('err_network') : message;
                     this.toast.type = type;
                     this.toast.show = true;
                     this.toast.timeoutId = setTimeout(() => {
@@ -10576,7 +10586,9 @@
                             return err.errors[firstKey][0];
                         }
                     }
-                    return (err && (err.detail || err.message || err.title)) || fallback || 'Xəta baş verdi';
+                    const rawTitle = err && err.title;
+                    const readableTitle = rawTitle && !/^[A-Za-z]+(\.[A-Za-z]+)+$/.test(rawTitle) ? rawTitle : null;
+                    return (err && (err.detail || err.message)) || readableTitle || fallback || this.t('lbl_generic_error');
                 },
 
                 async init() {
@@ -11400,7 +11412,7 @@
 
                         this.activeView = 'courseHome';
                     } catch (e) {
-                        this.showToast(e.message || 'Xəta baş verdi', 'error');
+                        this.showToast(this.errorText(e), 'error');
                     }
                 },
 
@@ -11729,8 +11741,8 @@
                         return;
                     }
                     try {
-                        const courseRes = await fetch(`/api/courses/${courseId}`);
-                        if (!courseRes.ok) throw new Error('Kurs tapılmadı');
+                        const courseRes = await this.apiFetch(`/api/courses/${courseId}`);
+                        if (!courseRes.ok) throw new Error(this.t('err_course_not_found'));
                         this.activeCourse = await courseRes.json();
 
                         const resumeRes = await this.apiFetch(`/api/courses/${courseId}/resume`);
@@ -11755,7 +11767,7 @@
 
                         this.activeView = 'player';
                     } catch (e) {
-                        this.showToast(e.message || 'Xəta baş verdi', 'error');
+                        this.showToast(this.errorText(e), 'error');
                     }
                 },
 
@@ -12215,7 +12227,7 @@
                             this.showToast(this.extractProblemMessage(err, res.statusText), 'error');
                         }
                     } catch (e) {
-                        this.showToast('Xəta: ' + e.message, 'error');
+                        this.showToast(this.errorText(e), 'error');
                     } finally {
                         this.quizSubmitting = false;
                     }
@@ -12666,11 +12678,11 @@
                         return;
                     }
                     if (!this.newCourseForm.title.trim()) {
-                        this.showToast('Kursun başlığını daxil edin', 'error');
+                        this.showToast(this.t('instr_err_title_required'), 'error');
                         return;
                     }
                     if (!this.newCourseForm.categoryId) {
-                        this.showToast('Kateqoriya seçin', 'error');
+                        this.showToast(this.t('instr_err_category_required'), 'error');
                         return;
                     }
 
@@ -12695,7 +12707,7 @@
                         });
 
                         if (res.ok) {
-                            this.showToast('Kurs uğurla yaradıldı!', 'success');
+                            this.showToast(this.t('instr_course_created'), 'success');
                             this.newCourseForm.title = '';
                             this.newCourseForm.shortDescription = '';
                             this.newCourseForm.description = '';
@@ -12703,10 +12715,10 @@
                             await this.loadInstructorData();
                         } else {
                             const err = await res.json().catch(() => ({}));
-                            this.showToast('Kurs yaradıla bilmədi: ' + (err.detail || res.statusText), 'error');
+                            this.showToast(this.t('instr_course_create_failed') + this.extractProblemMessage(err, res.statusText), 'error');
                         }
                     } catch (e) {
-                        this.showToast('Xəta: ' + e.message, 'error');
+                        this.showToast(this.errorText(e), 'error');
                     }
                 },
 
@@ -12729,7 +12741,7 @@
                             this.showToast(this.extractProblemMessage(err, res.statusText), 'error');
                         }
                     } catch (e) {
-                        this.showToast('Xəta: ' + e.message, 'error');
+                        this.showToast(this.errorText(e), 'error');
                     }
                 },
 
@@ -12744,10 +12756,10 @@
                             this.showToast('Kurs silindi.', 'success');
                         } else {
                             const err = await res.json().catch(() => ({}));
-                            this.showToast('Kurs silinə bilmədi: ' + (err.detail || res.statusText), 'error');
+                            this.showToast(this.t('instr_course_delete_failed') + this.extractProblemMessage(err, res.statusText), 'error');
                         }
                     } catch (e) {
-                        this.showToast('Xəta: ' + e.message, 'error');
+                        this.showToast(this.errorText(e), 'error');
                     }
                 },
 
@@ -12794,10 +12806,10 @@
                             this.enrollStudentForm.studentEmail = '';
                         } else {
                             const err = await res.json().catch(() => ({}));
-                            this.showToast('Qeydiyyat xətası: ' + (err.detail || res.statusText), 'error');
+                            this.showToast(this.t('instr_enroll_failed') + this.extractProblemMessage(err, res.statusText), 'error');
                         }
                     } catch (e) {
-                        this.showToast('Xəta: ' + e.message, 'error');
+                        this.showToast(this.errorText(e), 'error');
                     }
                 },
 
