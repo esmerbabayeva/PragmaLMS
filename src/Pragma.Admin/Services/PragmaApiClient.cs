@@ -417,7 +417,7 @@ public class PragmaApiClient : IPragmaApiClient
     public async Task<(bool Success, string? ErrorMessage)> FinalizeCohortAsync(Guid cohortId, CancellationToken ct = default)
     {
         AttachBearerToken();
-        var response = await _httpClient.PostAsync($"cohorts/{cohortId}/finalize", null, ct);
+        var response = await _httpClient.PostAsync($"cohorts/{cohortId}/finish", null, ct);
         return await ToOutcomeAsync(response, "Kohort bitirilə bilmədi.", ct);
     }
 

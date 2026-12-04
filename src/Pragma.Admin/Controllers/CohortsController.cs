@@ -311,7 +311,7 @@ public class CohortsController : Controller
         var (ok, error) = await _apiClient.FinalizeCohortAsync(id);
         if (TempData != null)
         {
-            if (ok) TempData["Success"] = "Kohort bitirildi, ballar rəsmiləşdi.";
+            if (ok) TempData["Success"] = "Kohort bitirildi, ballar rəsmiləşdi, uyğun tələbələrə sertifikat verildi.";
             else TempData["Error"] = error ?? "Kohort bitirilə bilmədi.";
         }
 
