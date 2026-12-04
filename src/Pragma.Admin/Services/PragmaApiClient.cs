@@ -60,7 +60,10 @@ public class PragmaApiClient : IPragmaApiClient
             using var response = await _httpClient.PostAsync("auth/login", content, ct);
             var json = await response.Content.ReadAsStringAsync(ct);
             if (response.IsSuccessStatusCode)
-                return new ApiLoginOutcome(JsonSerializer.Deserialize<AuthResponseDto>(json, JsonOptions), (int)response.StatusCode);
+                return new ApiLoginOutcome(
+                    JsonSerializer.Deserialize<AuthResponseDto>(json, JsonOptions),
+                    (int)response.StatusCode,
+                    RefreshToken: RefreshTokenCookie.Read(response));
 
             return ParseLoginProblem((int)response.StatusCode, json);
         }
@@ -757,18 +760,19 @@ public class PragmaApiClient : IPragmaApiClient
             return new AdminChangePasswordResponse(false, ErrorMessage: err);
         }
 
+        var rotated = new AdminChangePasswordResponse(true, RefreshToken: RefreshTokenCookie.Read(response));
         var json = await response.Content.ReadAsStringAsync(ct);
         if (string.IsNullOrWhiteSpace(json))
-            return new AdminChangePasswordResponse(true);
+            return rotated;
 
         try
         {
             var parsed = JsonSerializer.Deserialize<AdminChangePasswordResponse>(json, JsonOptions);
-            return parsed != null ? parsed with { Success = true } : new AdminChangePasswordResponse(true);
+            return parsed != null ? parsed with { Success = true, RefreshToken = rotated.RefreshToken } : rotated;
         }
         catch
         {
-            return new AdminChangePasswordResponse(true);
+            return rotated;
         }
     }
 

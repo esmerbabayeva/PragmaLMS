@@ -8,7 +8,8 @@ public sealed record ApiLoginOutcome(
     string? ErrorCode = null,
     string? Message = null,
     int? RetryAfterSeconds = null,
-    int? RemainingAttempts = null)
+    int? RemainingAttempts = null,
+    string? RefreshToken = null)
 {
     public bool IsSuccess => Auth != null;
     public bool IsLockedOut => StatusCode == 429 && RetryAfterSeconds > 0;

@@ -47,7 +47,9 @@ builder.Services.AddHttpClient<IPragmaApiClient, PragmaApiClient>(client =>
 {
     client.BaseAddress = new Uri(apiBaseUrl);
     client.Timeout = TimeSpan.FromSeconds(30);
-}).AddHttpMessageHandler<AdminApiAuthHandler>();
+})
+.ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseCookies = false })
+.AddHttpMessageHandler<AdminApiAuthHandler>();
 
 var app = builder.Build();
 

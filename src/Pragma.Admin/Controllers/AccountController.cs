@@ -59,7 +59,7 @@ public class AccountController : Controller
             new(ClaimTypes.Name, authResult.User.FullName),
             new(ClaimTypes.Email, authResult.User.Email),
             new("AccessToken", authResult.AccessToken),
-            new("RefreshToken", authResult.RefreshToken ?? string.Empty)
+            new("RefreshToken", outcome.RefreshToken ?? string.Empty)
         };
 
         foreach (var role in authResult.User.Roles)
