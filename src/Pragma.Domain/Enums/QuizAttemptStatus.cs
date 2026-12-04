@@ -7,5 +7,6 @@ public enum QuizAttemptStatus
 {
     InProgress = 1,
     Completed = 2,
-    TimedOut = 3
+    TimedOut = 3,
+    PendingReview = 4
 }

@@ -10,6 +10,9 @@
         <p class="text-muted small mb-0">Pragma LMS platformasının əsas statistikası və son fəaliyyətlər.</p>
     </div>
     <div class="d-flex gap-2">
+        <a asp-action="ExportExcel" class="btn btn-outline-success btn-sm rounded-pill px-3">
+            <i class="fa-solid fa-file-excel me-1"></i> Sistem Hesabatı (.xlsx)
+        </a>
         <a asp-controller="Categories" asp-action="Index" class="btn btn-outline-primary btn-sm rounded-pill px-3">
             <i class="fa-solid fa-plus me-1"></i> Yeni Kateqoriya
         </a>
@@ -20,38 +23,38 @@
 </div>
 
 <!-- 1. STATİSTİKA KARTLARI -->
-<div class="row g-3 mb-4">
+<div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xl-5 g-3 mb-4">
     <!-- Ümumi Kurslar -->
-    <div class="col-12 col-sm-6 col-xl-3">
-        <div class="card p-3 h-100">
+    <div class="col">
+        <a asp-controller="Courses" asp-action="Index" class="card p-3 h-100 text-decoration-none text-reset d-block shadow-sm">
             <div class="d-flex align-items-center justify-content-between mb-2">
-                <span class="text-muted small fw-semibold text-uppercase">Ümumi Kurslar</span>
+                <span class="text-muted small fw-semibold text-uppercase">Bütün Kurslar</span>
                 <div class="bg-primary bg-opacity-10 text-primary rounded-3 p-2 d-flex align-items-center justify-content-center" style="width: 36px; height: 36px;">
                     <i class="fa-solid fa-book"></i>
                 </div>
             </div>
             <h3 class="fw-bold mb-1">@Model.TotalCourses</h3>
-            <small class="text-muted" style="font-size: 11px;">Bazada mövcud olan kurslar</small>
-        </div>
+            <small class="text-muted" style="font-size: 11px;">Kurslar siyahısına keç <i class="fa-solid fa-arrow-right ms-1"></i></small>
+        </a>
     </div>
 
     <!-- Dərc Edilmiş Kurslar -->
-    <div class="col-12 col-sm-6 col-xl-3">
-        <div class="card p-3 h-100">
+    <div class="col">
+        <a asp-controller="Courses" asp-action="Index" class="card p-3 h-100 text-decoration-none text-reset d-block shadow-sm">
             <div class="d-flex align-items-center justify-content-between mb-2">
-                <span class="text-muted small fw-semibold text-uppercase">Aktiv Kurslar</span>
+                <span class="text-muted small fw-semibold text-uppercase">Dərc Edilmiş</span>
                 <div class="bg-success bg-opacity-10 text-success rounded-3 p-2 d-flex align-items-center justify-content-center" style="width: 36px; height: 36px;">
                     <i class="fa-solid fa-circle-check"></i>
                 </div>
             </div>
             <h3 class="fw-bold mb-1 text-success">@Model.PublishedCourses</h3>
             <small class="text-muted" style="font-size: 11px;">Tələbələr üçün açıq (Published)</small>
-        </div>
+        </a>
     </div>
 
     <!-- Kateqoriyalar -->
-    <div class="col-12 col-sm-6 col-xl-3">
-        <div class="card p-3 h-100">
+    <div class="col">
+        <a asp-controller="Categories" asp-action="Index" class="card p-3 h-100 text-decoration-none text-reset d-block shadow-sm">
             <div class="d-flex align-items-center justify-content-between mb-2">
                 <span class="text-muted small fw-semibold text-uppercase">Kateqoriyalar</span>
                 <div class="bg-warning bg-opacity-10 text-warning rounded-3 p-2 d-flex align-items-center justify-content-center" style="width: 36px; height: 36px;">
@@ -59,22 +62,36 @@
                 </div>
             </div>
             <h3 class="fw-bold mb-1">@Model.TotalCategories</h3>
-            <small class="text-muted" style="font-size: 11px;">İxtisaslaşmış tədris sahələri</small>
-        </div>
+            <small class="text-muted" style="font-size: 11px;">Kateqoriyalara keç <i class="fa-solid fa-arrow-right ms-1"></i></small>
+        </a>
     </div>
 
-    <!-- Lider Tələbələr -->
-    <div class="col-12 col-sm-6 col-xl-3">
-        <div class="card p-3 h-100">
+    <!-- Qeydiyyatlı Tələbələr -->
+    <div class="col">
+        <a asp-controller="Users" asp-action="Index" asp-route-role="Student" class="card p-3 h-100 text-decoration-none text-reset d-block shadow-sm">
             <div class="d-flex align-items-center justify-content-between mb-2">
-                <span class="text-muted small fw-semibold text-uppercase">Lider Tələbələr</span>
-                <div class="bg-danger bg-opacity-10 text-danger rounded-3 p-2 d-flex align-items-center justify-content-center" style="width: 36px; height: 36px;">
-                    <i class="fa-solid fa-fire text-danger"></i>
+                <span class="text-muted small fw-semibold text-uppercase">Qeydiyyatlı Tələbələr</span>
+                <div class="bg-info bg-opacity-10 text-info rounded-3 p-2 d-flex align-items-center justify-content-center" style="width: 36px; height: 36px;">
+                    <i class="fa-solid fa-user-graduate"></i>
                 </div>
             </div>
-            <h3 class="fw-bold mb-1">@Model.TopStudents.Count</h3>
-            <small class="text-muted" style="font-size: 11px;">Streak və XP üzrə liderlər</small>
-        </div>
+            <h3 class="fw-bold mb-1 text-info">@Model.TotalStudents</h3>
+            <small class="text-muted" style="font-size: 11px;">Tələbə siyahısına keç <i class="fa-solid fa-arrow-right ms-1"></i></small>
+        </a>
+    </div>
+
+    <!-- Müəllimlər -->
+    <div class="col">
+        <a asp-controller="Users" asp-action="Index" asp-route-role="Teacher" class="card p-3 h-100 text-decoration-none text-reset d-block shadow-sm">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="text-muted small fw-semibold text-uppercase">Müəllimlər</span>
+                <div class="bg-secondary bg-opacity-10 text-secondary rounded-3 p-2 d-flex align-items-center justify-content-center" style="width: 36px; height: 36px;">
+                    <i class="fa-solid fa-chalkboard-user"></i>
+                </div>
+            </div>
+            <h3 class="fw-bold mb-1">@(Model.TotalTeachers + Model.TotalInstructors)</h3>
+            <small class="text-muted" style="font-size: 11px;">@Model.TotalTeachers Teacher · @Model.TotalInstructors Instructor</small>
+        </a>
     </div>
 </div>
 

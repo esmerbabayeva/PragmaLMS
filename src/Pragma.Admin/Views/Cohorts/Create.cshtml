@@ -1,0 +1,157 @@
+@model Pragma.Admin.Models.CreateCohortViewModel
+@using Pragma.Application.Common
+@using Pragma.Application.DTOs.Courses
+@using Pragma.Application.DTOs.Admin
+@{
+    ViewData["Title"] = "Yeni Kohort Yarat";
+    var courses = ViewBag.Courses as IReadOnlyCollection<CourseSummaryDto> ?? [];
+    var teachers = ViewBag.Teachers as IReadOnlyCollection<AdminUserListItemDto> ?? [];
+}
+
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <div>
+        <h4 class="fw-bold mb-1">Yeni Tədris Kohortu Yarat 🎓</h4>
+        <p class="text-muted small mb-0">Qrup tədrisi üçün kurs, müəllim, cədvəl parametrləri və akademik çəkiləri müəyyən edin.</p>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-arrow-left me-1"></i> Geri Qayıt
+    </a>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-12 col-lg-8">
+        <div class="card p-4 shadow-sm border-0">
+            <form asp-action="Create" method="post" id="createCohortForm">
+                @Html.AntiForgeryToken()
+
+                <div asp-validation-summary="All" class="alert alert-danger rounded-3 small"></div>
+
+                <!-- 1. Əsas Məlumatlar -->
+                <h6 class="fw-bold text-uppercase font-monospace text-secondary mb-3" style="font-size: 11px;">1. Əsas Parametrlər</h6>
+                <div class="row g-3 mb-4">
+                    <div class="col-12">
+                        <label asp-for="Name" class="form-label small fw-semibold">Kohortun Adı *</label>
+                        <input asp-for="Name" class="form-control rounded-3" placeholder="məs: FS-2026-Backend-01" required />
+                        <span asp-validation-for="Name" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-12 col-md-6">
+                        <label asp-for="CourseId" class="form-label small fw-semibold">Tədris Kursu *</label>
+                        <select asp-for="CourseId" class="form-select rounded-3" required>
+                            <option value="">Kurs seçin...</option>
+                            @foreach (var c in courses)
+                            {
+                                <option value="@c.Id">@c.Title</option>
+                            }
+                        </select>
+                        <span asp-validation-for="CourseId" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-12 col-md-6">
+                        <label asp-for="TeacherId" class="form-label small fw-semibold">Təhkim Olunmuş Müəllim *</label>
+                        <select asp-for="TeacherId" class="form-select rounded-3" required>
+                            <option value="">Müəllim seçin...</option>
+                            @foreach (var t in teachers)
+                            {
+                                <option value="@t.Id">@t.FullName (@t.Email)</option>
+                            }
+                        </select>
+                        <span asp-validation-for="TeacherId" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-12 col-md-6">
+                        <label asp-for="StartDate" class="form-label small fw-semibold">Başlama Tarixi *</label>
+                        <input asp-for="StartDate" type="date" class="form-control rounded-3" required />
+                        <span asp-validation-for="StartDate" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-12 col-md-6">
+                        <label asp-for="EndDate" class="form-label small fw-semibold">Bitmə Tarixi</label>
+                        <input asp-for="EndDate" type="date" class="form-control rounded-3" />
+                        <span asp-validation-for="EndDate" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <!-- 2. Davamiyyət Qaydaları -->
+                <h6 class="fw-bold text-uppercase font-monospace text-secondary mb-3" style="font-size: 11px;">2. Davamiyyət Limitləri</h6>
+                <div class="row g-3 mb-4">
+                    <div class="col-12 col-md-6">
+                        <label asp-for="MaxAbsenceLimit" class="form-label small fw-semibold">Maksimum Qayıb Limiti</label>
+                        <input asp-for="MaxAbsenceLimit" type="number" min="1" max="30" class="form-control rounded-3" />
+                        <span class="text-muted" style="font-size: 11px;">Default: 6 qayıb. Limit aşıldıqda tələbə avtomatik Dropped olur.</span>
+                        <span asp-validation-for="MaxAbsenceLimit" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-12 col-md-6">
+                        <label asp-for="LateToAbsenceRatio" class="form-label small fw-semibold">Gecikmə / Qayıb Nisbəti</label>
+                        <input asp-for="LateToAbsenceRatio" type="number" min="1" max="10" class="form-control rounded-3" />
+                        <span class="text-muted" style="font-size: 11px;">Default: 3 gecikmə = 1 qayıb.</span>
+                        <span asp-validation-for="LateToAbsenceRatio" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <!-- 3. Akademik Qiymətləndirmə Çəkiləri -->
+                <h6 class="fw-bold text-uppercase font-monospace text-secondary mb-3" style="font-size: 11px;">3. Qiymətləndirmə Çəkiləri (Cəmi 100% Olmalıdır)</h6>
+                <div class="card bg-light p-3 border-0 rounded-3 mb-4">
+                    <div class="row g-3 align-items-center">
+                        <div class="col-12 col-md-4">
+                            <label asp-for="QuizWeight" class="form-label small fw-semibold">Quizlər Ortalaması (%)</label>
+                            <input asp-for="QuizWeight" id="qw" type="number" step="1" min="0" max="100" class="form-control rounded-3 weight-input" />
+                            <span asp-validation-for="QuizWeight" class="text-danger small"></span>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label asp-for="MiniProjectWeight" class="form-label small fw-semibold">Mini Layihə (%)</label>
+                            <input asp-for="MiniProjectWeight" id="mw" type="number" step="1" min="0" max="100" class="form-control rounded-3 weight-input" />
+                            <span asp-validation-for="MiniProjectWeight" class="text-danger small"></span>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label asp-for="FinalWeight" class="form-label small fw-semibold">Final Layihə (%)</label>
+                            <input asp-for="FinalWeight" id="fw" type="number" step="1" min="0" max="100" class="form-control rounded-3 weight-input" />
+                            <span asp-validation-for="FinalWeight" class="text-danger small"></span>
+                        </div>
+                    </div>
+                    <div class="mt-2 d-flex align-items-center justify-content-between">
+                        <span class="small fw-semibold">Çəkilərin Cəmi:</span>
+                        <span id="weightTotalBadge" class="badge bg-success font-monospace fs-6 px-3 py-1">100%</span>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2">
+                    <a asp-action="Index" class="btn btn-outline-secondary rounded-pill px-4">Ləğv et</a>
+                    <button type="submit" id="submitBtn" class="btn btn-primary rounded-pill px-4">
+                        <i class="fa-solid fa-check me-1"></i> Kohortu Yadda Saxla
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        function updateWeightTotal() {
+            const qw = parseFloat(document.getElementById('qw').value) || 0;
+            const mw = parseFloat(document.getElementById('mw').value) || 0;
+            const fw = parseFloat(document.getElementById('fw').value) || 0;
+            const total = qw + mw + fw;
+
+            const badge = document.getElementById('weightTotalBadge');
+            const btn = document.getElementById('submitBtn');
+
+            badge.textContent = total + '%';
+            if (total === 100) {
+                badge.className = 'badge bg-success font-monospace fs-6 px-3 py-1';
+                btn.disabled = false;
+            } else {
+                badge.className = 'badge bg-danger font-monospace fs-6 px-3 py-1';
+                btn.disabled = true;
+            }
+        }
+
+        document.querySelectorAll('.weight-input').forEach(input => {
+            input.addEventListener('input', updateWeightTotal);
+        });
+        updateWeightTotal();
+    </script>
+}

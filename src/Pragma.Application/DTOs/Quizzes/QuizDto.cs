@@ -20,7 +20,10 @@ public record QuestionDetailDto(
     int Points,
     int OrderIndex,
     string? Explanation,
-    IReadOnlyCollection<AnswerOptionDetailDto> Options
+    IReadOnlyCollection<AnswerOptionDetailDto> Options,
+    QuestionType Type = QuestionType.SingleChoice,
+    string? SampleAnswer = null,
+    string? Rubric = null
 );
 
 public record AnswerOptionDetailDto(
@@ -35,7 +38,8 @@ public record CreateQuizDto(
     int PassingScorePercentage,
     int? TimeLimitMinutes,
     int MaxAttempts,
-    IReadOnlyCollection<CreateQuestionDto> Questions
+    IReadOnlyCollection<CreateQuestionDto> Questions,
+    Guid? LessonId = null
 );
 
 public record CreateQuestionDto(
@@ -43,12 +47,24 @@ public record CreateQuestionDto(
     int Points,
     int OrderIndex,
     string? Explanation,
-    IReadOnlyCollection<CreateAnswerOptionDto> Options
+    IReadOnlyCollection<CreateAnswerOptionDto> Options,
+    QuestionType? Type = null,
+    string? SampleAnswer = null,
+    string? Rubric = null
 );
 
 public record CreateAnswerOptionDto(
     string Text,
     bool IsCorrect
+);
+
+public record UpdateQuizDto(
+    string Title,
+    string? Description,
+    int PassingScorePercentage,
+    int? TimeLimitMinutes,
+    int MaxAttempts,
+    IReadOnlyCollection<CreateQuestionDto> Questions
 );
 
 // 2. Tələbə üçün İmtahan DTO-su (TƏHLÜKƏSİZLİK: IsCorrect YOXDUR!)
@@ -69,7 +85,9 @@ public record QuestionTakingDto(
     string Text,
     int Points,
     int OrderIndex,
-    IReadOnlyCollection<AnswerOptionTakingDto> Options
+    IReadOnlyCollection<AnswerOptionTakingDto> Options,
+    bool IsMultipleChoice = false,
+    QuestionType Type = QuestionType.SingleChoice
 );
 
 public record AnswerOptionTakingDto(
@@ -80,7 +98,9 @@ public record AnswerOptionTakingDto(
 // 3. İmtahanı təhvil vermək və Nəticə DTO-ları
 public record SubmitQuizAnswerDto(
     Guid QuestionId,
-    Guid? SelectedOptionId
+    Guid? SelectedOptionId,
+    IReadOnlyCollection<Guid>? SelectedOptionIds = null,
+    string? TextAnswer = null
 );
 
 public record SubmitQuizRequestDto(
@@ -108,7 +128,11 @@ public record QuestionReviewDto(
     Guid? SelectedOptionId,
     Guid? CorrectOptionId,
     bool IsCorrect,
-    string? Explanation
+    string? Explanation,
+    string? TextAnswer = null,
+    int? AwardedPoints = null,
+    string? ReviewerComment = null,
+    bool IsPendingReview = false
 );
 
 public record QuizAttemptSummaryDto(
@@ -116,5 +140,6 @@ public record QuizAttemptSummaryDto(
     int AttemptNumber,
     double ScorePercentage,
     bool IsPassed,
-    DateTime CompletedAtUtc
+    DateTime CompletedAtUtc,
+    QuizAttemptStatus Status = QuizAttemptStatus.Completed
 );

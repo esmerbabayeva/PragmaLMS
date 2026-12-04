@@ -14,7 +14,8 @@ public record UserGamificationStatsDto(
     int TotalXp,
     int TotalCompletedLessons,
     int TotalPassedQuizzes,
-    List<UserBadgeDto> Badges
+    List<UserBadgeDto> Badges,
+    int TodayLearnedMinutes = 0
 );
 
 public record LeaderboardEntryDto(
@@ -23,5 +24,6 @@ public record LeaderboardEntryDto(
     string FullName,
     int CurrentStreak,
     int TotalXp,
-    int BadgesCount
+    int BadgesCount,
+    string? AvatarUrl = null
 );

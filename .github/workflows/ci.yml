@@ -1,0 +1,148 @@
+name: Pragma LMS - Continuous Integration (CI)
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+      - 'feature/**'
+      - 'fix/**'
+  pull_request:
+    branches:
+      - main
+      - develop
+
+env:
+  DOTNET_VERSION: '10.0.x'
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+
+jobs:
+  build-and-test:
+    name: Build & Test (.NET 10)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up .NET ${{ env.DOTNET_VERSION }} SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Cache NuGet Packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
+      - name: Secret Security Scan
+        run: |
+          echo "=================================================="
+          echo "Executing Comprehensive Secret Security Scan..."
+          echo "=================================================="
+          
+          # 1. Verify .env is never tracked in git
+          if git ls-files --error-unmatch .env 2>/dev/null; then
+            echo "ERROR: .env file is tracked by git!"
+            exit 1
+          fi
+
+          # 2. Verify no private keys are committed
+          if grep -rn --exclude-dir={.git,bin,obj,node_modules} "BEGIN [A-Z ]*PRIVATE KEY" .; then
+            echo "ERROR: Private key pattern detected in repository!"
+            exit 1
+          fi
+
+          # 3. Verify no hardcoded non-empty JWT SecretKey in appsettings*.json
+          if grep -rn --include="appsettings*.json" --exclude-dir={bin,obj} -E '"SecretKey"\s*:\s*"[^"]{8,}"' . | grep -v "CHANGE_ME"; then
+            echo "ERROR: Hardcoded non-empty Jwt:SecretKey found in appsettings!"
+            exit 1
+          fi
+
+          # 4. Verify no plain SQL Server SA passwords in appsettings*.json
+          if grep -rn --include="appsettings*.json" --exclude-dir={bin,obj} -i -E 'Password\s*=\s*[^;"]{4,}' . | grep -v "CHANGE_ME"; then
+            echo "ERROR: Hardcoded password found in appsettings connection string!"
+            exit 1
+          fi
+
+          # 5. Verify docker-compose.yml does not hardcode passwords without env vars or CHANGE_ME
+          if grep -n -i -E '(MSSQL_SA_PASSWORD|Password)\s*=\s*[^$\s{C]' docker-compose.yml; then
+            echo "ERROR: Hardcoded password found in docker-compose.yml!"
+            exit 1
+          fi
+
+          # 6. Verify Dockerfiles do not embed secret ENV credentials
+          if grep -rn -i -E 'ENV\s+.*(PASSWORD|SECRET|KEY)\s*=\s*[^C$]' src/Pragma.*/Dockerfile; then
+            echo "ERROR: Hardcoded secret ENV variable detected in Dockerfile!"
+            exit 1
+          fi
+
+          # 7. Verify all *.md, docs, Postman, src, tests, *.http, *.html, *.json, *.yml, *.ps1 contain no hardcoded JWT tokens, API keys, or legacy demo passwords
+          if grep -rn --include="*.md" --include="*.json" --include="*.cs" --include="*.http" --include="*.html" --include="*.yml" --include="*.yaml" --include="*.ps1" --exclude-dir={.git,bin,obj,node_modules,TestResults,build_out,test_out} --exclude="openapi-v1.json" -E 'Bearer\s+ey[A-Za-z0-9_-]{20,}' .; then
+            echo "ERROR: Hardcoded JWT Bearer token detected!"
+            exit 1
+          fi
+
+          if grep -rn --include="*.md" --include="*.json" --include="*.cs" --include="*.http" --include="*.html" --include="*.yml" --include="*.yaml" --include="*.ps1" --exclude-dir={.git,bin,obj,node_modules,TestResults,build_out,test_out} --exclude="openapi-v1.json" -E 'AIza[0-9A-Za-z-_]{35}' .; then
+            echo "ERROR: Hardcoded Google API Key detected!"
+            exit 1
+          fi
+
+          LEGACY_ADMIN="Pragma""Admin"
+          LEGACY_DEFAULT="Password""123"
+          if grep -rn --include="*.md" --include="*.json" --include="*.cs" --include="*.http" --include="*.html" --include="*.yml" --include="*.yaml" --include="*.ps1" --exclude-dir={.git,bin,obj,node_modules,TestResults,build_out,test_out} --exclude="openapi-v1.json" -i -E "${LEGACY_ADMIN}|${LEGACY_DEFAULT}" . | grep -v "CHANGE_ME_"; then
+            echo "ERROR: Hardcoded legacy demo password pattern detected!"
+            exit 1
+          fi
+
+          echo "Secret Security Scan PASSED: 0 secrets detected across docs, code, tests, appsettings, docker, scripts, and portal."
+
+      - name: Restore NuGet Dependencies
+        run: dotnet restore PragmaLMS.slnx
+
+      - name: Build Solution (Release)
+        run: dotnet build PragmaLMS.slnx --no-restore --configuration Release
+
+      - name: Run Unit Tests
+        run: dotnet test tests/Pragma.UnitTests/Pragma.UnitTests.csproj --no-build --configuration Release --verbosity normal --logger "trx;LogFileName=unit-tests.trx"
+
+      - name: Run Integration Tests
+        run: dotnet test tests/Pragma.IntegrationTests/Pragma.IntegrationTests.csproj --no-build --configuration Release --verbosity normal --logger "trx;LogFileName=integration-tests.trx"
+
+      - name: Upload Test Results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: '**/TestResults/*.trx'
+          retention-days: 7
+
+  docker-validate:
+    name: Docker Configuration & Image Validation
+    runs-on: ubuntu-latest
+    needs: build-and-test
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Prepare CI Environment for Docker Validation
+        run: cp .env.example .env
+
+      - name: Validate Docker Compose Configuration
+        run: docker compose config
+
+      - name: Clean Temporary Environment
+        run: rm -f .env
+
+      - name: Build Pragma.API Docker Image
+        run: docker build -f src/Pragma.API/Dockerfile -t pragma-api:ci .
+
+      - name: Build Pragma.Admin Docker Image
+        run: docker build -f src/Pragma.Admin/Dockerfile -t pragma-admin:ci .

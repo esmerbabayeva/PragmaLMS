@@ -1,9 +1,12 @@
+using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 using Pragma.Application.Common;
 using Pragma.Application.Contracts;
@@ -17,36 +20,51 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructureServices(
         this IServiceCollection services,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        IHostEnvironment? environment = null)
     {
         // 1. Verilənlər Bazası konfiqurasiyası
-        var connectionString = configuration.GetConnectionString("DefaultConnection") 
-            ?? "Server=(localdb)\\mssqllocaldb;Database=PragmaLMS_Db;Trusted_Connection=True;MultipleActiveResultSets=true";
+        if (configuration.GetValue<bool>("UseInMemoryDatabase"))
+        {
+            services.AddDbContext<AppDbContext>(options =>
+                options.UseInMemoryDatabase(configuration["InMemoryDbName"] ?? "PragmaLMS_TestDb"));
+        }
+        else
+        {
+            var connectionString = configuration.GetConnectionString("DefaultConnection") 
+                ?? "Server=(localdb)\\mssqllocaldb;Database=PragmaLMS_Db;Trusted_Connection=True;MultipleActiveResultSets=true";
 
-        services.AddDbContext<AppDbContext>(options =>
-            options.UseSqlServer(connectionString, sqlOptions =>
-            {
-                sqlOptions.MigrationsAssembly(typeof(AppDbContext).Assembly.FullName);
-                sqlOptions.EnableRetryOnFailure(maxRetryCount: 3, maxRetryDelay: TimeSpan.FromSeconds(5), errorNumbersToAdd: null);
-            }));
+            services.AddDbContext<AppDbContext>(options =>
+                options.UseSqlServer(connectionString, sqlOptions =>
+                {
+                    sqlOptions.MigrationsAssembly(typeof(AppDbContext).Assembly.FullName);
+                    sqlOptions.EnableRetryOnFailure(maxRetryCount: 3, maxRetryDelay: TimeSpan.FromSeconds(5), errorNumbersToAdd: null);
+                }));
+        }
 
         services.AddScoped<IAppDbContext>(provider => provider.GetRequiredService<AppDbContext>());
 
-        // 2. ASP.NET Identity (Guid əsaslı)
+        // 2. ASP.NET Identity (Guid əsaslı) - Vahid PasswordPolicy siyasəti
         services.AddIdentity<ApplicationUser, ApplicationRole>(options =>
         {
-            options.Password.RequireDigit = false;
-            options.Password.RequireLowercase = false;
-            options.Password.RequireUppercase = false;
-            options.Password.RequireNonAlphanumeric = false;
-            options.Password.RequiredLength = 6;
+            options.Password.RequireDigit = PasswordPolicy.RequireDigit;
+            options.Password.RequireLowercase = PasswordPolicy.RequireLowercase;
+            options.Password.RequireUppercase = PasswordPolicy.RequireUppercase;
+            options.Password.RequireNonAlphanumeric = PasswordPolicy.RequireNonAlphanumeric;
+            options.Password.RequiredLength = PasswordPolicy.RequiredLength;
+            options.Password.RequiredUniqueChars = 1;
             options.User.RequireUniqueEmail = true;
         })
         .AddEntityFrameworkStores<AppDbContext>()
         .AddDefaultTokenProviders();
 
+        services.AddOptions<IdentityOptions>().Configure<IConfiguration>((options, config) =>
+            LockoutSettings.Apply(options.Lockout, config.GetSection(LockoutSettings.SectionName).Get<LockoutSettings>() ?? new LockoutSettings()));
+        services.AddScoped<PasswordAttemptGuard>();
+
         // 3. JWT Autentifikasiyası
-        var secretKey = configuration["Jwt:SecretKey"] ?? "PragmaSuperSecretKeyForDevelopmentOnly1234567890!@#$";
+        var envName = environment?.EnvironmentName ?? "Production";
+        var secretKey = JwtKeyValidator.ValidateAndGetKey(configuration["Jwt:SecretKey"], envName);
         var issuer = configuration["Jwt:Issuer"] ?? "PragmaAPI";
         var audience = configuration["Jwt:Audience"] ?? "PragmaClient";
 
@@ -70,6 +88,49 @@ public static class DependencyInjection
                 ValidateLifetime = true,
                 ClockSkew = TimeSpan.Zero
             };
+            options.Events = new JwtBearerEvents
+            {
+                OnTokenValidated = async context =>
+                {
+                    var stampClaim = context.Principal?.FindFirst("security_stamp")?.Value;
+                    var userIdStr = context.Principal?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                    if (stampClaim != null && Guid.TryParse(userIdStr, out var userId))
+                    {
+                        var db = context.HttpContext.RequestServices.GetService<AppDbContext>();
+                        if (db != null)
+                        {
+                            try
+                            {
+                                var userState = await db.Users
+                                    .AsNoTracking()
+                                    .Where(u => u.Id == userId)
+                                    .Select(u => new { u.IsActive, u.IsDeleted, u.LockoutEnd, u.SecurityStamp })
+                                    .FirstOrDefaultAsync(context.HttpContext.RequestAborted);
+
+                                var isLocked = userState?.LockoutEnd.HasValue == true && userState.LockoutEnd.Value > DateTimeOffset.UtcNow;
+                                if (userState == null || userState.IsDeleted || !userState.IsActive || isLocked ||
+                                    !string.Equals(userState.SecurityStamp ?? string.Empty, stampClaim, StringComparison.Ordinal))
+                                {
+                                    context.Fail("Token invalidated by security stamp or account status change.");
+                                }
+                            }
+                            catch (OperationCanceledException) when (context.HttpContext.RequestAborted.IsCancellationRequested)
+                            {
+                                // Request aborted by client; fail validation silently without throwing 500.
+                                context.Fail("Request aborted.");
+                            }
+                            catch (Exception ex)
+                            {
+                                var logger = context.HttpContext.RequestServices
+                                    .GetService<ILoggerFactory>()?
+                                    .CreateLogger("Pragma.Auth.JwtBearer");
+                                logger?.LogWarning(ex, "OnTokenValidated database check failed for user {UserId}.", userId);
+                                context.Fail("Token validation could not be completed.");
+                            }
+                        }
+                    }
+                }
+            };
         });
 
         // 4. HybridCache (L1 Memory + Stampede Qoruması)
@@ -79,18 +140,67 @@ public static class DependencyInjection
 
         // 5. İnfrastruktur servisləri
         services.AddHttpContextAccessor();
-        services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddScoped<IGoogleAuthService, GoogleAuthService>();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddScoped<IUserLookupService, UserLookupService>();
         services.AddScoped<IExcelExporter, ClosedXMLExcelExporter>();
         services.AddScoped<ICertificateGenerator, QuestPdfCertificateGenerator>();
+        services.AddScoped<ICertificatePublicSettings, CertificatePublicSettings>();
+        services.AddScoped<IFileStorage, LocalFileStorage>();
+        services.AddSingleton<IAvatarStorageService, LocalAvatarStorageService>();
+        services.AddScoped<IOtpService, OtpService>();
+        services.AddScoped<IGoogleTokenValidator, GoogleTokenValidator>();
+        services.AddScoped<IEmailSender, SmtpEmailSender>();
+        services.AddScoped<ITokenService, TokenService>();
+        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IAuditLogService, AuditLogService>();
+        services.AddScoped<IAdminService, AdminService>();
+        services.AddScoped<ISubscriptionService, SubscriptionService>();
+        services.AddScoped<IAccountService, AccountService>();
+
+        services.AddScoped<JitsiLiveRoomProvider>();
+        services.AddHttpClient<DailyLiveRoomProvider>(client =>
+        {
+            client.BaseAddress = new Uri("https://api.daily.co/v1/");
+            client.Timeout = TimeSpan.FromSeconds(30);
+        });
+
+        var liveProvider = configuration["LiveSessions:Provider"]?.Trim().ToLowerInvariant();
+        var dailyApiKey = configuration["Daily:ApiKey"] ?? Environment.GetEnvironmentVariable("DAILY_API_KEY");
+
+        if (liveProvider == "daily" || (liveProvider != "jitsi" && !string.IsNullOrWhiteSpace(dailyApiKey)))
+        {
+            services.AddHttpClient<ILiveRoomProvider, DailyLiveRoomProvider>(client =>
+            {
+                client.BaseAddress = new Uri("https://api.daily.co/v1/");
+                client.Timeout = TimeSpan.FromSeconds(30);
+            });
+        }
+        else
+        {
+            services.AddScoped<ILiveRoomProvider, JitsiLiveRoomProvider>();
+        }
+
+        var freeDailyAiLimit = int.TryParse(configuration["Ai:FreeDailyLimit"], out var parsedAiLimit) && parsedAiLimit > 0
+            ? parsedAiLimit
+            : 10;
 
         var aiSettings = new AiSettings
         {
-            GeminiApiKey = configuration["Gemini:ApiKey"]
+            Provider = configuration["Ai:Provider"] ?? "Gemini",
+            GeminiApiKey = configuration["Gemini:ApiKey"] ?? configuration["Ai:GeminiApiKey"],
+            GeminiModel = string.IsNullOrWhiteSpace(configuration["Ai:GeminiModel"]) ? AiSettings.DefaultGeminiModel : configuration["Ai:GeminiModel"]!,
+            Local7BEndpoint = configuration["Ai:Local7BEndpoint"] ?? "http://localhost:11434/api/generate",
+            Local7BModel = configuration["Ai:Local7BModel"] ?? "llama3:8b",
+            FreeDailyLimit = freeDailyAiLimit
         };
         services.AddSingleton(aiSettings);
+
+        var freeMaxActive = int.TryParse(configuration["Enrollment:FreeMaxActiveCourses"], out var parsedMaxCourses) && parsedMaxCourses >= 0
+            ? parsedMaxCourses
+            : 2;
+        services.AddSingleton(new EnrollmentSettings { FreeMaxActiveCourses = freeMaxActive });
+        services.AddScoped<IAiQuotaService, AiQuotaService>();
 
         return services;
     }

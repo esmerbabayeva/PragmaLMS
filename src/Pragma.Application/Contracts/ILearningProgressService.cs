@@ -9,4 +9,5 @@ public interface ILearningProgressService
     Task<Result<LessonProgressDto>> ToggleLessonCompleteAsync(Guid lessonId, CancellationToken ct = default);
     Task<Result<ResumeCourseDto>> GetResumeStateAsync(Guid courseId, CancellationToken ct = default);
     Task<Result<CourseProgressSummaryDto>> GetCourseProgressAsync(Guid courseId, CancellationToken ct = default);
+    Task MarkLessonCompletedAsync(Guid studentId, Guid lessonId, CancellationToken ct = default);
 }

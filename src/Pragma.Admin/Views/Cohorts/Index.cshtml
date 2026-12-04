@@ -1,0 +1,148 @@
+@model Pragma.Admin.Models.CohortListViewModel
+@using Pragma.Domain.Enums
+@{
+    ViewData["Title"] = "Kohortlar & Qruplar";
+}
+
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <div>
+        <h4 class="fw-bold mb-1">Kohortlar və Tədris Qrupları 👥</h4>
+        <p class="text-muted small mb-0">Qrup əsaslı tədris axınları, dərs cədvəlləri və tələbə qeydiyyatı.</p>
+    </div>
+    <div>
+        <a asp-action="Create" class="btn btn-primary btn-sm rounded-pill px-3">
+            <i class="fa-solid fa-plus me-1"></i> Yeni Kohort Yarat
+        </a>
+    </div>
+</div>
+
+<!-- Filtirlər -->
+<div class="card p-3 mb-4 shadow-sm">
+    <form method="get" class="row g-3 align-items-end">
+        <div class="col-12 col-md-5">
+            <label class="form-label small fw-semibold">Kurs Filteri</label>
+            <select name="courseId" class="form-select form-select-sm rounded-3">
+                <option value="">Bütün Kurslar</option>
+                @foreach (var c in Model.Courses)
+                {
+                    <option value="@c.Id" selected="@(Model.CourseId == c.Id)">@c.Title</option>
+                }
+            </select>
+        </div>
+        <div class="col-12 col-md-4">
+            <label class="form-label small fw-semibold">Status Filteri</label>
+            <select name="status" class="form-select form-select-sm rounded-3">
+                <option value="">Bütün Statuslar</option>
+                <option value="Upcoming" selected="@(Model.Status == CohortStatus.Upcoming)">Planlaşdırılır (Upcoming)</option>
+                <option value="Active" selected="@(Model.Status == CohortStatus.Active)">Aktiv</option>
+                <option value="Finished" selected="@(Model.Status == CohortStatus.Finished)">Bitib</option>
+                <option value="Cancelled" selected="@(Model.Status == CohortStatus.Cancelled)">Ləğv Edilib</option>
+            </select>
+        </div>
+        <div class="col-12 col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-outline-primary btn-sm rounded-3 w-100">
+                <i class="fa-solid fa-filter me-1"></i> Filtrlə
+            </button>
+            <a asp-action="Index" class="btn btn-outline-secondary btn-sm rounded-3">Sıfırla</a>
+        </div>
+    </form>
+</div>
+
+<!-- Kohortlar Cədvəli -->
+<div class="card shadow-sm overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 text-nowrap">
+            <thead class="table-light text-uppercase font-monospace" style="font-size: 11px;">
+                <tr>
+                    <th class="ps-4">Kohort Adı</th>
+                    <th>Kurs</th>
+                    <th>Müəllim</th>
+                    <th>Tarix Aralığı</th>
+                    <th class="text-center">Tələbələr</th>
+                    <th class="text-center">Status</th>
+                    <th class="text-end pe-4">Əməliyyatlar</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Cohorts.Items.Count == 0)
+                {
+                    <tr>
+                        <td colspan="7" class="text-center py-5 text-muted">
+                            <i class="fa-solid fa-people-group fa-2xl mb-3 opacity-50"></i>
+                            <p class="small mb-0">Heç bir kohort tapılmadı.</p>
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var cohort in Model.Cohorts.Items)
+                    {
+                        <tr>
+                            <td class="ps-4">
+                                <a asp-action="Details" asp-route-id="@cohort.Id" class="fw-bold text-decoration-none text-dark">
+                                    @cohort.Name
+                                </a>
+                                <div class="text-muted" style="font-size: 11px;">
+                                    Saat: @cohort.CompletedHours / @cohort.TotalHours saat
+                                </div>
+                            </td>
+                            <td>
+                                <span class="fw-semibold text-secondary">@cohort.CourseTitle</span>
+                            </td>
+                            <td>
+                                <span>@(string.IsNullOrEmpty(cohort.TeacherFullName) ? "Təyin edilməyib" : cohort.TeacherFullName)</span>
+                            </td>
+                            <td class="small font-monospace">
+                                @cohort.StartDate.ToString("dd.MM.yyyy")
+                            </td>
+                            <td class="text-center">
+                                <span class="badge bg-primary bg-opacity-10 text-primary fw-bold font-monospace px-2.5 py-1">
+                                    @cohort.EnrolledStudentCount tələbə
+                                </span>
+                            </td>
+                            <td class="text-center">
+                                @if (cohort.Status == CohortStatus.Active)
+                                {
+                                    <span class="badge bg-success bg-opacity-10 text-success fw-semibold px-2.5 py-1">Aktiv</span>
+                                }
+                                else if (cohort.Status == CohortStatus.Upcoming)
+                                {
+                                    <span class="badge bg-warning bg-opacity-10 text-warning fw-semibold px-2.5 py-1">Planlaşdırılır</span>
+                                }
+                                else if (cohort.Status == CohortStatus.Finished)
+                                {
+                                    <span class="badge bg-secondary bg-opacity-10 text-secondary fw-semibold px-2.5 py-1">Bitib</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-danger bg-opacity-10 text-danger fw-semibold px-2.5 py-1">Ləğv edilib</span>
+                                }
+                            </td>
+                            <td class="text-end pe-4">
+                                <a asp-action="Details" asp-route-id="@cohort.Id" class="btn btn-outline-primary btn-sm rounded-pill px-3" title="Detallı baxış">
+                                    <i class="fa-solid fa-eye me-1"></i> Detallar
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Səhifələmə -->
+    @if (Model.Cohorts.TotalPages > 1)
+    {
+        <div class="p-3 border-top d-flex align-items-center justify-content-between">
+            <span class="small text-muted">Cəmi: <strong>@Model.Cohorts.TotalCount</strong> kohort</span>
+            <ul class="pagination pagination-sm mb-0">
+                @for (int p = 1; p <= Model.Cohorts.TotalPages; p++)
+                {
+                    <li class="page-item @(p == Model.Cohorts.PageNumber ? "active" : "")">
+                        <a class="page-link" asp-action="Index" asp-route-pageNumber="@p" asp-route-courseId="@Model.CourseId" asp-route-status="@Model.Status">@p</a>
+                    </li>
+                }
+            </ul>
+        </div>
+    }
+</div>

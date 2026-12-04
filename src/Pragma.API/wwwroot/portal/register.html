@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="az" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pragma LMS — Qeydiyyat</title>
+
+    <!-- Favicon & Apple Touch Icons -->
+    <link rel="icon" type="image/x-icon" href="/images/favicon.ico">
+    <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: { 50: '#eef2ff', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca' }
+                    }
+                }
+            }
+        }
+    </script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        .mono { font-family: 'JetBrains Mono', monospace; }
+        [x-cloak] { display: none !important; }
+    </style>
+</head>
+<body class="bg-neutral-50 dark:bg-[#0a0a0c] text-neutral-900 dark:text-neutral-100 min-h-screen flex items-center justify-center p-4" x-data="registerApp()" x-init="init()">
+
+    <div class="w-full max-w-md bg-white dark:bg-[#131316] border border-neutral-200 dark:border-neutral-800 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-5">
+
+        <!-- Top Controls: Back + Language + Theme -->
+        <div class="flex items-center justify-between text-xs">
+            <a href="/portal/index.html" class="inline-flex items-center gap-1 text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white transition font-medium">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+                <span x-text="t('back_portal')">Portal</span>
+            </a>
+            <div class="flex items-center gap-2">
+                <div class="flex items-center rounded-lg border border-neutral-200 dark:border-neutral-800 p-0.5 bg-neutral-100 dark:bg-neutral-900 text-[11px] font-mono font-bold">
+                    <button type="button" @click="setLang('az')" :class="lang === 'az' ? 'bg-white text-neutral-900 shadow-xs dark:bg-neutral-800 dark:text-white' : 'text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200'" class="px-2 py-0.5 rounded-md transition cursor-pointer">AZ</button>
+                    <button type="button" @click="setLang('en')" :class="lang === 'en' ? 'bg-white text-neutral-900 shadow-xs dark:bg-neutral-800 dark:text-white' : 'text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200'" class="px-2 py-0.5 rounded-md transition cursor-pointer">EN</button>
+                    <button type="button" @click="setLang('ru')" :class="lang === 'ru' ? 'bg-white text-neutral-900 shadow-xs dark:bg-neutral-800 dark:text-white' : 'text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200'" class="px-2 py-0.5 rounded-md transition cursor-pointer">RU</button>
+                </div>
+                <button type="button" @click="toggleTheme()" class="p-1.5 rounded-lg text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-100 dark:hover:bg-neutral-900 transition cursor-pointer" :aria-label="isDark ? t('light_mode') : t('dark_mode')">
+                    <svg x-show="!isDark" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+                    <svg x-show="isDark" class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="display: none;" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Logo & Header -->
+        <div class="text-center space-y-2">
+            <div class="w-16 h-16 rounded-2xl bg-blue-50/80 dark:bg-blue-950/50 border border-blue-100 dark:border-blue-800/60 p-2.5 flex items-center justify-center mx-auto shadow-md">
+                <img src="/images/logo.png" alt="Pragma LMS" class="w-full h-full object-contain select-none" />
+            </div>
+            <div class="flex items-center justify-center gap-2 pt-1">
+                <h1 class="text-2xl font-black tracking-tight text-neutral-900 dark:text-white">PRAGMA</h1>
+                <span class="text-xs font-mono font-bold text-sky-600 bg-sky-50 border border-sky-200 dark:text-cyan-400 dark:bg-cyan-950/60 dark:border-cyan-800/80 px-2 py-0.5 rounded leading-none">LMS</span>
+            </div>
+            <p class="text-xs text-neutral-500 dark:text-neutral-400" x-text="t('subtitle')">Yeni hesab yaradın və öyrənməyə başlayın</p>
+        </div>
+
+        <!-- Status Alert -->
+        <div x-show="message" x-cloak x-transition role="alert" aria-live="polite"
+             class="p-3 rounded-xl text-xs font-semibold flex items-start gap-2"
+             :class="isError ? 'bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400' : 'bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400'">
+            <span class="w-4 h-4 shrink-0 inline-flex items-center justify-center" aria-hidden="true">
+                <svg x-show="isError" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-width="2"/><path stroke-linecap="round" stroke-width="2" d="M12 8v4m0 4h.01"/></svg>
+                <svg x-show="!isError" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+            </span>
+            <span x-text="message"></span>
+        </div>
+
+        <!-- Google Sign-In -->
+        <div class="space-y-3">
+            <div id="googleBtnContainer" class="flex justify-center w-full min-h-[44px]"></div>
+
+            <div class="relative flex py-1 items-center">
+                <div class="flex-grow border-t border-neutral-200 dark:border-neutral-800"></div>
+                <span class="flex-shrink mx-3 text-[11px] font-mono uppercase text-neutral-400 dark:text-neutral-500" x-text="t('or')">və ya</span>
+                <div class="flex-grow border-t border-neutral-200 dark:border-neutral-800"></div>
+            </div>
+        </div>
+
+        <!-- Registration Form -->
+        <form @submit.prevent="submitRegister()" novalidate class="space-y-3.5">
+            <fieldset class="space-y-1.5">
+                <legend class="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1" x-text="t('role_label')">Hesab növü</legend>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2" role="radiogroup">
+                    <label class="flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition"
+                           :class="role === 'Student' ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/40' : 'border-neutral-300 dark:border-neutral-700 hover:border-neutral-400'">
+                        <input type="radio" name="role" value="Student" x-model="role" class="mt-0.5 accent-indigo-600">
+                        <span class="space-y-0.5">
+                            <span class="block text-xs font-semibold" x-text="t('role_student')">Tələbə</span>
+                            <span class="block text-[11px] text-neutral-500 dark:text-neutral-400" x-text="t('role_student_desc')"></span>
+                        </span>
+                    </label>
+                    <label class="flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition"
+                           :class="role === 'Instructor' ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/40' : 'border-neutral-300 dark:border-neutral-700 hover:border-neutral-400'">
+                        <input type="radio" name="role" value="Instructor" x-model="role" class="mt-0.5 accent-indigo-600">
+                        <span class="space-y-0.5">
+                            <span class="block text-xs font-semibold" x-text="t('role_instructor')">Müəllim (Instructor)</span>
+                            <span class="block text-[11px] text-neutral-500 dark:text-neutral-400" x-text="t('role_instructor_desc')"></span>
+                        </span>
+                    </label>
+                </div>
+            </fieldset>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label for="regFirstName" class="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1" x-text="t('first_name')">Ad</label>
+                    <input id="regFirstName" name="firstName" type="text" x-model="firstName" autocomplete="given-name" maxlength="50" required
+                           @blur="onBlur('firstName')" @input="onInput('firstName')"
+                           :placeholder="t('first_name_ph')"
+                           :aria-invalid="!!errors.firstName"
+                           class="w-full px-3.5 py-2.5 text-sm rounded-xl border bg-neutral-50 dark:bg-[#1a1a1e] text-neutral-900 dark:text-white focus:outline-none focus:ring-2 transition"
+                           :class="errors.firstName ? 'border-red-500 focus:border-red-500 focus:ring-red-500/20' : 'border-neutral-300 dark:border-neutral-700 focus:border-indigo-500 focus:ring-indigo-500/20'">
+                    <p x-show="errors.firstName" x-text="errors.firstName" role="alert" class="mt-1 text-[11px] text-red-500 font-medium"></p>
+                </div>
+
+                <div>
+                    <label for="regLastName" class="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1" x-text="t('last_name')">Soyad</label>
+                    <input id="regLastName" name="lastName" type="text" x-model="lastName" autocomplete="family-name" maxlength="50" required
+                           @blur="onBlur('lastName')" @input="onInput('lastName')"
+                           :placeholder="t('last_name_ph')"
+                           :aria-invalid="!!errors.lastName"
+                           class="w-full px-3.5 py-2.5 text-sm rounded-xl border bg-neutral-50 dark:bg-[#1a1a1e] text-neutral-900 dark:text-white focus:outline-none focus:ring-2 transition"
+                           :class="errors.lastName ? 'border-red-500 focus:border-red-500 focus:ring-red-500/20' : 'border-neutral-300 dark:border-neutral-700 focus:border-indigo-500 focus:ring-indigo-500/20'">
+                    <p x-show="errors.lastName" x-text="errors.lastName" role="alert" class="mt-1 text-[11px] text-red-500 font-medium"></p>
+                </div>
+            </div>
+
+            <div>
+                <label for="regEmail" class="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1" x-text="t('email')">E-poçt ünvanınız</label>
+                <input id="regEmail" name="email" type="email" x-model="email" autocomplete="email" required
+                       @blur="onBlur('email')" @input="onInput('email')"
+                       placeholder="adiniz@example.com"
+                       :aria-invalid="!!errors.email"
+                       class="w-full px-3.5 py-2.5 text-sm rounded-xl border bg-neutral-50 dark:bg-[#1a1a1e] text-neutral-900 dark:text-white focus:outline-none focus:ring-2 transition"
+                       :class="errors.email ? 'border-red-500 focus:border-red-500 focus:ring-red-500/20' : 'border-neutral-300 dark:border-neutral-700 focus:border-indigo-500 focus:ring-indigo-500/20'">
+                <p x-show="errors.email" x-text="errors.email" role="alert" class="mt-1 text-[11px] text-red-500 font-medium"></p>
+            </div>
+
+            <div>
+                <label for="regPassword" class="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1" x-text="t('password')">Şifrə</label>
+                <div class="relative">
+                    <input id="regPassword" name="password" :type="showPassword ? 'text' : 'password'" x-model="password" autocomplete="new-password" minlength="8" required
+                           @blur="onBlur('password')" @input="onInput('password')"
+                           :placeholder="t('password_ph')"
+                           :aria-invalid="!!errors.password"
+                           class="w-full px-3.5 py-2.5 pr-10 text-sm rounded-xl border bg-neutral-50 dark:bg-[#1a1a1e] text-neutral-900 dark:text-white focus:outline-none focus:ring-2 transition"
+                           :class="errors.password ? 'border-red-500 focus:border-red-500 focus:ring-red-500/20' : 'border-neutral-300 dark:border-neutral-700 focus:border-indigo-500 focus:ring-indigo-500/20'">
+                    <button type="button" @click="showPassword = !showPassword"
+                            :aria-pressed="showPassword ? 'true' : 'false'"
+                            :aria-label="showPassword ? t('hide_pw') : t('show_pw')"
+                            :title="showPassword ? t('hide_pw') : t('show_pw')"
+                            class="absolute inset-y-0 right-0 pr-3 flex items-center text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded-md">
+                        <svg x-show="!showPassword" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                        </svg>
+                        <svg x-show="showPassword" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="display: none;" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />
+                        </svg>
+                    </button>
+                </div>
+                <p x-show="errors.password" x-text="errors.password" role="alert" class="mt-1 text-[11px] text-red-500 font-medium"></p>
+
+                <!-- Password Policy Checklist -->
+                <div class="mt-2 grid grid-cols-2 gap-1 text-[11px] mono">
+                    <div :class="pwRules.minLength ? 'text-emerald-600 dark:text-emerald-400' : 'text-neutral-400'">
+                        <span x-text="pwRules.minLength ? '✓' : '○'"></span> <span x-text="t('rule_length')">Min. 8 simvol</span>
+                    </div>
+                    <div :class="pwRules.uppercase ? 'text-emerald-600 dark:text-emerald-400' : 'text-neutral-400'">
+                        <span x-text="pwRules.uppercase ? '✓' : '○'"></span> <span x-text="t('rule_upper')">Böyük hərf (A-Z)</span>
+                    </div>
+                    <div :class="pwRules.lowercase ? 'text-emerald-600 dark:text-emerald-400' : 'text-neutral-400'">
+                        <span x-text="pwRules.lowercase ? '✓' : '○'"></span> <span x-text="t('rule_lower')">Kiçik hərf (a-z)</span>
+                    </div>
+                    <div :class="pwRules.digit ? 'text-emerald-600 dark:text-emerald-400' : 'text-neutral-400'">
+                        <span x-text="pwRules.digit ? '✓' : '○'"></span> <span x-text="t('rule_digit')">Rəqəm (0-9)</span>
+                    </div>
+                    <div :class="pwRules.special ? 'text-emerald-600 dark:text-emerald-400' : 'text-neutral-400'" class="col-span-2">
+                        <span x-text="pwRules.special ? '✓' : '○'"></span> <span x-text="t('rule_special')">Xüsusi simvol (!@#$...)</span>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <label for="regConfirmPassword" class="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1" x-text="t('confirm_password')">Şifrə təkrarı</label>
+                <div class="relative">
+                    <input id="regConfirmPassword" name="confirmPassword" :type="showConfirmPassword ? 'text' : 'password'" x-model="confirmPassword" autocomplete="new-password" minlength="8" required
+                           @blur="onBlur('confirmPassword')" @input="onInput('confirmPassword')"
+                           :placeholder="t('confirm_password_ph')"
+                           :aria-invalid="!!errors.confirmPassword"
+                           class="w-full px-3.5 py-2.5 pr-10 text-sm rounded-xl border bg-neutral-50 dark:bg-[#1a1a1e] text-neutral-900 dark:text-white focus:outline-none focus:ring-2 transition"
+                           :class="errors.confirmPassword ? 'border-red-500 focus:border-red-500 focus:ring-red-500/20' : 'border-neutral-300 dark:border-neutral-700 focus:border-indigo-500 focus:ring-indigo-500/20'">
+                    <button type="button" @click="showConfirmPassword = !showConfirmPassword"
+                            :aria-pressed="showConfirmPassword ? 'true' : 'false'"
+                            :aria-label="showConfirmPassword ? t('hide_pw') : t('show_pw')"
+                            :title="showConfirmPassword ? t('hide_pw') : t('show_pw')"
+                            class="absolute inset-y-0 right-0 pr-3 flex items-center text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded-md">
+                        <svg x-show="!showConfirmPassword" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                        </svg>
+                        <svg x-show="showConfirmPassword" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="display: none;" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />
+                        </svg>
+                    </button>
+                </div>
+                <p x-show="errors.confirmPassword" x-text="errors.confirmPassword" role="alert" class="mt-1 text-[11px] text-red-500 font-medium"></p>
+            </div>
+
+            <button type="submit" :disabled="loading"
+                    class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-semibold text-sm shadow-md shadow-indigo-600/20 transition flex items-center justify-center gap-2 cursor-pointer">
+                <span x-show="loading" class="animate-spin text-sm" style="display: none;">⏳</span>
+                <span x-text="loading ? t('submitting') : t('submit_btn')">Qeydiyyatdan Keç</span>
+            </button>
+        </form>
+
+        <!-- Link back to Login -->
+        <div class="pt-3 border-t border-neutral-200 dark:border-neutral-800 text-center text-xs text-neutral-500 dark:text-neutral-400">
+            <span x-text="t('has_account')">Artıq hesabınız var?</span>
+            <a href="/portal/login.html" class="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline ml-1" x-text="t('login_link')">Daxil ol</a>
+        </div>
+    </div>
+
+    <script>
+        function registerApp() {
+            return {
+                lang: localStorage.getItem('pragma-lang') || 'az',
+                isDark: true,
+                firstName: '',
+                lastName: '',
+                email: '',
+                password: '',
+                confirmPassword: '',
+                role: 'Student',
+                showPassword: false,
+                showConfirmPassword: false,
+                loading: false,
+                submitted: false,
+                touched: {},
+                errors: {
+                    firstName: '',
+                    lastName: '',
+                    email: '',
+                    password: '',
+                    confirmPassword: ''
+                },
+                message: '',
+                isError: false,
+
+                dict: {
+                    az: {
+                        page_title: 'Pragma LMS — Qeydiyyat',
+                        back_portal: 'Portal',
+                        light_mode: 'İşıqlı rejim',
+                        dark_mode: 'Qaranlıq rejim',
+                        subtitle: 'Yeni hesab yaradın: öyrənməyə və ya tədrisə başlayın',
+                        or: 'və ya',
+                        first_name: 'Ad',
+                        first_name_ph: 'Adınız',
+                        last_name: 'Soyad',
+                        last_name_ph: 'Soyadınız',
+                        email: 'E-poçt ünvanınız',
+                        password: 'Şifrə',
+                        password_ph: 'Ən azı 8 simvol',
+                        confirm_password: 'Şifrə təkrarı',
+                        confirm_password_ph: 'Şifrəni təkrarlayın',
+                        show_pw: 'Şifrəni göstər',
+                        hide_pw: 'Şifrəni gizlət',
+                        rule_length: 'Min. 8 simvol',
+                        rule_upper: 'Böyük hərf (A-Z)',
+                        rule_lower: 'Kiçik hərf (a-z)',
+                        rule_digit: 'Rəqəm (0-9)',
+                        rule_special: 'Xüsusi simvol (!@#$...)',
+                        submit_btn: 'Qeydiyyatdan Keç',
+                        submitting: 'Hesab yaradılır...',
+                        has_account: 'Artıq hesabınız var?',
+                        login_link: 'Daxil ol',
+                        err_first_name: 'Ad mütləq daxil edilməlidir.',
+                        err_first_name_len: 'Ad 50 simvoldan çox ola bilməz.',
+                        err_last_name: 'Soyad mütləq daxil edilməlidir.',
+                        err_last_name_len: 'Soyad 50 simvoldan çox ola bilməz.',
+                        err_email_req: 'E-poçt ünvanı mütləq daxil edilməlidir.',
+                        err_email_invalid: 'Düzgün e-poçt formatı daxil edin.',
+                        err_pw_req: 'Şifrə mütləq daxil edilməlidir.',
+                        err_pw_weak: 'Şifrə təhlükəsizlik tələblərinə cavab vermir.',
+                        err_pw_mismatch: 'Təkrar şifrə əsas şifrə ilə eyni olmalıdır.',
+                        err_email_exists: 'Bu e-poçt ünvanı ilə artıq qeydiyyatdan keçilib.',
+                        err_network: 'Şəbəkə xətası baş verdi. Yenidən cəhd edin.',
+                        err_google: 'Google ilə qeydiyyat/giriş uğursuz oldu.',
+                        msg_google_verifying: 'Google hesabı təsdiqlənir...',
+                        msg_success: 'Qeydiyyat uğurludur! Yönləndirilirsiniz...',
+                        role_label: 'Hesab növü',
+                        role_student: 'Tələbə',
+                        role_student_desc: 'Kurslara yazılın və öyrənin',
+                        role_instructor: 'Müəllim (Instructor)',
+                        role_instructor_desc: 'Hesab admin təsdiqindən sonra aktivləşir',
+                        msg_success_instructor: 'Müəllim hesabı yaradıldı. Admin təsdiqindən sonra kurs yarada biləcəksiniz.'
+                    },
+                    en: {
+                        page_title: 'Pragma LMS — Register',
+                        back_portal: 'Portal',
+                        light_mode: 'Light mode',
+                        dark_mode: 'Dark mode',
+                        subtitle: 'Create an account to start learning or teaching',
+                        or: 'or',
+                        first_name: 'First name',
+                        first_name_ph: 'Your first name',
+                        last_name: 'Last name',
+                        last_name_ph: 'Your last name',
+                        email: 'Email address',
+                        password: 'Password',
+                        password_ph: 'At least 8 characters',
+                        confirm_password: 'Confirm password',
+                        confirm_password_ph: 'Repeat your password',
+                        show_pw: 'Show password',
+                        hide_pw: 'Hide password',
+                        rule_length: 'Min. 8 chars',
+                        rule_upper: 'Uppercase (A-Z)',
+                        rule_lower: 'Lowercase (a-z)',
+                        rule_digit: 'Digit (0-9)',
+                        rule_special: 'Special char (!@#$...)',
+                        submit_btn: 'Create Account',
+                        submitting: 'Creating account...',
+                        has_account: 'Already have an account?',
+                        login_link: 'Sign in',
+                        err_first_name: 'First name is required.',
+                        err_first_name_len: 'First name cannot exceed 50 characters.',
+                        err_last_name: 'Last name is required.',
+                        err_last_name_len: 'Last name cannot exceed 50 characters.',
+                        err_email_req: 'Email address is required.',
+                        err_email_invalid: 'Please enter a valid email address.',
+                        err_pw_req: 'Password is required.',
+                        err_pw_weak: 'Password does not meet security requirements.',
+                        err_pw_mismatch: 'Passwords do not match.',
+                        err_email_exists: 'An account with this email already exists.',
+                        err_network: 'Network error occurred. Please try again.',
+                        err_google: 'Google sign-in failed.',
+                        msg_google_verifying: 'Verifying Google account...',
+                        msg_success: 'Registration successful! Redirecting...',
+                        role_label: 'Account type',
+                        role_student: 'Student',
+                        role_student_desc: 'Enrol in courses and learn',
+                        role_instructor: 'Instructor',
+                        role_instructor_desc: 'Account activates after admin approval',
+                        msg_success_instructor: 'Instructor account created. You can create courses after admin approval.'
+                    },
+                    ru: {
+                        page_title: 'Pragma LMS — Регистрация',
+                        back_portal: 'Портал',
+                        light_mode: 'Светлая тема',
+                        dark_mode: 'Тёмная тема',
+                        subtitle: 'Создайте учётную запись, чтобы учиться или преподавать',
+                        or: 'или',
+                        first_name: 'Имя',
+                        first_name_ph: 'Ваше имя',
+                        last_name: 'Фамилия',
+                        last_name_ph: 'Ваша фамилия',
+                        email: 'Электронная почта',
+                        password: 'Пароль',
+                        password_ph: 'Минимум 8 символов',
+                        confirm_password: 'Повторите пароль',
+                        confirm_password_ph: 'Повторите пароль',
+                        show_pw: 'Показать пароль',
+                        hide_pw: 'Скрыть пароль',
+                        rule_length: 'Мин. 8 символов',
+                        rule_upper: 'Заглавная буква (A-Z)',
+                        rule_lower: 'Строчная буква (a-z)',
+                        rule_digit: 'Цифра (0-9)',
+                        rule_special: 'Спецсимвол (!@#$...)',
+                        submit_btn: 'Зарегистрироваться',
+                        submitting: 'Создание аккаунта...',
+                        has_account: 'Уже есть аккаунт?',
+                        login_link: 'Войти',
+                        err_first_name: 'Имя обязательно для заполнения.',
+                        err_first_name_len: 'Имя не может превышать 50 символов.',
+                        err_last_name: 'Фамилия обязательна для заполнения.',
+                        err_last_name_len: 'Фамилия не может превышать 50 символов.',
+                        err_email_req: 'Адрес эл. почты обязателен.',
+                        err_email_invalid: 'Введите корректный адрес эл. почты.',
+                        err_pw_req: 'Пароль обязателен.',
+                        err_pw_weak: 'Пароль не соответствует требованиям безопасности.',
+                        err_pw_mismatch: 'Пароли должны совпадать.',
+                        err_email_exists: 'Пользователь с таким email уже зарегистрирован.',
+                        err_network: 'Произошла ошибка сети. Попробуйте снова.',
+                        err_google: 'Ошибка входа через Google.',
+                        msg_google_verifying: 'Проверка аккаунта Google...',
+                        msg_success: 'Регистрация успешна! Перенаправление...',
+                        role_label: 'Тип аккаунта',
+                        role_student: 'Студент',
+                        role_student_desc: 'Записывайтесь на курсы и учитесь',
+                        role_instructor: 'Преподаватель (Instructor)',
+                        role_instructor_desc: 'Аккаунт активируется после одобрения администратора',
+                        msg_success_instructor: 'Аккаунт преподавателя создан. Создавать курсы можно после одобрения администратора.'
+                    }
+                },
+
+                get pwRules() {
+                    const pw = this.password || '';
+                    return {
+                        minLength: pw.length >= 8,
+                        uppercase: /[A-Z]/.test(pw),
+                        lowercase: /[a-z]/.test(pw),
+                        digit: /[0-9]/.test(pw),
+                        special: /[^a-zA-Z0-9]/.test(pw)
+                    };
+                },
+
+                t(key) {
+                    const pack = this.dict[this.lang] || this.dict.az;
+                    return pack[key] || this.dict.az[key] || key;
+                },
+
+                setLang(next) {
+                    this.lang = ['az', 'en', 'ru'].includes(next) ? next : 'az';
+                    localStorage.setItem('pragma-lang', this.lang);
+                    document.documentElement.lang = this.lang;
+                    document.title = this.t('page_title');
+                    this.revalidateTouched();
+                },
+
+                applyTheme(pref) {
+                    const norm = ['light', 'dark', 'system'].includes(pref) ? pref : 'dark';
+                    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+                    this.isDark = norm === 'dark' || (norm === 'system' && prefersDark);
+                    if (this.isDark) {
+                        document.documentElement.classList.add('dark');
+                    } else {
+                        document.documentElement.classList.remove('dark');
+                    }
+                    localStorage.setItem('pragma-theme', this.isDark ? 'dark' : 'light');
+                },
+
+                toggleTheme() {
+                    this.applyTheme(this.isDark ? 'light' : 'dark');
+                },
+
+                init() {
+                    const savedLang = localStorage.getItem('pragma-lang') || 'az';
+                    this.setLang(savedLang);
+                    this.applyTheme(localStorage.getItem('pragma-theme') || 'dark');
+                    this.initGoogleSignIn();
+                },
+
+                initGoogleSignIn() {
+                    const clientId = 'YOUR_GOOGLE_CLIENT_ID';
+                    if (window.google && window.google.accounts) {
+                        try {
+                            google.accounts.id.initialize({
+                                client_id: clientId,
+                                callback: (response) => this.handleGoogleCredential(response)
+                            });
+                            const container = document.getElementById('googleBtnContainer');
+                            if (container) {
+                                google.accounts.id.renderButton(container, {
+                                    theme: this.isDark ? 'filled_black' : 'outline',
+                                    size: 'large',
+                                    shape: 'pill',
+                                    width: 380,
+                                    text: 'continue_with'
+                                });
+                            }
+                        } catch (e) {
+                            console.log('Google Auth initialized in standby mode.');
+                        }
+                    }
+                },
+
+                saveAndRedirect(data) {
+                    localStorage.setItem('pragma-token', data.accessToken);
+                    if (data.refreshToken) {
+                        localStorage.setItem('pragma-refresh-token', data.refreshToken);
+                    }
+                    localStorage.setItem('pragma-user-id', data.user?.id || '');
+                    localStorage.setItem('pragma-user-email', data.user?.email || '');
+                    localStorage.setItem('pragma-user-fullname', data.user?.fullName || '');
+                    localStorage.setItem('pragma-user-roles', JSON.stringify(data.user?.roles || []));
+                    sessionStorage.setItem('pragma_token', data.accessToken);
+                    sessionStorage.setItem('pragma_user_id', data.user?.id || '');
+                    sessionStorage.setItem('pragma_user', JSON.stringify(data.user));
+
+                    const roles = data.user?.roles || [];
+                    if (roles.includes('Admin')) {
+                        window.location.href = '/portal/index.html?view=admin';
+                    } else if (roles.includes('Instructor')) {
+                        window.location.href = '/portal/index.html?view=instructor';
+                    } else if (roles.includes('Teacher')) {
+                        window.location.href = '/portal/index.html?view=teacher';
+                    } else {
+                        window.location.href = '/portal/index.html?view=dashboard';
+                    }
+                },
+
+                async handleGoogleCredential(response) {
+                    this.loading = true;
+                    this.message = this.t('msg_google_verifying');
+                    this.isError = false;
+
+                    try {
+                        const res = await fetch('/api/v1/auth/google', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ idToken: response.credential })
+                        });
+                        const data = await res.json().catch(() => ({}));
+                        if (res.ok) {
+                            this.saveAndRedirect(data);
+                        } else {
+                            this.isError = true;
+                            this.message = data.detail || data.title || this.t('err_google');
+                        }
+                    } catch {
+                        this.isError = true;
+                        this.message = this.t('err_network');
+                    } finally {
+                        this.loading = false;
+                    }
+                },
+
+                validateField(field) {
+                    if (field === 'firstName') {
+                        const v = (this.firstName || '').trim();
+                        if (!v) return this.t('err_first_name');
+                        if (v.length > 50) return this.t('err_first_name_len');
+                        return '';
+                    }
+                    if (field === 'lastName') {
+                        const v = (this.lastName || '').trim();
+                        if (!v) return this.t('err_last_name');
+                        if (v.length > 50) return this.t('err_last_name_len');
+                        return '';
+                    }
+                    if (field === 'email') {
+                        const v = (this.email || '').trim();
+                        if (!v) return this.t('err_email_req');
+                        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return this.t('err_email_invalid');
+                        return '';
+                    }
+                    if (field === 'password') {
+                        if (!this.password) return this.t('err_pw_req');
+                        const r = this.pwRules;
+                        if (!(r.minLength && r.uppercase && r.lowercase && r.digit && r.special)) {
+                            return this.t('err_pw_weak');
+                        }
+                        return '';
+                    }
+                    if (field === 'confirmPassword') {
+                        if (!this.confirmPassword || this.confirmPassword !== this.password) {
+                            return this.t('err_pw_mismatch');
+                        }
+                        return '';
+                    }
+                    return '';
+                },
+
+                onBlur(field) {
+                    this.touched[field] = true;
+                    this.errors[field] = this.validateField(field);
+                },
+
+                onInput(field) {
+                    this.message = '';
+                    if (this.touched[field] || this.submitted) {
+                        this.errors[field] = this.validateField(field);
+                        if (field === 'password' && (this.touched.confirmPassword || this.submitted)) {
+                            this.errors.confirmPassword = this.validateField('confirmPassword');
+                        }
+                    }
+                },
+
+                revalidateTouched() {
+                    for (const field of ['firstName', 'lastName', 'email', 'password', 'confirmPassword']) {
+                        if (this.touched[field] || this.submitted) {
+                            this.errors[field] = this.validateField(field);
+                        }
+                    }
+                },
+
+                validateAll() {
+                    this.submitted = true;
+                    let valid = true;
+                    for (const field of ['firstName', 'lastName', 'email', 'password', 'confirmPassword']) {
+                        this.touched[field] = true;
+                        const err = this.validateField(field);
+                        this.errors[field] = err;
+                        if (err) valid = false;
+                    }
+                    return valid;
+                },
+
+                extractServerError(data) {
+                    if (!data) return '';
+                    if (data.title === 'Auth.EmailExists') {
+                        this.errors.email = this.t('err_email_exists');
+                        return this.t('err_email_exists');
+                    }
+                    if (data.errors && typeof data.errors === 'object') {
+                        const mapField = {
+                            FirstName: 'firstName',
+                            LastName: 'lastName',
+                            Email: 'email',
+                            Password: 'password',
+                            ConfirmPassword: 'confirmPassword'
+                        };
+                        const collected = [];
+                        for (const [k, msgs] of Object.entries(data.errors)) {
+                            const list = Array.isArray(msgs) ? msgs : [msgs];
+                            const clean = list.map(m => String(m).replace(/^[A-Za-z]+\.[A-Za-z]+:\s*/, ''));
+                            const target = mapField[k];
+                            if (target && clean.length > 0) {
+                                this.errors[target] = clean[0];
+                            }
+                            collected.push(...clean);
+                        }
+                        if (collected.length > 0) return collected[0];
+                    }
+                    return data.detail || data.title || '';
+                },
+
+                async submitRegister() {
+                    this.message = '';
+                    this.isError = false;
+                    if (!this.validateAll()) return;
+
+                    this.loading = true;
+                    try {
+                        const res = await fetch('/api/v1/auth/register', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept-Language': this.lang,
+                                'X-Language': this.lang
+                            },
+                            body: JSON.stringify({
+                                firstName: this.firstName.trim(),
+                                lastName: this.lastName.trim(),
+                                email: this.email.trim(),
+                                password: this.password,
+                                confirmPassword: this.confirmPassword,
+                                role: this.role === 'Instructor' ? 'Instructor' : 'Student'
+                            })
+                        });
+
+                        const data = await res.json().catch(() => ({}));
+                        if (res.ok && data.accessToken) {
+                            this.isError = false;
+                            const pending = Boolean(data.user && data.user.isPendingInstructorApproval);
+                            this.message = this.t(pending ? 'msg_success_instructor' : 'msg_success');
+                            setTimeout(() => this.saveAndRedirect(data), pending ? 1800 : 350);
+                        } else {
+                            this.isError = true;
+                            this.message = this.extractServerError(data) || this.t('err_network');
+                        }
+                    } catch {
+                        this.isError = true;
+                        this.message = this.t('err_network');
+                    } finally {
+                        this.loading = false;
+                    }
+                }
+            };
+        }
+    </script>
+</body>
+</html>

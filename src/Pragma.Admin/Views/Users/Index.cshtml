@@ -1,0 +1,392 @@
+@model Pragma.Admin.Models.UserListViewModel
+@{
+    ViewData["Title"] = "İstifadəçilər & Müəllimlər";
+    var isTeacherView = string.Equals(Model.Role, "Teacher", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(Model.Role, "Instructor", StringComparison.OrdinalIgnoreCase);
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+    <div>
+        <h4 class="fw-bold mb-1">İstifadəçilər & Müəllimlər 🛡️</h4>
+        <p class="text-muted small mb-0">Rola görə filtr, hesab statusu (bloklama/açma), Pro abunəlik və Teacher/Instructor hesab yaradılması.</p>
+    </div>
+    <button type="button" class="btn btn-primary btn-sm rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#createStaffModal">
+        <i class="fa-solid fa-user-plus me-1"></i> Müəllim / Təlimçi Yarat
+    </button>
+</div>
+
+@if (TempData["CreatedStaffPassword"] is string tempPw && !string.IsNullOrWhiteSpace(tempPw))
+{
+    var createdEmail = TempData["CreatedStaffEmail"] as string ?? "";
+    var createdRole = TempData["CreatedStaffRole"] as string ?? "";
+    <div class="alert alert-warning border-warning shadow-sm mb-4" role="alert">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div>
+                <h6 class="fw-bold mb-1"><i class="fa-solid fa-key me-1"></i> Yeni @createdRole Hesabının Müvəqqəti Şifrəsi (Yalnız 1 Dəfə Göstərilir)</h6>
+                <p class="small mb-1">Bu şifrə sistemdə və loqlarda saxlanılmır. İndi kopyalayıb əməkdaşa təhlükəsiz şəkildə ötürün:</p>
+                <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                    <span class="badge bg-dark text-white">Email: @createdEmail</span>
+                    <code id="oneTimeTempPassword" class="px-2 py-1 rounded bg-white text-dark border fw-bold fs-6">@tempPw</code>
+                    <button type="button" class="btn btn-sm btn-outline-dark" id="copyTempPwBtn" onclick="copyTempPassword()">
+                        <i class="fa-regular fa-copy me-1"></i> Kopyala
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Filtrlər -->
+<div class="card p-3 mb-4 shadow-sm border-0">
+    <form method="get" class="row g-3 align-items-end">
+        <div class="col-12 col-md-5">
+            <label class="form-label small fw-semibold">Axtarış (Ad və ya Email)</label>
+            <input type="text" name="search" value="@Model.Search" class="form-control form-control-sm rounded-3" placeholder="məs: Əli Məmmədov və ya email@pragma.edu.az..." />
+        </div>
+        <div class="col-12 col-md-4">
+            <label class="form-label small fw-semibold">Rol Filtri</label>
+            <select name="role" class="form-select form-select-sm rounded-3">
+                <option value="">Bütün Rollar</option>
+                <option value="Admin" selected="@(Model.Role == "Admin")">Admin</option>
+                <option value="Instructor" selected="@(Model.Role == "Instructor")">Instructor</option>
+                <option value="Teacher" selected="@(Model.Role == "Teacher")">Teacher</option>
+                <option value="Student" selected="@(Model.Role == "Student")">Student</option>
+            </select>
+        </div>
+        <div class="col-12 col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-outline-primary btn-sm rounded-3 flex-fill">
+                <i class="fa-solid fa-magnifying-glass me-1"></i> Axtar
+            </button>
+            <a asp-action="Index" class="btn btn-outline-secondary btn-sm rounded-3">Sıfırla</a>
+        </div>
+    </form>
+</div>
+
+<!-- İstifadəçilər Cədvəli -->
+<div class="card shadow-sm border-0 overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light text-uppercase font-monospace" style="font-size: 11px;">
+                <tr>
+                    <th class="ps-4">İstifadəçi</th>
+                    <th>Email</th>
+                    <th>Rollar</th>
+                    <th>Pro</th>
+                    @if (isTeacherView)
+                    {
+                        <th class="text-center">Kohort sayı</th>
+                        <th class="text-center">Kurs sayı</th>
+                    }
+                    else
+                    {
+                        <th class="text-center">Müəllim yükü</th>
+                    }
+                    <th>Qeydiyyat</th>
+                    <th class="text-center">Status</th>
+                    <th class="text-end pe-4">Əməliyyatlar</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Users.Items.Count == 0)
+                {
+                    <tr>
+                        <td colspan="@(isTeacherView ? 9 : 8)" class="text-center py-5 text-muted">
+                            <i class="fa-solid fa-users fa-2xl mb-3 opacity-50"></i>
+                            <p class="small mb-0">Heç bir istifadəçi tapılmadı.</p>
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var user in Model.Users.Items)
+                    {
+                        var isStaff = user.Roles.Any(r => r == "Teacher" || r == "Instructor");
+                        <tr>
+                            <td class="ps-4">
+                                <a asp-action="Details" asp-route-id="@user.Id" class="text-decoration-none text-reset d-flex align-items-center gap-2">
+                                    <div class="bg-primary bg-opacity-10 text-primary rounded-circle d-flex align-items-center justify-content-center fw-bold font-monospace flex-shrink-0" style="width: 32px; height: 32px; font-size: 12px;">
+                                        @(user.FullName.Length > 0 ? user.FullName.Substring(0, 1).ToUpper() : "U")
+                                    </div>
+                                    <span class="fw-bold text-nowrap">@user.FullName</span>
+                                </a>
+                            </td>
+                            <td class="font-monospace small text-nowrap">@user.Email</td>
+                            <td>
+                                <div class="d-flex flex-wrap gap-1">
+                                    @foreach (var r in user.Roles)
+                                    {
+                                        @if (r == "Admin")
+                                        {
+                                            <span class="badge bg-danger bg-opacity-10 text-danger font-monospace">Admin</span>
+                                        }
+                                        else if (r == "Instructor")
+                                        {
+                                            <span class="badge bg-warning bg-opacity-10 text-warning font-monospace">Instructor</span>
+                                            @if (user.IsPendingInstructorApproval)
+                                            {
+                                                <span class="badge bg-warning text-dark fw-semibold"><i class="fa-solid fa-hourglass-half"></i> Təsdiq gözləyir</span>
+                                            }
+                                        }
+                                        else if (r == "Teacher")
+                                        {
+                                            <span class="badge bg-info bg-opacity-10 text-info font-monospace">Teacher</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-secondary bg-opacity-10 text-secondary font-monospace">Student</span>
+                                        }
+                                    }
+                                </div>
+                            </td>
+                            <td>
+                                @if (user.IsPro)
+                                {
+                                    <span class="badge bg-warning text-dark fw-semibold">
+                                        <i class="fa-solid fa-crown"></i> Pro @(user.ProExpiresAtUtc.HasValue ? user.ProExpiresAtUtc.Value.ToString("dd.MM.yyyy") : "")
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-light text-muted border">Free</span>
+                                }
+                            </td>
+                            @if (isTeacherView)
+                            {
+                                <td class="text-center font-monospace fw-semibold">@(isStaff ? user.CohortCount : 0)</td>
+                                <td class="text-center font-monospace fw-semibold">@(isStaff ? user.CourseCount : 0)</td>
+                            }
+                            else
+                            {
+                                <td class="text-center small text-nowrap">
+                                    @if (isStaff)
+                                    {
+                                        <span class="badge bg-light text-dark border font-monospace">@user.CohortCount kohort · @user.CourseCount kurs</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">—</span>
+                                    }
+                                </td>
+                            }
+                            <td class="small font-monospace text-nowrap">@user.CreatedAtUtc.ToString("dd.MM.yyyy")</td>
+                            <td class="text-center">
+                                @if (user.IsLockedOut)
+                                {
+                                    <span class="badge bg-danger bg-opacity-10 text-danger fw-semibold px-2 py-0.5">Bloklu</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-success bg-opacity-10 text-success fw-semibold px-2 py-0.5">Aktiv</span>
+                                }
+                            </td>
+                            <td class="text-end pe-4">
+                                <div class="d-inline-flex align-items-center justify-content-end gap-1 flex-nowrap">
+                                    <a asp-action="Details" asp-route-id="@user.Id" class="btn btn-outline-primary btn-sm rounded-pill px-2.5" title="Detallar">
+                                        <i class="fa-solid fa-eye"></i>
+                                    </a>
+                                    @if (user.IsPendingInstructorApproval)
+                                    {
+                                        <form asp-action="ApproveInstructor" asp-route-id="@user.Id" method="post" class="d-inline"
+                                              onsubmit="return confirm('@user.FullName müəllim hesabı təsdiqlənsin? Təsdiqdən sonra kurs yarada biləcək.');">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-success btn-sm rounded-pill px-2.5 text-nowrap" title="Müəllimi təsdiqlə">
+                                                <i class="fa-solid fa-user-check"></i> Təsdiqlə
+                                            </button>
+                                        </form>
+                                    }
+
+                                    <button type="button" class="btn btn-outline-warning btn-sm rounded-pill px-2.5" title="Pro idarəsi"
+                                            data-user-id="@user.Id"
+                                            data-user-name="@user.FullName"
+                                            data-is-pro="@(user.IsPro ? "true" : "false")"
+                                            onclick="openProModal(this)">
+                                        <i class="fa-solid fa-crown"></i>
+                                    </button>
+
+                                    <button type="button"
+                                            class="btn @(user.IsLockedOut ? "btn-outline-success" : "btn-outline-danger") btn-sm rounded-pill px-2.5"
+                                            title="@(user.IsLockedOut ? "Blokdan çıxar" : "Blokla")"
+                                            data-user-id="@user.Id"
+                                            data-user-name="@user.FullName"
+                                            data-is-locked="@(user.IsLockedOut ? "true" : "false")"
+                                            onclick="openLockConfirmModal(this)">
+                                        <i class="fa-solid @(user.IsLockedOut ? "fa-unlock" : "fa-lock")"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Server-tərəfi Səhifələmə -->
+    @if (Model.Users.TotalPages > 1)
+    {
+        <div class="p-3 border-top d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <span class="small text-muted">Cəmi: <strong>@Model.Users.TotalCount</strong> istifadəçi (Səhifə @Model.Users.PageNumber / @Model.Users.TotalPages)</span>
+            <ul class="pagination pagination-sm mb-0">
+                @for (int p = 1; p <= Model.Users.TotalPages; p++)
+                {
+                    <li class="page-item @(p == Model.Users.PageNumber ? "active" : "")">
+                        <a class="page-link" asp-action="Index" asp-route-pageNumber="@p" asp-route-search="@Model.Search" asp-route-role="@Model.Role">@p</a>
+                    </li>
+                }
+            </ul>
+        </div>
+    }
+</div>
+
+<!-- MODAL 1: MÜƏLLİM / TƏLİMÇİ YARAT -->
+<div class="modal fade" id="createStaffModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-bottom-0 pb-0">
+                <h5 class="modal-title fw-bold">Teacher / Instructor Hesabı Yarat</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form asp-action="CreateStaff" method="post">
+                @Html.AntiForgeryToken()
+                <div class="modal-body">
+                    <div class="alert alert-info small py-2 mb-3">
+                        <i class="fa-solid fa-shield-halved me-1"></i> Sistem parol siyasətinə uyğun təsadüfi güclü müvəqqəti şifrə yaradacaq və yalnız bir dəfə ekranda göstərəcək.
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="NewStaff.FullName" class="form-label small fw-semibold">Ad və Soyad *</label>
+                        <input asp-for="NewStaff.FullName" class="form-control rounded-3" placeholder="məs: Rəşad Əliyev" required />
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="NewStaff.Email" class="form-label small fw-semibold">Email Ünvanı *</label>
+                        <input asp-for="NewStaff.Email" type="email" class="form-control rounded-3" placeholder="muellim@pragma.edu.az" required />
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="NewStaff.Role" class="form-label small fw-semibold">Rol *</label>
+                        <select asp-for="NewStaff.Role" class="form-select rounded-3">
+                            <option value="Teacher">Teacher (Müəllim / Qrup rəhbəri)</option>
+                            <option value="Instructor">Instructor (Kurs Müəllifi)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer border-top-0 pt-0">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Ləğv et</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4">Hesabı Yarat</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL 2: SƏHİFƏDAXİLİ BLOKLAMA / AÇMA TƏSDİQİ -->
+<div class="modal fade" id="confirmLockModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-bottom-0 pb-0">
+                <h5 class="modal-title fw-bold" id="lockModalTitle">Hesab Statusunu Dəyiş</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="lockConfirmForm" method="post">
+                @Html.AntiForgeryToken()
+                <div class="modal-body">
+                    <p class="small mb-0" id="lockModalMessage"></p>
+                </div>
+                <div class="modal-footer border-top-0 pt-0">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Ləğv et</button>
+                    <button type="submit" id="lockModalSubmitBtn" class="btn btn-danger rounded-pill px-4">Təsdiqlə</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL 3: PRO ABUNƏLİK İDARƏSİ -->
+<div class="modal fade" id="grantProModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-bottom-0 pb-0">
+                <h5 class="modal-title fw-bold">Pro Abunəlik İdarəsi 👑</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-2">İstifadəçi: <strong id="proModalUserName" class="text-dark"></strong></p>
+
+                <form id="grantProForm" method="post" class="mb-3">
+                    @Html.AntiForgeryToken()
+                    <label class="form-label small fw-semibold">Pro müddəti (ay)</label>
+                    <div class="input-group">
+                        <input type="number" name="months" min="1" max="120" value="3" class="form-control" required />
+                        <span class="input-group-text">ay</span>
+                        <button type="submit" class="btn btn-warning fw-semibold">Pro Ver / Uzat</button>
+                    </div>
+                </form>
+
+                <div id="revokeProSection" class="border-top pt-3 d-none">
+                    <form id="revokeProForm" method="post" class="d-flex align-items-center justify-content-between">
+                        @Html.AntiForgeryToken()
+                        <span class="small text-danger fw-semibold">Cari Pro abunəliyi ləğv etmək istəyirsiniz?</span>
+                        <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-3">Pro-nu Ləğv Et</button>
+                    </form>
+                </div>
+            </div>
+            <div class="modal-footer border-top-0 pt-0">
+                <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Bağla</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function copyTempPassword() {
+            const codeEl = document.getElementById('oneTimeTempPassword');
+            const btn = document.getElementById('copyTempPwBtn');
+            if (!codeEl || !navigator.clipboard) return;
+            navigator.clipboard.writeText(codeEl.textContent || '').then(() => {
+                if (btn) btn.innerHTML = '<i class="fa-solid fa-check me-1"></i> Kopyalandı';
+            });
+        }
+
+        function openLockConfirmModal(btnEl) {
+            const userId = btnEl.dataset.userId;
+            const fullName = btnEl.dataset.userName || '';
+            const isCurrentlyLocked = btnEl.dataset.isLocked === 'true';
+            const form = document.getElementById('lockConfirmForm');
+            const title = document.getElementById('lockModalTitle');
+            const msg = document.getElementById('lockModalMessage');
+            const btn = document.getElementById('lockModalSubmitBtn');
+
+            form.action = '/Users/ToggleLock/' + userId;
+            if (isCurrentlyLocked) {
+                title.textContent = 'Hesabı Blokdan Çıxar';
+                msg.textContent = fullName + ' adlı istifadəçinin blokunu açmaq istədiyinizə əminsiniz?';
+                btn.className = 'btn btn-success rounded-pill px-4';
+                btn.textContent = 'Blokdan Çıxar';
+            } else {
+                title.textContent = 'Hesabı Blokla';
+                msg.textContent = fullName + ' adlı istifadəçini bloklamaq istədiyinizə əminsiniz? Bütün aktiv sessiyalar və tokenlər dərhal ləğv olunacaq.';
+                btn.className = 'btn btn-danger rounded-pill px-4';
+                btn.textContent = 'Blokla';
+            }
+
+            new bootstrap.Modal(document.getElementById('confirmLockModal')).show();
+        }
+
+        function openProModal(btnEl) {
+            const userId = btnEl.dataset.userId;
+            const fullName = btnEl.dataset.userName || '';
+            const isCurrentlyPro = btnEl.dataset.isPro === 'true';
+            document.getElementById('proModalUserName').textContent = fullName;
+            document.getElementById('grantProForm').action = '/Users/GrantPro/' + userId;
+            document.getElementById('revokeProForm').action = '/Users/RevokePro/' + userId;
+
+            const revokeSec = document.getElementById('revokeProSection');
+            if (isCurrentlyPro) {
+                revokeSec.classList.remove('d-none');
+            } else {
+                revokeSec.classList.add('d-none');
+            }
+
+            new bootstrap.Modal(document.getElementById('grantProModal')).show();
+        }
+    </script>
+}

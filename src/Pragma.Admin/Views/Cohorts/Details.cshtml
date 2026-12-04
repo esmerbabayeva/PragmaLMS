@@ -1,0 +1,403 @@
+@model Pragma.Admin.Models.CohortDetailViewModel
+@using Pragma.Domain.Enums
+@{
+    ViewData["Title"] = $"{Model.Cohort.Name} - Kohort Detalları";
+}
+
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+            <h4 class="fw-bold mb-0">@Model.Cohort.Name</h4>
+            @if (Model.Cohort.Status == CohortStatus.Active)
+            {
+                <span class="badge bg-success bg-opacity-10 text-success fw-semibold px-2.5 py-1">Aktiv</span>
+            }
+            else if (Model.Cohort.Status == CohortStatus.Upcoming)
+            {
+                <span class="badge bg-warning bg-opacity-10 text-warning fw-semibold px-2.5 py-1">Planlaşdırılır</span>
+            }
+            else if (Model.Cohort.Status == CohortStatus.Finished)
+            {
+                <span class="badge bg-secondary bg-opacity-10 text-secondary fw-semibold px-2.5 py-1">Bitib</span>
+            }
+            else
+            {
+                <span class="badge bg-danger bg-opacity-10 text-danger fw-semibold px-2.5 py-1">Ləğv edilib</span>
+            }
+        </div>
+        <p class="text-muted small mb-0">Kurs: <strong>@Model.Cohort.CourseTitle</strong> | Müəllim: <strong>@(Model.Cohort.TeacherFullName ?? "Təyin edilməyib")</strong></p>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="Edit" asp-route-id="@Model.Cohort.Id" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+            <i class="fa-solid fa-pen-to-square me-1"></i> Redaktə Et
+        </a>
+        <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#enrollStudentModal">
+            <i class="fa-solid fa-user-plus me-1"></i> Tələbə Əlavə Et
+        </button>
+        <a asp-action="Index" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+            <i class="fa-solid fa-arrow-left me-1"></i> Siyahıya Qayıt
+        </a>
+    </div>
+</div>
+
+<!-- 1. PARAMETRLƏR VƏ ÇƏKİLƏR KARTLARI -->
+<div class="row g-3 mb-4">
+    <div class="col-12 col-md-4">
+        <div class="card p-3 h-100 shadow-sm border-0">
+            <span class="text-muted small text-uppercase font-monospace">Tarix və Müddət</span>
+            <div class="mt-2">
+                <div class="fw-semibold font-monospace small">Başlama: @Model.Cohort.StartDate.ToString("dd.MM.yyyy")</div>
+                <div class="fw-semibold font-monospace small">Bitmə: @(Model.Cohort.EndDate?.ToString("dd.MM.yyyy") ?? "Müddətsiz")</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="card p-3 h-100 shadow-sm border-0">
+            <span class="text-muted small text-uppercase font-monospace">Davamiyyət Qaydası</span>
+            <div class="mt-2">
+                <div class="small">Max Qayıb Limiti: <strong class="text-danger">@Model.Cohort.MaxAbsenceLimit</strong></div>
+                <div class="small">Gecikmə Nisbəti: <strong>@Model.Cohort.LateToAbsenceRatio gecikmə = 1 qayıb</strong></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="card p-3 h-100 shadow-sm border-0">
+            <span class="text-muted small text-uppercase font-monospace">Akademik Çəkilər</span>
+            <div class="mt-2">
+                <span class="badge bg-primary bg-opacity-10 text-primary font-monospace me-1">Quiz: @Model.Cohort.QuizWeight%</span>
+                <span class="badge bg-warning bg-opacity-10 text-warning font-monospace me-1">Mini: @Model.Cohort.MiniProjectWeight%</span>
+                <span class="badge bg-danger bg-opacity-10 text-danger font-monospace">Final: @Model.Cohort.FinalWeight%</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 2. HƏFTƏLİK DƏRS CƏDVƏLİ -->
+<div class="card shadow-sm border-0 mb-4 p-4">
+    <div class="d-flex align-items-center justify-content-between mb-3">
+        <h6 class="fw-bold mb-0">📅 Həftəlik Dərs Cədvəli</h6>
+    </div>
+
+    @if (Model.Cohort.Schedules.Count == 0)
+    {
+        <div class="text-muted small text-center py-3">Bu kohort üçün hələ dərs saatları təyin edilməyib.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead class="table-light font-monospace small">
+                    <tr>
+                        <th>Həftənin Günü</th>
+                        <th>Başlama Saatı</th>
+                        <th>Bitmə Saatı</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var s in Model.Cohort.Schedules)
+                    {
+                        <tr>
+                            <td class="fw-semibold">@s.DayOfWeek</td>
+                            <td class="font-monospace">@s.StartTime.ToString(@"hh\:mm")</td>
+                            <td class="font-monospace">@s.EndTime.ToString(@"hh\:mm")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<!-- 3. TƏLƏBƏLƏR VƏ QİYMƏTLƏNDİRMƏ CƏDVƏLİ -->
+<div class="card shadow-sm border-0 overflow-hidden">
+    <div class="p-3 border-bottom d-flex align-items-center justify-content-between">
+        <h6 class="fw-bold mb-0">👥 Qeydiyyatlı Tələbələr (@Model.Students.Count)</h6>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 text-nowrap">
+            <thead class="table-light text-uppercase font-monospace" style="font-size: 11px;">
+                <tr>
+                    <th class="ps-4">Tələbə</th>
+                    <th class="text-center">Status</th>
+                    <th class="text-center">Davamiyyət</th>
+                    <th class="text-center">Yekun Bal</th>
+                    <th class="text-end pe-4">İnzibati Düzəliş</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Students.Count == 0)
+                {
+                    <tr>
+                        <td colspan="5" class="text-center py-5 text-muted">
+                            <i class="fa-solid fa-user-slash fa-2xl mb-3 opacity-50"></i>
+                            <p class="small mb-0">Bu kohortda hələ heç bir tələbə yoxdur.</p>
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var st in Model.Students)
+                    {
+                        <tr>
+                            <td class="ps-4">
+                                <div class="fw-bold">@st.FullName</div>
+                                <div class="text-muted font-monospace" style="font-size: 11px;">@st.Email</div>
+                            </td>
+                            <td class="text-center">
+                                @if (st.Status == CohortEnrollmentStatus.Enrolled)
+                                {
+                                    <span class="badge bg-success bg-opacity-10 text-success fw-semibold px-2 py-0.5">Aktiv</span>
+                                }
+                                else if (st.Status == CohortEnrollmentStatus.Completed)
+                                {
+                                    <span class="badge bg-primary bg-opacity-10 text-primary fw-semibold px-2 py-0.5">Bitirib</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-danger bg-opacity-10 text-danger fw-semibold px-2 py-0.5">Dropped</span>
+                                }
+                            </td>
+                            <td class="text-center font-monospace small">
+                                <span class="@(st.EffectiveAbsences > Model.Cohort.MaxAbsenceLimit ? "text-danger fw-bold" : "text-dark")">
+                                    @st.EffectiveAbsences qayıb
+                                </span>
+                                @if (st.HasAbsenceWarning)
+                                {
+                                    <div class="text-danger fw-bold" style="font-size: 10px;">⚠️ Limitə yaxındır</div>
+                                }
+                            </td>
+                            <td class="text-center">
+                                <div class="font-monospace fw-bold @((st.OfficialFinalScore ?? 0) >= 70 ? "text-success" : "text-dark")">
+                                    @(st.OfficialFinalScore.HasValue ? st.OfficialFinalScore.Value.ToString("0.0") : "-")
+                                </div>
+                                @if (st.IsProvisional)
+                                {
+                                    <span class="badge bg-warning bg-opacity-10 text-warning font-monospace" style="font-size: 9px;">Müvəqqəti</span>
+                                }
+                            </td>
+                            <td class="text-end pe-4">
+                                <div class="btn-group btn-group-sm">
+                                    <button type="button" class="btn btn-outline-warning rounded-pill px-2.5"
+                                            onclick="openAdjustModal('@st.StudentId', '@st.FullName', '', '', '@st.EffectiveAbsences', '0')">
+                                        <i class="fa-solid fa-sliders me-1"></i> Bal
+                                    </button>
+                                    <button type="button" class="btn btn-outline-info rounded-pill px-2.5 ms-1"
+                                            onclick="openAttendanceModal('@st.StudentId', '@st.FullName')">
+                                        <i class="fa-solid fa-calendar-check me-1"></i> Davamiyyət
+                                    </button>
+                                    @if (st.Status == CohortEnrollmentStatus.Dropped)
+                                    {
+                                        <button type="button" class="btn btn-outline-success rounded-pill px-2.5 ms-1"
+                                                onclick="openReinstateModal('@st.StudentId', '@st.FullName')">
+                                            <i class="fa-solid fa-user-check me-1"></i> Bərpa Et
+                                        </button>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- MODAL 1: TƏLƏBƏ ƏLAVƏ ET -->
+<div class="modal fade" id="enrollStudentModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-bottom-0 pb-0">
+                <h5 class="modal-title fw-bold">Tələbəni Kohorta Qeydiyyatdan Keçir</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form asp-action="EnrollStudent" asp-route-id="@Model.Cohort.Id" method="post">
+                @Html.AntiForgeryToken()
+                <div class="modal-body">
+                    <p class="small text-muted mb-3">Tələbənin sistemdəki User ID-sini daxil edin:</p>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Tələbə ID (Guid) *</label>
+                        <input asp-for="NewEnrollment.StudentId" class="form-control rounded-3 font-monospace" placeholder="00000000-0000-0000-0000-000000000000" required />
+                    </div>
+                </div>
+                <div class="modal-footer border-top-0 pt-0">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Ləğv et</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4">Qeydiyyatdan Keçir</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL 2: İNZİBATİ BAL VƏ DAVAMİYYƏT DÜZƏLİŞİ -->
+<div class="modal fade" id="adjustGradeModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-bottom-0 pb-0">
+                <h5 class="modal-title fw-bold">İnzibati Bal və Davamiyyət Düzəlişi ⚖️</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form asp-action="AdjustGrade" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" asp-for="AdjustGrade.CohortId" value="@Model.Cohort.Id" />
+                <input type="hidden" id="modalEnrollmentId" asp-for="AdjustGrade.EnrollmentId" />
+
+                <div class="modal-body">
+                    <div class="alert alert-warning small rounded-3 mb-3">
+                        <i class="fa-solid fa-triangle-exclamation me-1"></i>
+                        Bu əməliyyat yalnız Admin tərəfindən icra edilir və səbəbi ilə birlikdə sistemin <strong>Audit Jurnalına</strong> qeyd olunur.
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small text-muted">Tələbə:</label>
+                        <div id="modalStudentName" class="fw-bold"></div>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label asp-for="AdjustGrade.MiniProjectGrade" class="form-label small fw-semibold">Mini Layihə Balı</label>
+                            <input asp-for="AdjustGrade.MiniProjectGrade" id="modalMini" type="number" step="0.1" min="0" max="100" class="form-control rounded-3" />
+                        </div>
+                        <div class="col-6">
+                            <label asp-for="AdjustGrade.FinalGrade" class="form-label small fw-semibold">Final İmtahan Balı</label>
+                            <input asp-for="AdjustGrade.FinalGrade" id="modalFinal" type="number" step="0.1" min="0" max="100" class="form-control rounded-3" />
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label asp-for="AdjustGrade.AbsentCount" class="form-label small fw-semibold">Qayıb Sayı</label>
+                            <input asp-for="AdjustGrade.AbsentCount" id="modalAbsent" type="number" min="0" max="50" class="form-control rounded-3" />
+                        </div>
+                        <div class="col-6">
+                            <label asp-for="AdjustGrade.LateCount" class="form-label small fw-semibold">Gecikmə Sayı</label>
+                            <input asp-for="AdjustGrade.LateCount" id="modalLate" type="number" min="0" max="50" class="form-control rounded-3" />
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="AdjustGrade.Reason" class="form-label small fw-semibold">Düzəlişin Səbəbi * (Audit üçün)</label>
+                        <textarea asp-for="AdjustGrade.Reason" class="form-control rounded-3" rows="2" placeholder="məs: Tələbə üzrlü səbəbdən arayış təqdim etdi..." required></textarea>
+                        <span asp-validation-for="AdjustGrade.Reason" class="text-danger small"></span>
+                    </div>
+                </div>
+                <div class="modal-footer border-top-0 pt-0">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Ləğv et</button>
+                    <button type="submit" class="btn btn-warning rounded-pill px-4 fw-semibold">Düzəlişi Təsdiqlə</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 4. TƏLƏBƏNİ BƏRPA ET MODALI -->
+<div class="modal fade" id="reinstateStudentModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-bottom-0 pb-0">
+                <h5 class="modal-title fw-bold">Tələbəni Kohorta Bərpa Et 👤</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form asp-action="ReinstateStudent" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="CohortId" value="@Model.Cohort.Id" />
+                <input type="hidden" id="reinstateStudentId" name="StudentId" />
+
+                <div class="modal-body">
+                    <div class="alert alert-info small rounded-3 mb-3">
+                        Xaric edilmiş (Dropped) tələbə qrupa bərpa olunacaq. Qaydalara əsasən bərpa üçün məcburi əsaslandırma tələb olunur və Audit jurnalı qeydə alınır.
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small text-muted">Tələbə:</label>
+                        <div id="reinstateStudentName" class="fw-bold"></div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Bərpa Səbəbi * (Audit üçün məcburidir)</label>
+                        <textarea name="Reason" class="form-control rounded-3" rows="3" placeholder="məs: Tələbə xəstəlik arayışı təqdim etdi, dekanlığın razılığı ilə bərpa edilir..." required></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-top-0 pt-0">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Ləğv et</button>
+                    <button type="submit" class="btn btn-success rounded-pill px-4 fw-semibold">Bərpanı Təsdiqlə</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 5. DAVAMİYYƏT DÜZƏLİŞİ MODALI -->
+<div class="modal fade" id="adjustAttendanceModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-bottom-0 pb-0">
+                <h5 class="modal-title fw-bold">Davamiyyət Düzəlişi 📅</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form asp-action="AdjustAttendance" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="CohortId" value="@Model.Cohort.Id" />
+                <input type="hidden" id="attendanceStudentId" name="StudentId" />
+
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small text-muted">Tələbə:</label>
+                        <div id="attendanceStudentName" class="fw-bold"></div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Dərs Tarixi *</label>
+                        <input type="date" name="Date" class="form-control rounded-3" value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Davamiyyət Statusu *</label>
+                        <select name="Status" class="form-select rounded-3">
+                            <option value="@AttendanceStatus.Present">İştirak edib (Present)</option>
+                            <option value="@AttendanceStatus.Absent">Qayıb (Absent)</option>
+                            <option value="@AttendanceStatus.Excused">Üzrlü (Excused)</option>
+                            <option value="@AttendanceStatus.Late">Gecikib (Late)</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Qeyd / Əsaslandırma</label>
+                        <input type="text" name="Reason" class="form-control rounded-3" placeholder="Admin tərəfindən düzəliş" />
+                    </div>
+                </div>
+                <div class="modal-footer border-top-0 pt-0">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Ləğv et</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4 fw-semibold">Yadda Saxla</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function openAdjustModal(enrollmentId, studentName, mini, final, absent, late) {
+            document.getElementById('modalEnrollmentId').value = enrollmentId;
+            document.getElementById('modalStudentName').textContent = studentName;
+            document.getElementById('modalMini').value = mini !== '' && mini !== 'null' ? mini : '';
+            document.getElementById('modalFinal').value = final !== '' && final !== 'null' ? final : '';
+            document.getElementById('modalAbsent').value = absent;
+            document.getElementById('modalLate').value = late;
+
+            var modal = new bootstrap.Modal(document.getElementById('adjustGradeModal'));
+            modal.show();
+        }
+
+        function openReinstateModal(studentId, studentName) {
+            document.getElementById('reinstateStudentId').value = studentId;
+            document.getElementById('reinstateStudentName').textContent = studentName;
+
+            var modal = new bootstrap.Modal(document.getElementById('reinstateStudentModal'));
+            modal.show();
+        }
+
+        function openAttendanceModal(studentId, studentName) {
+            document.getElementById('attendanceStudentId').value = studentId;
+            document.getElementById('attendanceStudentName').textContent = studentName;
+
+            var modal = new bootstrap.Modal(document.getElementById('adjustAttendanceModal'));
+            modal.show();
+        }
+    </script>
+}

@@ -13,3 +13,10 @@ public record AiQuizHintResponseDto(
     string QuestionText,
     string SocraticHint
 );
+
+public record AiQuotaDto(
+    bool IsUnlimited,
+    int? DailyLimit,
+    int UsedToday,
+    int? RemainingToday
+);

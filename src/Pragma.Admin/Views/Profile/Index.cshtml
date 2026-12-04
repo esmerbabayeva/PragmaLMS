@@ -1,0 +1,323 @@
+@model AdminProfileViewModel
+@{
+    ViewData["Title"] = "Profilim";
+    var activeTab = Model.ActiveTab ?? "profile";
+}
+
+<div class="container-fluid px-4 py-4">
+    <div class="d-flex align-items-center justify-content-between mb-4">
+        <div>
+            <h4 class="fw-bold mb-1"><i class="fa-solid fa-user-circle text-primary me-2"></i>Profilim</h4>
+            <p class="text-muted mb-0 small">Admin hesab məlumatlarınızı idarə edin</p>
+        </div>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <i class="fa-solid fa-circle-check me-2"></i>@TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="fa-solid fa-circle-xmark me-2"></i>@TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <div class="row g-4">
+        <!-- Sol: Hesab Kartı -->
+        <div class="col-lg-3">
+            @{
+                var fnInitial = !string.IsNullOrWhiteSpace(Model.Profile?.FirstName) ? Model.Profile!.FirstName.Trim()[0].ToString() : string.Empty;
+                var lnInitial = !string.IsNullOrWhiteSpace(Model.Profile?.LastName) ? Model.Profile!.LastName.Trim()[0].ToString() : string.Empty;
+                var avatarInitials = (fnInitial + lnInitial).ToUpperInvariant();
+                if (string.IsNullOrEmpty(avatarInitials))
+                {
+                    avatarInitials = "AD";
+                }
+                var hasAvatar = !string.IsNullOrWhiteSpace(Model.Profile?.AvatarUrl);
+            }
+            <div class="card text-center p-4">
+                <div class="mx-auto rounded-circle d-flex align-items-center justify-content-center bg-primary bg-opacity-10 mb-3 overflow-hidden border"
+                     style="width:88px;height:88px;">
+                    <img id="adminAvatarPreviewImg"
+                         src="@(hasAvatar ? Url.Action("Avatar", "Profile", new { v = Model.Profile!.AvatarUrl }) : "")"
+                         alt="Profil şəkli"
+                         class="w-100 h-100 object-fit-cover @(hasAvatar ? "" : "d-none")" />
+                    <span id="adminAvatarInitials"
+                          class="fw-bold fs-4 text-primary @(hasAvatar ? "d-none" : "")">@avatarInitials</span>
+                </div>
+                <h6 class="fw-bold mb-1">@Model.Profile?.FullName</h6>
+                <span class="badge bg-danger mb-2">Admin</span>
+                <p class="text-muted small mb-0">@Model.Profile?.Email</p>
+                @if (!string.IsNullOrEmpty(Model.Profile?.PhoneNumber))
+                {
+                    <p class="text-muted small mb-0 mt-1"><i class="fa-solid fa-phone me-1"></i>@Model.Profile.PhoneNumber</p>
+                }
+
+                <div class="mt-3 pt-3 border-top">
+                    <form id="adminAvatarUploadForm" asp-action="UploadAvatar" asp-controller="Profile" method="post" enctype="multipart/form-data">
+                        @Html.AntiForgeryToken()
+                        <input type="file" id="adminAvatarInput" name="avatarFile"
+                               accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" class="d-none" />
+                        <div class="d-grid gap-2">
+                            <button type="button" id="adminAvatarChooseBtn" class="btn btn-outline-primary btn-sm">
+                                <i class="fa-solid fa-camera me-1"></i>Şəkil yüklə
+                            </button>
+                        </div>
+                        <div class="form-text text-muted mt-1" style="font-size:0.75rem;">JPG, PNG, WebP (maks. 2 MB)</div>
+                        <div id="adminAvatarClientError" class="alert alert-danger py-2 px-2 small mt-2 mb-0 d-none" role="alert"></div>
+                    </form>
+
+                    @if (hasAvatar)
+                    {
+                        <div class="mt-2">
+                            <button type="button" id="adminAvatarDeleteAskBtn" class="btn btn-outline-danger btn-sm w-100">
+                                <i class="fa-solid fa-trash-can me-1"></i>Şəkli sil
+                            </button>
+                            <div id="adminAvatarDeleteConfirmBox" class="mt-2 p-2 border rounded bg-light d-none">
+                                <p class="small text-muted mb-2">Profil şəkli silinsin?</p>
+                                <div class="d-flex gap-2 justify-content-center">
+                                    <form asp-action="DeleteAvatar" asp-controller="Profile" method="post" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn btn-danger btn-sm">Bəli, sil</button>
+                                    </form>
+                                    <button type="button" id="adminAvatarDeleteCancelBtn" class="btn btn-secondary btn-sm">Ləğv et</button>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Sağ: Tablar -->
+        <div class="col-lg-9">
+            <div class="card">
+                <div class="card-header bg-white border-bottom">
+                    <ul class="nav nav-tabs card-header-tabs" id="profileTabs">
+                        <li class="nav-item">
+                            <a class="nav-link @(activeTab == "profile" ? "active" : "")"
+                               href="#profile" data-bs-toggle="tab">
+                                <i class="fa-solid fa-id-card me-1"></i>Profil
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link @(activeTab == "password" ? "active" : "")"
+                               href="#password" data-bs-toggle="tab">
+                                <i class="fa-solid fa-lock me-1"></i>Şifrə
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+
+                <div class="card-body tab-content p-4">
+                    <!-- Profil Tabi -->
+                    <div class="tab-pane fade @(activeTab == "profile" ? "show active" : "")" id="profile">
+                        <h6 class="fw-semibold mb-4">Profil Məlumatları</h6>
+                        <form asp-action="Update" asp-controller="Profile" method="post">
+                            @Html.AntiForgeryToken()
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label asp-for="UpdateProfile.FirstName" class="form-label fw-medium">Ad <span class="text-danger">*</span></label>
+                                    <input asp-for="UpdateProfile.FirstName" class="form-control" placeholder="Adınız" />
+                                    <span asp-validation-for="UpdateProfile.FirstName" class="text-danger small"></span>
+                                </div>
+                                <div class="col-md-6">
+                                    <label asp-for="UpdateProfile.LastName" class="form-label fw-medium">Soyad <span class="text-danger">*</span></label>
+                                    <input asp-for="UpdateProfile.LastName" class="form-control" placeholder="Soyadınız" />
+                                    <span asp-validation-for="UpdateProfile.LastName" class="text-danger small"></span>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-medium">E-poçt</label>
+                                    <input class="form-control bg-light" value="@Model.Profile?.Email" readonly title="E-poçt bu paneldən dəyişdirilmir" />
+                                    <div class="form-text text-muted">E-poçt tələbə portalından dəyişdirilə bilər.</div>
+                                </div>
+                                <div class="col-md-6">
+                                    <label asp-for="UpdateProfile.PhoneNumber" class="form-label fw-medium">Telefon</label>
+                                    <input asp-for="UpdateProfile.PhoneNumber" class="form-control" placeholder="+994 50 XXX XX XX" />
+                                    <span asp-validation-for="UpdateProfile.PhoneNumber" class="text-danger small"></span>
+                                </div>
+                                <div class="col-12">
+                                    <label asp-for="UpdateProfile.Bio" class="form-label fw-medium">Qısa Təqdimat (Bio)</label>
+                                    <textarea asp-for="UpdateProfile.Bio" class="form-control" rows="3"
+                                              maxlength="500" placeholder="Özünüz haqqında qısa məlumat (maks. 500 simvol)"></textarea>
+                                    <span asp-validation-for="UpdateProfile.Bio" class="text-danger small"></span>
+                                    <div class="form-text">Maks. 500 simvol</div>
+                                </div>
+                                <div class="col-12">
+                                    <div class="d-flex gap-2">
+                                        <button type="submit" class="btn btn-primary px-4">
+                                            <i class="fa-solid fa-floppy-disk me-1"></i>Yadda Saxla
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- Şifrə Tabi -->
+                    <div class="tab-pane fade @(activeTab == "password" ? "show active" : "")" id="password">
+                        <h6 class="fw-semibold mb-4">Şifrəni Dəyiş</h6>
+                        <div class="alert alert-info d-flex align-items-start gap-2 mb-4" role="note">
+                            <i class="fa-solid fa-circle-info mt-1"></i>
+                            <div>Şifrə dəyişdirildikdə cari sessiyanız aktiv qalır, digər bütün cihazlardakı aktiv sessiyalar sonlandırılır.</div>
+                        </div>
+                        <form asp-action="ChangePassword" asp-controller="Profile" method="post">
+                            @Html.AntiForgeryToken()
+                            @if (!ViewData.ModelState.IsValid && ViewData.ModelState[string.Empty]?.Errors.Count > 0)
+                            {
+                                <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+                            }
+                            <div class="row g-3" style="max-width: 480px;">
+                                <div class="col-12">
+                                    <label asp-for="ChangePassword.CurrentPassword" class="form-label fw-medium">Cari Şifrə <span class="text-danger">*</span></label>
+                                    <div class="input-group">
+                                        <input asp-for="ChangePassword.CurrentPassword" class="form-control" type="password" autocomplete="current-password" />
+                                        <button class="btn btn-outline-secondary toggle-pw-btn" type="button" aria-label="Şifrəni göstər" aria-pressed="false" title="Şifrəni göstər"><i class="fa-regular fa-eye" aria-hidden="true"></i></button>
+                                    </div>
+                                    <span asp-validation-for="ChangePassword.CurrentPassword" class="text-danger small"></span>
+                                </div>
+                                <div class="col-12">
+                                    <label asp-for="ChangePassword.NewPassword" class="form-label fw-medium">Yeni Şifrə <span class="text-danger">*</span></label>
+                                    <div class="input-group">
+                                        <input asp-for="ChangePassword.NewPassword" class="form-control" type="password" autocomplete="new-password" />
+                                        <button class="btn btn-outline-secondary toggle-pw-btn" type="button" aria-label="Şifrəni göstər" aria-pressed="false" title="Şifrəni göstər"><i class="fa-regular fa-eye" aria-hidden="true"></i></button>
+                                    </div>
+                                    <span asp-validation-for="ChangePassword.NewPassword" class="text-danger small"></span>
+                                    <div class="form-text">Ən azı 8 simvol, böyük/kiçik hərf, rəqəm və xüsusi simvol.</div>
+                                </div>
+                                <div class="col-12">
+                                    <label asp-for="ChangePassword.ConfirmNewPassword" class="form-label fw-medium">Şifrəni Təkrarla <span class="text-danger">*</span></label>
+                                    <div class="input-group">
+                                        <input asp-for="ChangePassword.ConfirmNewPassword" class="form-control" type="password" autocomplete="new-password" />
+                                        <button class="btn btn-outline-secondary toggle-pw-btn" type="button" aria-label="Şifrəni göstər" aria-pressed="false" title="Şifrəni göstər"><i class="fa-regular fa-eye" aria-hidden="true"></i></button>
+                                    </div>
+                                    <span asp-validation-for="ChangePassword.ConfirmNewPassword" class="text-danger small"></span>
+                                </div>
+                                <div class="col-12">
+                                    <button type="submit" class="btn btn-warning px-4">
+                                        <i class="fa-solid fa-key me-1"></i>Şifrəni Dəyiş
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            document.querySelectorAll('.toggle-pw-btn').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var input = btn.previousElementSibling;
+                    if (!input) return;
+                    var isPw = input.type === 'password';
+                    input.type = isPw ? 'text' : 'password';
+                    btn.setAttribute('aria-pressed', isPw ? 'true' : 'false');
+                    var label = isPw ? 'Şifrəni gizlət' : 'Şifrəni göstər';
+                    btn.setAttribute('aria-label', label);
+                    btn.setAttribute('title', label);
+                    var icon = btn.querySelector('i');
+                    if (icon) {
+                        icon.classList.toggle('fa-eye', !isPw);
+                        icon.classList.toggle('fa-eye-slash', isPw);
+                    }
+                });
+            });
+
+            var hash = window.location.hash;
+            if (hash) {
+                var tab = document.querySelector('[href="' + hash + '"]');
+                if (tab) {
+                    new bootstrap.Tab(tab).show();
+                }
+            }
+            document.querySelectorAll('[data-bs-toggle="tab"]').forEach(function (el) {
+                el.addEventListener('shown.bs.tab', function (e) {
+                    history.replaceState(null, '', e.target.getAttribute('href'));
+                });
+            });
+
+            var avatarInput = document.getElementById('adminAvatarInput');
+            var avatarChooseBtn = document.getElementById('adminAvatarChooseBtn');
+            var avatarUploadForm = document.getElementById('adminAvatarUploadForm');
+            var avatarErrorBox = document.getElementById('adminAvatarClientError');
+            var avatarPreviewImg = document.getElementById('adminAvatarPreviewImg');
+            var avatarInitials = document.getElementById('adminAvatarInitials');
+
+            if (avatarChooseBtn && avatarInput && avatarUploadForm) {
+                avatarChooseBtn.addEventListener('click', function () {
+                    avatarInput.value = '';
+                    avatarInput.click();
+                });
+
+                avatarInput.addEventListener('change', function () {
+                    if (avatarErrorBox) {
+                        avatarErrorBox.classList.add('d-none');
+                        avatarErrorBox.textContent = '';
+                    }
+                    var file = avatarInput.files && avatarInput.files[0];
+                    if (!file) return;
+
+                    var allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+                    var ext = (file.name.split('.').pop() || '').toLowerCase();
+                    var allowedExts = ['jpg', 'jpeg', 'png', 'webp'];
+                    if (allowedTypes.indexOf(file.type) === -1 && allowedExts.indexOf(ext) === -1) {
+                        if (avatarErrorBox) {
+                            avatarErrorBox.textContent = 'Yalnız JPG, PNG və ya WebP formatında şəkil seçin.';
+                            avatarErrorBox.classList.remove('d-none');
+                        }
+                        avatarInput.value = '';
+                        return;
+                    }
+
+                    if (file.size > 2 * 1024 * 1024) {
+                        if (avatarErrorBox) {
+                            avatarErrorBox.textContent = 'Şəkil ölçüsü maksimum 2 MB ola bilər.';
+                            avatarErrorBox.classList.remove('d-none');
+                        }
+                        avatarInput.value = '';
+                        return;
+                    }
+
+                    if (avatarPreviewImg) {
+                        var reader = new FileReader();
+                        reader.onload = function (ev) {
+                            avatarPreviewImg.src = ev.target.result;
+                            avatarPreviewImg.classList.remove('d-none');
+                            if (avatarInitials) avatarInitials.classList.add('d-none');
+                        };
+                        reader.readAsDataURL(file);
+                    }
+
+                    avatarChooseBtn.disabled = true;
+                    avatarChooseBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Yüklənir...';
+                    avatarUploadForm.submit();
+                });
+            }
+
+            var delAskBtn = document.getElementById('adminAvatarDeleteAskBtn');
+            var delConfirmBox = document.getElementById('adminAvatarDeleteConfirmBox');
+            var delCancelBtn = document.getElementById('adminAvatarDeleteCancelBtn');
+            if (delAskBtn && delConfirmBox) {
+                delAskBtn.addEventListener('click', function () {
+                    delConfirmBox.classList.toggle('d-none');
+                });
+            }
+            if (delCancelBtn && delConfirmBox) {
+                delCancelBtn.addEventListener('click', function () {
+                    delConfirmBox.classList.add('d-none');
+                });
+            }
+        });
+    </script>
+}

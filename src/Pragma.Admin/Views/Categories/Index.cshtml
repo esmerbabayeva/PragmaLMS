@@ -25,6 +25,7 @@
                     <th>Açıqlama</th>
                     <th>Kurs Sayı</th>
                     <th>İkon</th>
+                    <th class="text-end pe-3">Əməliyyat</th>
                 </tr>
             </thead>
             <tbody>
@@ -41,10 +42,64 @@
                         <td>
                             <code class="small text-muted">@(cat.IconName ?? "folder")</code>
                         </td>
+                        <td class="text-end pe-3 text-nowrap">
+                            <div class="d-inline-flex align-items-center justify-content-end gap-1 flex-nowrap">
+                                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-2 text-nowrap"
+                                        onclick="openEditCategoryModal('@cat.Id', '@Html.Raw(Html.Encode(cat.Name))', '@Html.Raw(Html.Encode(cat.Description ?? ""))', '@(cat.IconName ?? "")', '@cat.SortOrder')">
+                                    <i class="fa-solid fa-pen-to-square me-1"></i> Redaktə
+                                </button>
+                                <form asp-action="Delete" asp-route-id="@cat.Id" method="post" class="d-inline m-0" onsubmit="return confirm('Bu kateqoriyanı silmək istədiyinizə əminsiniz?');">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-2 text-nowrap">
+                                        <i class="fa-solid fa-trash me-1"></i> Sil
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
                     </tr>
                 }
             </tbody>
         </table>
+    </div>
+</div>
+
+<!-- Kateqoriya Redaktə Modal Pəncərəsi -->
+<div class="modal fade" id="editCategoryModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-bottom-0 pb-0">
+                <h5 class="modal-title fw-bold">Kateqoriyanı Redaktə Et</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form asp-action="Edit" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="editCatId" name="Id" />
+                <div class="modal-body space-y-3">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Kateqoriya Adı (AZ - Əsas) *</label>
+                        <input id="editCatName" name="Name" class="form-control rounded-3" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Açıqlama (AZ)</label>
+                        <textarea id="editCatDesc" name="Description" class="form-control rounded-3" rows="2"></textarea>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-6 mb-3">
+                            <label class="form-label small fw-semibold">İkon Adı</label>
+                            <input id="editCatIcon" name="IconName" class="form-control rounded-3" />
+                        </div>
+                        <div class="col-6 mb-3">
+                            <label class="form-label small fw-semibold">Sıra №</label>
+                            <input id="editCatOrder" name="SortOrder" type="number" class="form-control rounded-3" />
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-top-0 pt-0">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">İmtina</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4">Yadda Saxla</button>
+                </div>
+            </form>
+        </div>
     </div>
 </div>
 
@@ -60,14 +115,38 @@
                 @Html.AntiForgeryToken()
                 <div class="modal-body space-y-3">
                     <div class="mb-3">
-                        <label asp-for="NewCategory.Name" class="form-label small fw-semibold">Kateqoriya Adı</label>
+                        <label asp-for="NewCategory.Name" class="form-label small fw-semibold">Kateqoriya Adı (AZ - Əsas)</label>
                         <input asp-for="NewCategory.Name" class="form-control rounded-3" placeholder="Məs: Mobil Proqramlaşdırma" required />
                         <span asp-validation-for="NewCategory.Name" class="text-danger small"></span>
                     </div>
 
                     <div class="mb-3">
-                        <label asp-for="NewCategory.Description" class="form-label small fw-semibold">Açıqlama</label>
+                        <label asp-for="NewCategory.Description" class="form-label small fw-semibold">Açıqlama (AZ)</label>
                         <textarea asp-for="NewCategory.Description" class="form-control rounded-3" rows="2" placeholder="Flutter, Swift və Android tədris modulları..."></textarea>
+                    </div>
+
+                    <div class="p-3 bg-light rounded-3 mb-3 border">
+                        <div class="fw-bold small text-secondary mb-2">🌐 Çoxdilli Tərcümələr (İxtiyari)</div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-6">
+                                <label asp-for="NewCategory.NameEn" class="form-label small text-muted">Ad (EN)</label>
+                                <input asp-for="NewCategory.NameEn" class="form-control form-control-sm rounded-2" placeholder="Mobile Development" />
+                            </div>
+                            <div class="col-6">
+                                <label asp-for="NewCategory.NameRu" class="form-label small text-muted">Ad (RU)</label>
+                                <input asp-for="NewCategory.NameRu" class="form-control form-control-sm rounded-2" placeholder="Мобильная разработка" />
+                            </div>
+                        </div>
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <label asp-for="NewCategory.DescriptionEn" class="form-label small text-muted">Açıqlama (EN)</label>
+                                <textarea asp-for="NewCategory.DescriptionEn" class="form-control form-control-sm rounded-2" rows="2" placeholder="Flutter, Swift and Android..."></textarea>
+                            </div>
+                            <div class="col-6">
+                                <label asp-for="NewCategory.DescriptionRu" class="form-label small text-muted">Açıqlama (RU)</label>
+                                <textarea asp-for="NewCategory.DescriptionRu" class="form-control form-control-sm rounded-2" rows="2" placeholder="Модули Flutter, Swift..."></textarea>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="row g-2">
@@ -89,3 +168,18 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        function openEditCategoryModal(id, name, desc, icon, order) {
+            document.getElementById('editCatId').value = id;
+            document.getElementById('editCatName').value = name;
+            document.getElementById('editCatDesc').value = desc !== '' && desc !== 'null' ? desc : '';
+            document.getElementById('editCatIcon').value = icon !== '' && icon !== 'null' ? icon : '';
+            document.getElementById('editCatOrder').value = order;
+
+            var modal = new bootstrap.Modal(document.getElementById('editCategoryModal'));
+            modal.show();
+        }
+    </script>
+}

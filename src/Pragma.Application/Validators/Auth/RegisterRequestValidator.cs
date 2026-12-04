@@ -1,4 +1,5 @@
 using FluentValidation;
+using Pragma.Application.Common;
 using Pragma.Application.DTOs.Auth;
 using Pragma.Domain.Enums;
 
@@ -6,32 +7,40 @@ namespace Pragma.Application.Validators.Auth;
 
 /// <summary>
 /// Qeydiyyat sorğusu üçün FluentValidation qaydaları.
+/// Vahid PasswordPolicy siyasətinə əsaslanır.
 /// </summary>
 public class RegisterRequestValidator : AbstractValidator<RegisterRequestDto>
 {
     public RegisterRequestValidator()
     {
         RuleFor(x => x.FirstName)
-            .NotEmpty().WithMessage("Ad mütləq daxil edilməlidir.")
+            .NotEmpty().WithErrorCode("FirstName.Required").WithMessage("Ad mütləq daxil edilməlidir.")
             .MaximumLength(50).WithMessage("Ad 50 simvoldan çox ola bilməz.");
 
         RuleFor(x => x.LastName)
-            .NotEmpty().WithMessage("Soyad mütləq daxil edilməlidir.")
+            .NotEmpty().WithErrorCode("LastName.Required").WithMessage("Soyad mütləq daxil edilməlidir.")
             .MaximumLength(50).WithMessage("Soyad 50 simvoldan çox ola bilməz.");
 
         RuleFor(x => x.Email)
-            .NotEmpty().WithMessage("Email ünvanı mütləq daxil edilməlidir.")
-            .EmailAddress().WithMessage("Düzgün email formatı daxil edin.");
+            .NotEmpty().WithErrorCode("Email.Required").WithMessage("Email ünvanı mütləq daxil edilməlidir.")
+            .EmailAddress().WithErrorCode("Email.Invalid").WithMessage("Düzgün email formatı daxil edin.");
 
         RuleFor(x => x.Password)
-            .NotEmpty().WithMessage("Şifrə mütləq daxil edilməlidir.")
-            .MinimumLength(6).WithMessage("Şifrə ən azı 6 simvoldan ibarət olmalıdır.");
+            .NotEmpty().WithErrorCode(PasswordPolicy.CodeRequired).WithMessage(PasswordPolicy.MessageRequired)
+            .MinimumLength(PasswordPolicy.RequiredLength).WithErrorCode(PasswordPolicy.CodeMinLength).WithMessage(PasswordPolicy.MessageMinLength)
+            .Matches(@"[A-Z]").WithErrorCode(PasswordPolicy.CodeUppercase).WithMessage(PasswordPolicy.MessageUppercase)
+            .Matches(@"[a-z]").WithErrorCode(PasswordPolicy.CodeLowercase).WithMessage(PasswordPolicy.MessageLowercase)
+            .Matches(@"[0-9]").WithErrorCode(PasswordPolicy.CodeDigit).WithMessage(PasswordPolicy.MessageDigit)
+            .Matches(@"[^a-zA-Z0-9]").WithErrorCode(PasswordPolicy.CodeSpecialChar).WithMessage(PasswordPolicy.MessageSpecialChar);
 
-        RuleFor(x => x.ConfirmPassword)
-            .Equal(x => x.Password).WithMessage("Təkrar şifrə əsas şifrə ilə eyni olmalıdır.");
+        When(x => !string.IsNullOrEmpty(x.ConfirmPassword), () =>
+        {
+            RuleFor(x => x.ConfirmPassword)
+                .Equal(x => x.Password).WithErrorCode(PasswordPolicy.CodeMismatch).WithMessage("Təkrar şifrə əsas şifrə ilə eyni olmalıdır.");
+        });
 
         RuleFor(x => x.Role)
-            .Must(role => role == UserRoles.Student || role == UserRoles.Instructor)
-            .WithMessage("Rol yalnız 'Student' və ya 'Instructor' ola bilər.");
+            .Must(UserRoles.IsPublicRegistrationRole)
+            .WithErrorCode(PasswordPolicy.CodeInvalidRole).WithMessage("İctimai qeydiyyat yalnız 'Student' və ya 'Instructor' rolunu qəbul edir.");
     }
 }

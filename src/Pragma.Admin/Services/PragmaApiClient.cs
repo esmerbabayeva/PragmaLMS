@@ -3,11 +3,19 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Pragma.Application.Common;
+using Pragma.Application.Contracts;
+using Pragma.Application.DTOs.Admin;
+using Pragma.Application.DTOs.Announcements;
 using Pragma.Application.DTOs.Auth;
 using Pragma.Application.DTOs.Categories;
+using Pragma.Application.DTOs.Certificates;
+using Pragma.Application.DTOs.Cohorts;
 using Pragma.Application.DTOs.Courses;
 using Pragma.Application.DTOs.Gamification;
 using Pragma.Application.DTOs.Gradebook;
+using Pragma.Application.DTOs.Lessons;
+using Pragma.Application.DTOs.Modules;
+using Pragma.Domain.Enums;
 
 namespace Pragma.Admin.Services;
 
@@ -35,18 +43,80 @@ public class PragmaApiClient : IPragmaApiClient
         }
     }
 
-    public async Task<AuthResponseDto?> LoginAsync(string email, string password, CancellationToken ct = default)
+    // ==========================================
+    // 1. AUTH & DASHBOARD
+    // ==========================================
+
+    public async Task<AuthResponseDto?> LoginAsync(string email, string password, CancellationToken ct = default) =>
+        (await LoginDetailedAsync(email, password, ct)).Auth;
+
+    public async Task<ApiLoginOutcome> LoginDetailedAsync(string email, string password, CancellationToken ct = default)
     {
         var payload = JsonSerializer.Serialize(new { email, password });
-        var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        using var content = new StringContent(payload, Encoding.UTF8, "application/json");
 
-        var response = await _httpClient.PostAsync("auth/login", content, ct);
+        using var response = await _httpClient.PostAsync("auth/login", content, ct);
+        var json = await response.Content.ReadAsStringAsync(ct);
+        if (response.IsSuccessStatusCode)
+            return new ApiLoginOutcome(JsonSerializer.Deserialize<AuthResponseDto>(json, JsonOptions), (int)response.StatusCode);
+
+        return ParseLoginProblem((int)response.StatusCode, json);
+    }
+
+    private static ApiLoginOutcome ParseLoginProblem(int statusCode, string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            return new ApiLoginOutcome(
+                null,
+                statusCode,
+                root.TryGetProperty("title", out var title) ? title.GetString() : null,
+                root.TryGetProperty("detail", out var detail) ? detail.GetString() : null,
+                TryGetInt(root, "retryAfterSeconds"),
+                TryGetInt(root, "remainingAttempts"));
+        }
+        catch (JsonException)
+        {
+            return new ApiLoginOutcome(null, statusCode);
+        }
+    }
+
+    private static int? TryGetInt(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number)
+            ? number
+            : null;
+
+    public async Task<SystemStatisticsDto?> GetSystemStatisticsAsync(CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var response = await _httpClient.GetAsync("admin/statistics", ct);
         if (!response.IsSuccessStatusCode)
             return null;
 
         var json = await response.Content.ReadAsStringAsync(ct);
-        return JsonSerializer.Deserialize<AuthResponseDto>(json, JsonOptions);
+        return JsonSerializer.Deserialize<SystemStatisticsDto>(json, JsonOptions);
     }
+
+    public async Task<(byte[] Bytes, string FileName)?> DownloadSystemReportExcelAsync(CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var response = await _httpClient.GetAsync("admin/statistics/export-excel", ct);
+        if (!response.IsSuccessStatusCode)
+            return null;
+
+        var bytes = await response.Content.ReadAsByteArrayAsync(ct);
+        var fileName = response.Content.Headers.ContentDisposition?.FileNameStar 
+            ?? response.Content.Headers.ContentDisposition?.FileName 
+            ?? $"Pragma_SystemReport_{DateTime.UtcNow:yyyyMMdd_HHmm}.xlsx";
+
+        return (bytes, fileName.Trim('"'));
+    }
+
+    // ==========================================
+    // 2. COURSES & CATEGORIES
+    // ==========================================
 
     public async Task<PagedResult<CourseSummaryDto>?> GetCoursesAsync(string? search = null, int pageNumber = 1, int pageSize = 50, CancellationToken ct = default)
     {
@@ -74,17 +144,113 @@ public class PragmaApiClient : IPragmaApiClient
         return JsonSerializer.Deserialize<CourseDetailDto>(json, JsonOptions);
     }
 
-    public async Task<bool> PublishCourseAsync(Guid id, CancellationToken ct = default)
+    public async Task<Guid?> CreateCourseAsync(CreateCourseDto dto, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var payload = JsonSerializer.Serialize(dto);
+        var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PostAsync("courses", content, ct);
+        if (!response.IsSuccessStatusCode) return null;
+        var resultJson = await response.Content.ReadAsStringAsync(ct);
+        if (Guid.TryParse(resultJson.Trim('"'), out var id)) return id;
+        return null;
+    }
+
+    public async Task<(bool Success, string? ErrorMessage)> UpdateCourseAsync(Guid id, UpdateCourseDto dto, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var payload = JsonSerializer.Serialize(dto);
+        var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PutAsync($"courses/{id}", content, ct);
+        if (response.IsSuccessStatusCode)
+            return (true, null);
+
+        var err = await ExtractErrorMessageAsync(response, "Kurs yenilənərkən xəta baş verdi.", ct);
+        return (false, err);
+    }
+
+    public async Task<(bool Success, string? ErrorMessage)> PublishCourseAsync(Guid id, CancellationToken ct = default)
     {
         AttachBearerToken();
         var response = await _httpClient.PutAsync($"courses/{id}/publish", null, ct);
-        return response.IsSuccessStatusCode;
+        if (response.IsSuccessStatusCode)
+            return (true, null);
+
+        var err = await ExtractErrorMessageAsync(response, "Kurs dərc edilərkən xəta baş verdi.", ct);
+        return (false, err);
     }
 
-    public async Task<bool> UnpublishCourseAsync(Guid id, CancellationToken ct = default)
+    public async Task<(bool Success, string? ErrorMessage)> UnpublishCourseAsync(Guid id, CancellationToken ct = default)
     {
         AttachBearerToken();
         var response = await _httpClient.PutAsync($"courses/{id}/unpublish", null, ct);
+        if (response.IsSuccessStatusCode)
+            return (true, null);
+
+        var err = await ExtractErrorMessageAsync(response, "Kurs qaralamaya qaytarılarkən xəta baş verdi.", ct);
+        return (false, err);
+    }
+
+    public async Task<bool> DeleteCourseAsync(Guid id, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var response = await _httpClient.DeleteAsync($"courses/{id}", ct);
+        return response.IsSuccessStatusCode;
+    }
+
+    public async Task<Guid?> CreateModuleAsync(Guid courseId, CreateModuleDto dto, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var payload = JsonSerializer.Serialize(dto);
+        var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PostAsync($"courses/{courseId}/modules", content, ct);
+        if (!response.IsSuccessStatusCode) return null;
+        var resultJson = await response.Content.ReadAsStringAsync(ct);
+        if (Guid.TryParse(resultJson.Trim('"'), out var id)) return id;
+        return null;
+    }
+
+    public async Task<bool> UpdateModuleAsync(Guid courseId, Guid moduleId, UpdateModuleDto dto, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var payload = JsonSerializer.Serialize(dto);
+        var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PutAsync($"courses/{courseId}/modules/{moduleId}", content, ct);
+        return response.IsSuccessStatusCode;
+    }
+
+    public async Task<bool> DeleteModuleAsync(Guid courseId, Guid moduleId, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var response = await _httpClient.DeleteAsync($"courses/{courseId}/modules/{moduleId}", ct);
+        return response.IsSuccessStatusCode;
+    }
+
+    public async Task<Guid?> CreateLessonAsync(Guid courseId, Guid moduleId, CreateLessonDto dto, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var payload = JsonSerializer.Serialize(dto);
+        var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PostAsync($"courses/{courseId}/modules/{moduleId}/lessons", content, ct);
+        if (!response.IsSuccessStatusCode) return null;
+        var resultJson = await response.Content.ReadAsStringAsync(ct);
+        if (Guid.TryParse(resultJson.Trim('"'), out var id)) return id;
+        return null;
+    }
+
+    public async Task<bool> UpdateLessonAsync(Guid courseId, Guid moduleId, Guid lessonId, UpdateLessonDto dto, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var payload = JsonSerializer.Serialize(dto);
+        var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PutAsync($"courses/{courseId}/modules/{moduleId}/lessons/{lessonId}", content, ct);
+        return response.IsSuccessStatusCode;
+    }
+
+    public async Task<bool> DeleteLessonAsync(Guid courseId, Guid moduleId, Guid lessonId, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var response = await _httpClient.DeleteAsync($"courses/{courseId}/modules/{moduleId}/lessons/{lessonId}", ct);
         return response.IsSuccessStatusCode;
     }
 
@@ -98,15 +264,398 @@ public class PragmaApiClient : IPragmaApiClient
         return JsonSerializer.Deserialize<IReadOnlyList<CategoryDto>>(json, JsonOptions);
     }
 
-    public async Task<bool> CreateCategoryAsync(CreateCategoryDto dto, CancellationToken ct = default)
+    public async Task<(bool Success, string? ErrorMessage)> CreateCategoryAsync(CreateCategoryDto dto, CancellationToken ct = default)
     {
         AttachBearerToken();
         var payload = JsonSerializer.Serialize(dto);
         var content = new StringContent(payload, Encoding.UTF8, "application/json");
 
         var response = await _httpClient.PostAsync("categories", content, ct);
+        if (response.IsSuccessStatusCode)
+            return (true, null);
+
+        var err = await ExtractErrorMessageAsync(response, "Kateqoriya yaradılarkən xəta baş verdi.", ct);
+        return (false, err);
+    }
+
+    public async Task<(bool Success, string? ErrorMessage)> UpdateCategoryAsync(Guid id, CreateCategoryDto dto, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var payload = JsonSerializer.Serialize(dto);
+        var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PutAsync($"categories/{id}", content, ct);
+        if (response.IsSuccessStatusCode)
+            return (true, null);
+
+        var err = await ExtractErrorMessageAsync(response, "Kateqoriya yenilənərkən xəta baş verdi.", ct);
+        return (false, err);
+    }
+
+    public async Task<(bool Success, string? ErrorMessage)> DeleteCategoryAsync(Guid id, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var response = await _httpClient.DeleteAsync($"categories/{id}", ct);
+        if (response.IsSuccessStatusCode)
+            return (true, null);
+
+        var err = await ExtractErrorMessageAsync(response, "Kateqoriya silinə bilmədi.", ct);
+        return (false, err);
+    }
+
+    // ==========================================
+    // 3. COHORTS (GROUPS, ATTENDANCE & GRADES)
+    // ==========================================
+
+    public async Task<PagedResult<CohortSummaryDto>?> GetCohortsAsync(Guid? courseId = null, Guid? teacherId = null, CohortStatus? status = null, int pageNumber = 1, int pageSize = 50, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var url = $"cohorts?pageNumber={pageNumber}&pageSize={pageSize}";
+        if (courseId.HasValue) url += $"&courseId={courseId.Value}";
+        if (teacherId.HasValue) url += $"&teacherId={teacherId.Value}";
+        if (status.HasValue) url += $"&status={status.Value}";
+
+        var response = await _httpClient.GetAsync(url, ct);
+        if (!response.IsSuccessStatusCode)
+            return null;
+
+        var json = await response.Content.ReadAsStringAsync(ct);
+        return JsonSerializer.Deserialize<PagedResult<CohortSummaryDto>>(json, JsonOptions);
+    }
+
+    public async Task<CohortDetailDto?> GetCohortByIdAsync(Guid id, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var response = await _httpClient.GetAsync($"cohorts/{id}", ct);
+        if (!response.IsSuccessStatusCode)
+            return null;
+
+        var json = await response.Content.ReadAsStringAsync(ct);
+        return JsonSerializer.Deserialize<CohortDetailDto>(json, JsonOptions);
+    }
+
+    public async Task<Guid?> CreateCohortAsync(CreateCohortDto dto, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var payload = JsonSerializer.Serialize(dto);
+        var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PostAsync("cohorts", content, ct);
+        if (!response.IsSuccessStatusCode) return null;
+        var resultJson = await response.Content.ReadAsStringAsync(ct);
+        if (Guid.TryParse(resultJson.Trim('"'), out var id)) return id;
+        return null;
+    }
+
+    public async Task<bool> UpdateCohortAsync(Guid id, UpdateCohortDto dto, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var payload = JsonSerializer.Serialize(dto);
+        var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PutAsync($"cohorts/{id}", content, ct);
         return response.IsSuccessStatusCode;
     }
+
+    public async Task<bool> DeleteCohortAsync(Guid id, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var response = await _httpClient.DeleteAsync($"cohorts/{id}", ct);
+        return response.IsSuccessStatusCode;
+    }
+
+    public async Task<bool> EnrollStudentInCohortAsync(Guid cohortId, Guid studentId, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var payload = JsonSerializer.Serialize(new { studentId });
+        var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PostAsync($"cohorts/{cohortId}/students", content, ct);
+        return response.IsSuccessStatusCode;
+    }
+
+    public async Task<bool> ReinstateStudentInCohortAsync(Guid cohortId, Guid studentId, string reason, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var payload = JsonSerializer.Serialize(new { reason });
+        var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PostAsync($"cohorts/{cohortId}/students/{studentId}/reinstate", content, ct);
+        return response.IsSuccessStatusCode;
+    }
+
+    public async Task<bool> AdjustAttendanceAsync(Guid cohortId, Guid studentId, DateOnly date, AttendanceStatus status, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var payload = JsonSerializer.Serialize(new
+        {
+            date = date.ToString("yyyy-MM-dd"),
+            entries = new[] { new { studentId, status } }
+        });
+        var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PostAsync($"cohorts/{cohortId}/attendance", content, ct);
+        return response.IsSuccessStatusCode;
+    }
+
+    public async Task<IReadOnlyCollection<CohortStudentDto>?> GetCohortStudentsAsync(Guid cohortId, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var response = await _httpClient.GetAsync($"cohorts/{cohortId}/students", ct);
+        if (!response.IsSuccessStatusCode)
+            return null;
+
+        var json = await response.Content.ReadAsStringAsync(ct);
+        return JsonSerializer.Deserialize<IReadOnlyCollection<CohortStudentDto>>(json, JsonOptions);
+    }
+
+    public async Task<bool> AdjustGradeAsync(AdjustGradeDto dto, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var payload = JsonSerializer.Serialize(dto);
+        var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PostAsync("admin/grades/adjust", content, ct);
+        return response.IsSuccessStatusCode;
+    }
+
+    // ==========================================
+    // 4. CERTIFICATES REGISTRY & REVOCATION
+    // ==========================================
+
+    public async Task<PagedResult<CertificateAdminListItemDto>?> GetCertificatesAsync(string? search = null, bool? isRevoked = null, int pageNumber = 1, int pageSize = 20, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var url = $"certificates?pageNumber={pageNumber}&pageSize={pageSize}";
+        if (!string.IsNullOrWhiteSpace(search)) url += $"&search={Uri.EscapeDataString(search)}";
+        if (isRevoked.HasValue) url += $"&isRevoked={isRevoked.Value}";
+
+        var response = await _httpClient.GetAsync(url, ct);
+        if (!response.IsSuccessStatusCode)
+            return null;
+
+        var json = await response.Content.ReadAsStringAsync(ct);
+        return JsonSerializer.Deserialize<PagedResult<CertificateAdminListItemDto>>(json, JsonOptions);
+    }
+
+    public async Task<bool> RevokeCertificateAsync(string code, string reason, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var payload = JsonSerializer.Serialize(new { reason });
+        var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PostAsync($"certificates/{Uri.EscapeDataString(code)}/revoke", content, ct);
+        return response.IsSuccessStatusCode;
+    }
+
+    // ==========================================
+    // 5. USERS & ROLES
+    // ==========================================
+
+    public async Task<PagedResult<AdminUserListItemDto>?> GetUsersAsync(string? search = null, string? role = null, int pageNumber = 1, int pageSize = 20, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var url = $"admin/users?pageNumber={pageNumber}&pageSize={pageSize}";
+        if (!string.IsNullOrWhiteSpace(search)) url += $"&search={Uri.EscapeDataString(search)}";
+        if (!string.IsNullOrWhiteSpace(role)) url += $"&role={Uri.EscapeDataString(role)}";
+
+        var response = await _httpClient.GetAsync(url, ct);
+        if (!response.IsSuccessStatusCode)
+            return null;
+
+        var json = await response.Content.ReadAsStringAsync(ct);
+        return JsonSerializer.Deserialize<PagedResult<AdminUserListItemDto>>(json, JsonOptions);
+    }
+
+    public async Task<AdminUserDetailDto?> GetUserByIdAsync(Guid id, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var response = await _httpClient.GetAsync($"admin/users/{id}", ct);
+        if (!response.IsSuccessStatusCode)
+            return null;
+
+        var json = await response.Content.ReadAsStringAsync(ct);
+        return JsonSerializer.Deserialize<AdminUserDetailDto>(json, JsonOptions);
+    }
+
+    public async Task<(CreateStaffUserResultDto? Result, string? ErrorMessage)> CreateStaffUserAsync(CreateStaffUserDto dto, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var payload = JsonSerializer.Serialize(dto);
+        var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PostAsync("admin/users/staff", content, ct);
+        if (!response.IsSuccessStatusCode)
+        {
+            var err = await ExtractErrorMessageAsync(response, "Müəllim hesabı yaradılarkən xəta baş verdi.", ct);
+            return (null, err);
+        }
+
+        var json = await response.Content.ReadAsStringAsync(ct);
+        var parsed = JsonSerializer.Deserialize<CreateStaffUserResultDto>(json, JsonOptions);
+        return (parsed, parsed == null ? "Cavab oxunmadı." : null);
+    }
+
+    public async Task<(bool Success, string? ErrorMessage)> GrantUserProAsync(Guid id, int months, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var payload = JsonSerializer.Serialize(new GrantProDto(months));
+        var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PostAsync($"admin/users/{id}/grant-pro", content, ct);
+        if (response.IsSuccessStatusCode)
+            return (true, null);
+
+        var err = await ExtractErrorMessageAsync(response, "Pro statusu verilə bilmədi.", ct);
+        return (false, err);
+    }
+
+    public async Task<(bool Success, string? ErrorMessage)> RevokeUserProAsync(Guid id, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var response = await _httpClient.PostAsync($"admin/users/{id}/revoke-pro", null, ct);
+        if (response.IsSuccessStatusCode)
+            return (true, null);
+
+        var err = await ExtractErrorMessageAsync(response, "Pro statusu ləğv edilə bilmədi.", ct);
+        return (false, err);
+    }
+
+    public async Task<(bool Success, string? ErrorMessage)> ApproveInstructorAsync(Guid id, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var response = await _httpClient.PostAsync($"admin/users/{id}/approve-instructor", null, ct);
+        if (response.IsSuccessStatusCode)
+            return (true, null);
+
+        var err = await ExtractErrorMessageAsync(response, "Müəllim hesabı təsdiqlənə bilmədi.", ct);
+        return (false, err);
+    }
+
+    public async Task<Guid?> CreateUserAsync(CreateAdminUserDto dto, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var payload = JsonSerializer.Serialize(dto);
+        var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PostAsync("admin/users", content, ct);
+        if (!response.IsSuccessStatusCode) return null;
+        var resultJson = await response.Content.ReadAsStringAsync(ct);
+        if (Guid.TryParse(resultJson.Trim('"'), out var id)) return id;
+        return null;
+    }
+
+    public async Task<bool> UpdateUserAsync(Guid id, UpdateAdminUserDto dto, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var payload = JsonSerializer.Serialize(dto);
+        var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PutAsync($"admin/users/{id}", content, ct);
+        return response.IsSuccessStatusCode;
+    }
+
+    public async Task<bool> DeleteUserAsync(Guid id, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var response = await _httpClient.DeleteAsync($"admin/users/{id}", ct);
+        return response.IsSuccessStatusCode;
+    }
+
+    public async Task<(bool Success, string? ErrorMessage)> ToggleUserLockAsync(Guid id, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var response = await _httpClient.PostAsync($"admin/users/{id}/toggle-lock", null, ct);
+        if (response.IsSuccessStatusCode)
+            return (true, null);
+
+        var err = await ExtractErrorMessageAsync(response, "İstifadəçinin blok vəziyyəti dəyişdirilə bilmədi.", ct);
+        return (false, err);
+    }
+
+    public async Task<bool> ResetUserPasswordAsync(Guid id, string newPassword, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var payload = JsonSerializer.Serialize(new { newPassword });
+        var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PostAsync($"admin/users/{id}/reset-password", content, ct);
+        return response.IsSuccessStatusCode;
+    }
+
+    public async Task<bool> AssignUserRolesAsync(Guid id, IReadOnlyList<string> roles, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var payload = JsonSerializer.Serialize(new { roles });
+        var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PutAsync($"admin/users/{id}/roles", content, ct);
+        return response.IsSuccessStatusCode;
+    }
+
+    // ==========================================
+    // 6. AUDIT LOGS
+    // ==========================================
+
+    public async Task<PagedResult<AuditLogDto>?> GetAuditLogsAsync(
+        int pageNumber = 1,
+        int pageSize = 20,
+        string? action = null,
+        DateTime? from = null,
+        DateTime? to = null,
+        string? user = null,
+        CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var url = $"admin/audit-logs?pageNumber={pageNumber}&pageSize={pageSize}";
+        if (!string.IsNullOrWhiteSpace(action)) url += $"&action={Uri.EscapeDataString(action)}";
+        if (from.HasValue) url += $"&from={Uri.EscapeDataString(from.Value.ToString("O"))}";
+        if (to.HasValue) url += $"&to={Uri.EscapeDataString(to.Value.ToString("O"))}";
+        if (!string.IsNullOrWhiteSpace(user)) url += $"&user={Uri.EscapeDataString(user)}";
+
+        var response = await _httpClient.GetAsync(url, ct);
+        if (!response.IsSuccessStatusCode)
+            return null;
+
+        var json = await response.Content.ReadAsStringAsync(ct);
+        return JsonSerializer.Deserialize<PagedResult<AuditLogDto>>(json, JsonOptions);
+    }
+
+    // ==========================================
+    // 6B. ANNOUNCEMENTS (ELANLAR)
+    // ==========================================
+
+    public async Task<PagedResult<AnnouncementDto>?> GetAnnouncementsAsync(Guid? cohortId = null, int page = 1, int pageSize = 20, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var url = $"v1/announcements?page={page}&pageSize={pageSize}";
+        if (cohortId.HasValue) url += $"&cohortId={cohortId.Value}";
+
+        var response = await _httpClient.GetAsync(url, ct);
+        if (!response.IsSuccessStatusCode)
+            return null;
+
+        var json = await response.Content.ReadAsStringAsync(ct);
+        return JsonSerializer.Deserialize<PagedResult<AnnouncementDto>>(json, JsonOptions);
+    }
+
+    public async Task<(AnnouncementDto? Result, string? ErrorMessage)> CreateAnnouncementAsync(CreateAnnouncementDto dto, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var payload = JsonSerializer.Serialize(dto);
+        var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PostAsync("v1/announcements", content, ct);
+        if (!response.IsSuccessStatusCode)
+        {
+            var err = await ExtractErrorMessageAsync(response, "Elan yaradılarkən xəta baş verdi.", ct);
+            return (null, err);
+        }
+
+        var json = await response.Content.ReadAsStringAsync(ct);
+        var parsed = JsonSerializer.Deserialize<AnnouncementDto>(json, JsonOptions);
+        return (parsed, parsed == null ? "Cavab oxunmadı." : null);
+    }
+
+    public async Task<(bool Success, string? ErrorMessage)> DeleteAnnouncementAsync(Guid id, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var response = await _httpClient.DeleteAsync($"v1/announcements/{id}", ct);
+        if (response.IsSuccessStatusCode)
+            return (true, null);
+
+        var err = await ExtractErrorMessageAsync(response, "Elan silinərkən xəta baş verdi.", ct);
+        return (false, err);
+    }
+
+    // ==========================================
+    // 7. GRADEBOOK & LEADERBOARD
+    // ==========================================
 
     public async Task<CourseGradebookDto?> GetGradebookAsync(Guid courseId, CancellationToken ct = default)
     {
@@ -144,5 +693,174 @@ public class PragmaApiClient : IPragmaApiClient
 
         var json = await response.Content.ReadAsStringAsync(ct);
         return JsonSerializer.Deserialize<IReadOnlyList<LeaderboardEntryDto>>(json, JsonOptions);
+    }
+
+    // ==========================================
+    // ACCOUNT (Profilim) - P1
+    // ==========================================
+
+    public async Task<AdminAccountProfileDto?> GetMyProfileAsync(CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var response = await _httpClient.GetAsync("account/me", ct);
+        if (!response.IsSuccessStatusCode)
+            return null;
+
+        var json = await response.Content.ReadAsStringAsync(ct);
+        return JsonSerializer.Deserialize<AdminAccountProfileDto>(json, JsonOptions);
+    }
+
+    public async Task<AdminAccountProfileDto?> UpdateMyProfileAsync(AdminUpdateProfileRequest request, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var payload = JsonSerializer.Serialize(new
+        {
+            firstName = request.FirstName,
+            lastName = request.LastName,
+            phoneNumber = request.PhoneNumber,
+            bio = request.Bio
+        });
+        var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PutAsync("account/profile", content, ct);
+        if (!response.IsSuccessStatusCode)
+            return null;
+
+        var json = await response.Content.ReadAsStringAsync(ct);
+        return JsonSerializer.Deserialize<AdminAccountProfileDto>(json, JsonOptions);
+    }
+
+    public async Task<AdminChangePasswordResponse> ChangeMyPasswordAsync(AdminChangePasswordRequest request, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var payload = JsonSerializer.Serialize(new
+        {
+            currentPassword = request.CurrentPassword,
+            newPassword = request.NewPassword,
+            confirmNewPassword = request.ConfirmNewPassword,
+            currentRefreshToken = request.CurrentRefreshToken
+        });
+        var content = new StringContent(payload, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PutAsync("account/password", content, ct);
+        if (!response.IsSuccessStatusCode)
+        {
+            var err = await ExtractErrorMessageAsync(response, "Şifrə dəyişdirilə bilmədi. Cari şifrəni yoxlayın.", ct);
+            return new AdminChangePasswordResponse(false, ErrorMessage: err);
+        }
+
+        var json = await response.Content.ReadAsStringAsync(ct);
+        if (string.IsNullOrWhiteSpace(json))
+            return new AdminChangePasswordResponse(true);
+
+        try
+        {
+            var parsed = JsonSerializer.Deserialize<AdminChangePasswordResponse>(json, JsonOptions);
+            return parsed != null ? parsed with { Success = true } : new AdminChangePasswordResponse(true);
+        }
+        catch
+        {
+            return new AdminChangePasswordResponse(true);
+        }
+    }
+
+    public async Task<(string? AvatarUrl, string? ErrorMessage)> UploadMyAvatarAsync(
+        Stream content, string fileName, string contentType, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        using var form = new MultipartFormDataContent();
+        using var streamContent = new StreamContent(content);
+        if (!string.IsNullOrWhiteSpace(contentType))
+        {
+            streamContent.Headers.TryAddWithoutValidation("Content-Type", contentType);
+        }
+        form.Add(streamContent, "file", string.IsNullOrWhiteSpace(fileName) ? "avatar.png" : Path.GetFileName(fileName));
+
+        var response = await _httpClient.PostAsync("account/avatar", form, ct);
+        if (!response.IsSuccessStatusCode)
+        {
+            var err = await ExtractErrorMessageAsync(response, "Profil şəkli yüklənə bilmədi.", ct);
+            return (null, err);
+        }
+
+        var json = await response.Content.ReadAsStringAsync(ct);
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.TryGetProperty("avatarUrl", out var prop))
+                return (prop.GetString(), null);
+        }
+        catch
+        {
+            // ignore parse fallback
+        }
+
+        return (null, null);
+    }
+
+    public async Task<(bool Success, string? ErrorMessage)> DeleteMyAvatarAsync(CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var response = await _httpClient.DeleteAsync("account/avatar", ct);
+        if (response.IsSuccessStatusCode)
+            return (true, null);
+
+        var err = await ExtractErrorMessageAsync(response, "Profil şəkli silinə bilmədi.", ct);
+        return (false, err);
+    }
+
+    public async Task<(byte[] Bytes, string ContentType)?> GetAvatarBytesAsync(string avatarUrl, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(avatarUrl) || _httpClient.BaseAddress == null)
+            return null;
+
+        if (!avatarUrl.StartsWith("/media/avatars/", StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        var origin = new Uri(_httpClient.BaseAddress.GetLeftPart(UriPartial.Authority));
+        var targetUri = new Uri(origin, avatarUrl);
+
+        var response = await _httpClient.GetAsync(targetUri, ct);
+        if (!response.IsSuccessStatusCode)
+            return null;
+
+        var bytes = await response.Content.ReadAsByteArrayAsync(ct);
+        var contentType = response.Content.Headers.ContentType?.MediaType ?? "application/octet-stream";
+        return (bytes, contentType);
+    }
+
+    private static async Task<string> ExtractErrorMessageAsync(HttpResponseMessage response, string fallback, CancellationToken ct)
+    {
+        var raw = await response.Content.ReadAsStringAsync(ct);
+        if (string.IsNullOrWhiteSpace(raw))
+            return $"{fallback} (HTTP {(int)response.StatusCode})";
+
+        try
+        {
+            using var doc = JsonDocument.Parse(raw);
+            var root = doc.RootElement;
+            if (root.TryGetProperty("errors", out var errors) && errors.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var prop in errors.EnumerateObject())
+                {
+                    if (prop.Value.ValueKind == JsonValueKind.Array && prop.Value.GetArrayLength() > 0)
+                    {
+                        var first = prop.Value[0].GetString();
+                        if (!string.IsNullOrWhiteSpace(first))
+                            return first;
+                    }
+                }
+            }
+
+            if (root.TryGetProperty("detail", out var detail) && !string.IsNullOrWhiteSpace(detail.GetString()))
+                return detail.GetString()!;
+
+            if (root.TryGetProperty("title", out var title) && !string.IsNullOrWhiteSpace(title.GetString()))
+                return title.GetString()!;
+        }
+        catch
+        {
+            // Non-JSON payload
+        }
+
+        return raw.Length <= 300 ? raw : fallback;
     }
 }

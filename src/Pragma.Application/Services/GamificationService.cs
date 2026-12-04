@@ -3,6 +3,7 @@ using Pragma.Application.Common;
 using Pragma.Application.Contracts;
 using Pragma.Application.DTOs.Gamification;
 using Pragma.Domain.Entities;
+using Pragma.Domain.Enums;
 
 namespace Pragma.Application.Services;
 
@@ -36,7 +37,7 @@ public class GamificationService : IGamificationService
                 UserId = userId,
                 CurrentStreak = 1,
                 LongestStreak = 1,
-                TotalXp = 20,
+                TotalXp = 10,
                 LastActivityDateUtc = DateTime.UtcNow
             };
             _context.UserStreaks.Add(streak);
@@ -108,14 +109,14 @@ public class GamificationService : IGamificationService
                 {
                     UserId = userId,
                     BadgeCode = "FIRST_STEP",
-                    BadgeName = "İlk Addım 🚀",
+                    BadgeName = "İlk Addım",
                     Description = "Platformada ilk dərsinizi uğurla tamamladınız!",
                     IconName = "rocket-launch"
                 });
             }
         }
 
-        // 2. Nailiyyət: "STREAK_3" (3 gün ardıcıl öyrəndikdə 🔥)
+        // 2. Nailiyyət: "STREAK_3" (3 gün ardıcıl öyrəndikdə)
         if (!existingSet.Contains("STREAK_3"))
         {
             var streak = await _context.UserStreaks
@@ -128,18 +129,18 @@ public class GamificationService : IGamificationService
                 {
                     UserId = userId,
                     BadgeCode = "STREAK_3",
-                    BadgeName = "Alovlu Zəncir 🔥",
+                    BadgeName = "Alovlu Zəncir",
                     Description = "Fasiləsiz 3 gün ardıcıl öyrənmə zənciri qurdunuz!",
                     IconName = "fire"
                 });
             }
         }
 
-        // 3. Nailiyyət: "QUIZ_MASTER" (Kvizdən 100% topladıqda 🏆)
+        // 3. Nailiyyət: "QUIZ_MASTER" (Kvizdən 100% topladıqda)
         if (!existingSet.Contains("QUIZ_MASTER"))
         {
             var hasPerfectQuiz = await _context.QuizAttempts
-                .AnyAsync(a => a.StudentId == userId && a.ScorePercentage >= 100.0 && !a.IsDeleted, cancellationToken);
+                .AnyAsync(a => a.StudentId == userId && a.ScorePercentage >= 100.0 && !a.IsDeleted && a.Status == QuizAttemptStatus.Completed, cancellationToken);
 
             if (hasPerfectQuiz)
             {
@@ -147,14 +148,14 @@ public class GamificationService : IGamificationService
                 {
                     UserId = userId,
                     BadgeCode = "QUIZ_MASTER",
-                    BadgeName = "Kviz Çempionu 🏆",
+                    BadgeName = "Test Çempionu",
                     Description = "İmtahan sınağında 100% mükəmməl nəticə göstərdiniz!",
                     IconName = "trophy"
                 });
             }
         }
 
-        // 4. Nailiyyət: "GRADUATE" (Kursu 100% bitirib sertifikat qazandıqda 🎓)
+        // 4. Nailiyyət: "GRADUATE" (Kursu 100% bitirib sertifikat qazandıqda)
         if (!existingSet.Contains("GRADUATE"))
         {
             var hasFinishedCourse = await _context.Enrollments
@@ -166,7 +167,7 @@ public class GamificationService : IGamificationService
                 {
                     UserId = userId,
                     BadgeCode = "GRADUATE",
-                    BadgeName = "Pragma Məzunu 🎓",
+                    BadgeName = "Pragma Məzunu",
                     Description = "Bütöv bir peşəkar kurs proqramını 100% başa vurdunuz!",
                     IconName = "academic-cap"
                 });
@@ -201,14 +202,6 @@ public class GamificationService : IGamificationService
             .AsNoTracking()
             .FirstOrDefaultAsync(s => s.UserId == currentUserId.Value && !s.IsDeleted, cancellationToken);
 
-        if (streak == null)
-        {
-            await RecordActivityAsync(currentUserId.Value, cancellationToken);
-            streak = await _context.UserStreaks
-                .AsNoTracking()
-                .FirstOrDefaultAsync(s => s.UserId == currentUserId.Value && !s.IsDeleted, cancellationToken);
-        }
-
         var badges = await _context.UserBadges
             .AsNoTracking()
             .Where(b => b.UserId == currentUserId.Value && !b.IsDeleted)
@@ -222,21 +215,56 @@ public class GamificationService : IGamificationService
         var passedQuizzes = await _context.QuizAttempts
             .CountAsync(a => a.StudentId == currentUserId.Value && a.IsPassed && !a.IsDeleted, cancellationToken);
 
+        var todayStart = DateTime.UtcNow.Date;
+        var todayProgressRows = await _context.LessonProgresses
+            .AsNoTracking()
+            .Where(p => p.StudentId == currentUserId.Value && !p.IsDeleted &&
+                ((p.UpdatedAtUtc.HasValue && p.UpdatedAtUtc.Value >= todayStart) ||
+                 (p.CompletedAtUtc.HasValue && p.CompletedAtUtc.Value >= todayStart) ||
+                 p.CreatedAtUtc >= todayStart))
+            .Join(_context.Lessons.AsNoTracking(),
+                p => p.LessonId,
+                l => l.Id,
+                (p, l) => new { p.IsCompleted, p.MaxPositionSeconds, l.DurationSeconds })
+            .ToListAsync(cancellationToken);
+
+        var todaySeconds = todayProgressRows.Sum(x =>
+            x.IsCompleted && x.DurationSeconds > 0
+                ? x.DurationSeconds
+                : (x.DurationSeconds > 0 ? Math.Min(x.MaxPositionSeconds, x.DurationSeconds) : x.MaxPositionSeconds));
+
+        var todayMinutes = todaySeconds > 0 ? (int)Math.Ceiling(todaySeconds / 60.0) : 0;
+
         return Result<UserGamificationStatsDto>.Success(new UserGamificationStatsDto(
             CurrentStreak: streak?.CurrentStreak ?? 0,
             LongestStreak: streak?.LongestStreak ?? 0,
             TotalXp: streak?.TotalXp ?? 0,
             TotalCompletedLessons: completedLessons,
             TotalPassedQuizzes: passedQuizzes,
-            Badges: badges
+            Badges: badges,
+            TodayLearnedMinutes: todayMinutes
         ));
     }
 
     public async Task<Result<IReadOnlyList<LeaderboardEntryDto>>> GetLeaderboardAsync(int top = 10, CancellationToken cancellationToken = default)
     {
+        // Yalnız Student rolundakı və profili ictimai (IsProfilePublic) istifadəçilər liderlik cədvəlində görünür
+        var studentIds = await _userLookup.GetUserIdsInRoleAsync(Pragma.Domain.Enums.UserRoles.Student, cancellationToken);
+        if (studentIds.Count == 0)
+        {
+            return Result<IReadOnlyList<LeaderboardEntryDto>>.Success(new List<LeaderboardEntryDto>());
+        }
+
+        var publicStudentIds = (await _userLookup.GetPublicProfileUserIdsAsync(studentIds, cancellationToken)) ?? studentIds;
+        if (publicStudentIds.Count == 0)
+        {
+            return Result<IReadOnlyList<LeaderboardEntryDto>>.Success(new List<LeaderboardEntryDto>());
+        }
+
+        var publicIdList = publicStudentIds.ToList();
         var streaks = await _context.UserStreaks
             .AsNoTracking()
-            .Where(s => !s.IsDeleted)
+            .Where(s => !s.IsDeleted && publicIdList.Contains(s.UserId))
             .OrderByDescending(s => s.TotalXp)
             .ThenByDescending(s => s.CurrentStreak)
             .Take(top)
@@ -256,7 +284,9 @@ public class GamificationService : IGamificationService
         for (int i = 0; i < streaks.Count; i++)
         {
             var s = streaks[i];
-            var fullName = userDict.TryGetValue(s.UserId, out var u) ? u.FullName : "Tələbə";
+            var hasUser = userDict.TryGetValue(s.UserId, out var u);
+            var fullName = hasUser && u != null ? u.FullName : "Tələbə";
+            var avatarUrl = hasUser && u != null ? u.AvatarUrl : null;
             var bCount = badgeCounts.TryGetValue(s.UserId, out var cnt) ? cnt : 0;
 
             leaderboard.Add(new LeaderboardEntryDto(
@@ -265,7 +295,8 @@ public class GamificationService : IGamificationService
                 FullName: fullName,
                 CurrentStreak: s.CurrentStreak,
                 TotalXp: s.TotalXp,
-                BadgesCount: bCount
+                BadgesCount: bCount,
+                AvatarUrl: avatarUrl
             ));
         }
 

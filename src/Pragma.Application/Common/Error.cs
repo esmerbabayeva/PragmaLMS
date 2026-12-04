@@ -25,6 +25,18 @@ public record Error(string Code, string Message, ErrorType Type = ErrorType.Fail
 
     public static Error Failure(string code, string message) => new(code, message, ErrorType.Failure);
     public static Error Failure(string message) => new("General.Failure", message, ErrorType.Failure);
+
+    public static Error TooManyRequests(string code, string message) => new(code, message, ErrorType.TooManyRequests);
+
+    public IReadOnlyDictionary<string, object?> Metadata { get; init; } = new Dictionary<string, object?>();
+
+    public Error WithMetadata(string key, object? value) =>
+        this with { Metadata = new Dictionary<string, object?>(Metadata) { [key] = value } };
+
+    public virtual bool Equals(Error? other) =>
+        other is not null && Code == other.Code && Message == other.Message && Type == other.Type;
+
+    public override int GetHashCode() => HashCode.Combine(Code, Message, Type);
 }
 
 public enum ErrorType
@@ -34,5 +46,6 @@ public enum ErrorType
     NotFound = 3,
     Conflict = 4,
     Unauthorized = 5,
-    Forbidden = 6
+    Forbidden = 6,
+    TooManyRequests = 7
 }

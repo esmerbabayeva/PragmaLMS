@@ -57,6 +57,54 @@ public class CourseAndQuizTests
     }
 
     [Fact]
+    public void CreateCourseValidator_WhenLevelOrDeliveryModeIsInvalidEnum_ReturnsValidationError()
+    {
+        var validator = new CreateCourseValidator();
+        var dto = new CreateCourseDto(
+            Title: "C# Masterclass",
+            ShortDescription: "Qısa təsvir",
+            Description: "Tam təsvir",
+            ThumbnailUrl: null,
+            Price: 0m,
+            IsFree: true,
+            Level: (CourseLevel)0,
+            CategoryId: Guid.NewGuid(),
+            DeliveryMode: (DeliveryMode)0
+        );
+
+        var result = validator.Validate(dto);
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, e => e.PropertyName == nameof(CreateCourseDto.Level));
+        Assert.Contains(result.Errors, e => e.PropertyName == nameof(CreateCourseDto.DeliveryMode));
+    }
+
+    [Fact]
+    public void UpdateCourseValidator_WhenEnumsAreInvalid_ReturnsValidationError()
+    {
+        var validator = new UpdateCourseValidator();
+        var dto = new UpdateCourseDto(
+            Title: "C# Masterclass",
+            ShortDescription: "Qısa təsvir",
+            Description: "Tam təsvir",
+            ThumbnailUrl: null,
+            Price: 0m,
+            IsFree: true,
+            Level: (CourseLevel)0,
+            CategoryId: Guid.NewGuid(),
+            Status: (CourseStatus)99,
+            DeliveryMode: (DeliveryMode)0
+        );
+
+        var result = validator.Validate(dto);
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, e => e.PropertyName == nameof(UpdateCourseDto.Level));
+        Assert.Contains(result.Errors, e => e.PropertyName == nameof(UpdateCourseDto.DeliveryMode));
+        Assert.Contains(result.Errors, e => e.PropertyName == nameof(UpdateCourseDto.Status));
+    }
+
+    [Fact]
     public void CreateQuizValidator_WhenQuestionHasNoCorrectOption_ReturnsValidationError()
     {
         // Arrange

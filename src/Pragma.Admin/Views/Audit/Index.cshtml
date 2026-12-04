@@ -1,0 +1,136 @@
+@model Pragma.Admin.Models.AuditLogListViewModel
+@{
+    ViewData["Title"] = "Audit Jurnalı";
+}
+
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <div>
+        <h4 class="fw-bold mb-1">Sistem Audit Jurnalı 📋</h4>
+        <p class="text-muted small mb-0">Platformada baş vermiş bütün kritik inzibati əməliyyatların dəyişməz təhlükəsizlik tarixçəsi.</p>
+    </div>
+</div>
+
+<!-- Filtirlər -->
+<div class="card p-3 mb-4 shadow-sm border-0">
+    <form method="get" class="row g-3 align-items-end">
+        <div class="col-12 col-md-4">
+            <label class="form-label small fw-semibold">Əməliyyat (Action)</label>
+            <input type="text" name="actionFilter" value="@Model.Action" class="form-control form-control-sm rounded-3" placeholder="məs: CourseUpdated, CertificateRevoked..." />
+        </div>
+        <div class="col-12 col-md-3">
+            <label class="form-label small fw-semibold">İstifadəçi (E-poçt və ya ID)</label>
+            <input type="text" name="user" value="@Model.User" class="form-control form-control-sm rounded-3" placeholder="admin@pragma.edu.az və ya GUID" />
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small fw-semibold">Tarixdən</label>
+            <input type="date" name="fromDate" value="@(Model.FromDate?.ToString("yyyy-MM-dd"))" class="form-control form-control-sm rounded-3" />
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small fw-semibold">Tarixə</label>
+            <input type="date" name="toDate" value="@(Model.ToDate?.ToString("yyyy-MM-dd"))" class="form-control form-control-sm rounded-3" />
+        </div>
+        <div class="col-12 col-md-1 d-flex gap-2">
+            <button type="submit" class="btn btn-outline-primary btn-sm rounded-3 w-100" title="Filtrlə">
+                <i class="fa-solid fa-filter"></i>
+            </button>
+        </div>
+        <div class="col-12 d-flex justify-content-between align-items-center">
+            @if (!string.IsNullOrWhiteSpace(Model.DateRangeError))
+            {
+                <div class="text-danger small fw-semibold">
+                    <i class="fa-solid fa-circle-exclamation me-1"></i> @Model.DateRangeError
+                </div>
+            }
+            else
+            {
+                <span></span>
+            }
+            <a asp-action="Index" class="btn btn-outline-secondary btn-sm rounded-3">
+                <i class="fa-solid fa-rotate-left me-1"></i> Filtri təmizlə
+            </a>
+        </div>
+    </form>
+</div>
+
+<!-- Audit Qeydləri Cədvəli -->
+<div class="card shadow-sm border-0 overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 text-nowrap">
+            <thead class="table-light text-uppercase font-monospace" style="font-size: 11px;">
+                <tr>
+                    <th class="ps-4">Tarix (UTC)</th>
+                    <th>İcraçı İstifadəçi</th>
+                    <th>Əməliyyat</th>
+                    <th>Obyekt</th>
+                    <th>Təfərrüatlar</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Logs.Items.Count == 0)
+                {
+                    <tr>
+                        <td colspan="5" class="text-center py-5 text-muted">
+                            <i class="fa-solid fa-clipboard-check fa-2xl mb-3 opacity-50"></i>
+                            <p class="small mb-0">Audit qeydi tapılmadı.</p>
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var log in Model.Logs.Items)
+                    {
+                        <tr>
+                            <td class="ps-4 font-monospace small">
+                                @log.CreatedAtUtc.ToString("dd.MM.yyyy HH:mm:ss")
+                            </td>
+                            <td>
+                                <div class="fw-semibold">@(string.IsNullOrEmpty(log.UserEmail) ? "Sistem / Anonim" : log.UserEmail)</div>
+                                @if (log.UserId.HasValue)
+                                {
+                                    <span class="text-muted font-monospace" style="font-size: 10px;">ID: @log.UserId.Value.ToString().Substring(0, 8)...</span>
+                                }
+                            </td>
+                            <td>
+                                <span class="badge bg-primary bg-opacity-10 text-primary font-monospace fw-semibold px-2.5 py-1">
+                                    @log.Action
+                                </span>
+                            </td>
+                            <td>
+                                <span class="fw-semibold">@log.EntityName</span>
+                                @if (!string.IsNullOrEmpty(log.EntityId))
+                                {
+                                    <span class="text-muted font-monospace small">(@(log.EntityId.Length > 8 ? log.EntityId.Substring(0, 8) + "..." : log.EntityId))</span>
+                                }
+                            </td>
+                            <td class="small text-wrap" style="max-width: 400px;">
+                                @log.Details
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Səhifələmə -->
+    @if (Model.Logs.TotalPages > 1)
+    {
+        <div class="p-3 border-top d-flex align-items-center justify-content-between">
+            <span class="small text-muted">Cəmi: <strong>@Model.Logs.TotalCount</strong> qeyd</span>
+            <ul class="pagination pagination-sm mb-0">
+                @for (int p = 1; p <= Model.Logs.TotalPages; p++)
+                {
+                    <li class="page-item @(p == Model.Logs.PageNumber ? "active" : "")">
+                        <a class="page-link"
+                           asp-action="Index"
+                           asp-route-pageNumber="@p"
+                           asp-route-actionFilter="@Model.Action"
+                           asp-route-fromDate="@(Model.FromDate?.ToString("yyyy-MM-dd"))"
+                           asp-route-toDate="@(Model.ToDate?.ToString("yyyy-MM-dd"))"
+                           asp-route-user="@Model.User">@p</a>
+                    </li>
+                }
+            </ul>
+        </div>
+    }
+</div>
