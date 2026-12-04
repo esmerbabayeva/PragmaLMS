@@ -975,6 +975,7 @@ window.PragmaI18n.az = {
     live_err_join: "Dərsə qoşulmaq mümkün olmadı.",
     live_embed_unavailable: "Canlı dərs bu səhifəyə daxil edilə bilmədi (JaaS konfiqurasiya olunmayıb). Otağı yeni tabda açın.",
     live_open_new_tab: "Yeni tabda aç",
+    recording_external_hint: "Bu qeyd xarici platformadadır və burada oynadıla bilmir. Yeni tabda açın.",
     live_err_recording_not_found: "Video qeyd tapılmadı.",
     live_err_title_required: "Dərs başlığı daxil edilməlidir.",
     live_err_cohort_required: "Qrup seçilməyib.",

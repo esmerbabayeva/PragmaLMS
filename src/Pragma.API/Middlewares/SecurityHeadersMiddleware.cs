@@ -22,6 +22,7 @@ public class SecurityHeadersMiddleware
                   "font-src 'self' https://fonts.gstatic.com; " +
                   "frame-src 'self' https://accounts.google.com https://meet.jit.si https://8x8.vc https://www.youtube.com https://*.daily.co; " +
                   "img-src 'self' data: https:; " +
+                  "media-src 'self' https:; " +
                   "connect-src 'self' https://accounts.google.com https://meet.jit.si https://8x8.vc wss://8x8.vc https://unpkg.com https://cdn.jsdelivr.net;";
 
         context.Response.Headers.Append("Content-Security-Policy", csp);

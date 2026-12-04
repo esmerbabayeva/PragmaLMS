@@ -26,6 +26,16 @@ public class SecurityHeadersIntegrationTests : IClassFixture<CustomWebApplicatio
         response.Headers.Contains("Feature-Policy").Should().BeFalse();
     }
 
+    [Fact]
+    public async Task Portal_Csp_AllowsYouTubeEmbedsAndExternalRecordingMedia()
+    {
+        var response = await _client.GetAsync("/portal/index.html");
+
+        var csp = string.Join(" ", response.Headers.GetValues("Content-Security-Policy"));
+        Directive(csp, "frame-src").Should().Contain("https://www.youtube.com");
+        Directive(csp, "media-src").Should().Contain("'self'").And.Contain("https:");
+    }
+
     private static string Directive(string csp, string name) =>
         csp.Split(';', StringSplitOptions.TrimEntries)
             .Single(d => d.StartsWith(name + " ", StringComparison.Ordinal));

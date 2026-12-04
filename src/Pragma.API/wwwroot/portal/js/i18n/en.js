@@ -975,6 +975,7 @@ window.PragmaI18n.en = {
     live_err_join: "Unable to join the live session.",
     live_embed_unavailable: "The live class can't be embedded on this page (JaaS is not configured). Open the room in a new tab.",
     live_open_new_tab: "Open in new tab",
+    recording_external_hint: "This recording is hosted on an external platform and cannot be played here. Open it in a new tab.",
     live_err_recording_not_found: "Recording not found.",
     live_err_title_required: "Session title is required.",
     live_err_cohort_required: "No cohort selected.",

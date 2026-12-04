@@ -975,6 +975,7 @@ window.PragmaI18n.ru = {
     live_err_join: "Не удалось подключиться к онлайн-уроку.",
     live_embed_unavailable: "Живой урок нельзя встроить на эту страницу (JaaS не настроен). Откройте комнату в новой вкладке.",
     live_open_new_tab: "Открыть в новой вкладке",
+    recording_external_hint: "Эта запись размещена на внешней платформе и не воспроизводится здесь. Откройте её в новой вкладке.",
     live_err_recording_not_found: "Видеозапись не найдена.",
     live_err_title_required: "Введите название урока.",
     live_err_cohort_required: "Группа не выбрана.",
