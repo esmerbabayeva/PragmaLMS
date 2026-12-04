@@ -9,7 +9,9 @@ public record UserDto(
     string? ProfilePictureUrl,
     IEnumerable<string> Roles,
     bool IsPro = false,
-    bool IsPendingInstructorApproval = false
+    bool IsPendingInstructorApproval = false,
+    DateTime? ProExpiresAtUtc = null,
+    bool AutoRenew = false
 );
 
 public record AuthResponseDto(

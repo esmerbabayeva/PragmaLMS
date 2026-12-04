@@ -318,14 +318,14 @@ public class PhaseBUserManagementTests
         // Valid 6-month Pro grant
         var grantRes = await service.GrantProAsync(student.Id, 6, callingAdmin, "admin@pragma.edu.az");
         Assert.True(grantRes.IsSuccess);
-        Assert.True(student.IsPro);
+        Assert.True(student.IsProActive);
         Assert.NotNull(student.ProExpiresAtUtc);
         Assert.True(student.ProExpiresAtUtc > DateTime.UtcNow.AddMonths(5));
 
         // Revoke Pro
         var revokeRes = await service.RevokeProAsync(student.Id, callingAdmin, "admin@pragma.edu.az");
         Assert.True(revokeRes.IsSuccess);
-        Assert.False(student.IsPro);
+        Assert.False(student.IsProActive);
         Assert.Null(student.ProExpiresAtUtc);
 
         // Cannot lock last active admin

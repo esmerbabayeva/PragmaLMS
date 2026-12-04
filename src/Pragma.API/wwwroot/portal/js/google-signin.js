@@ -59,11 +59,15 @@
             client_id: clientId,
             scope: 'openid email profile',
             prompt: 'select_account',
-            callback: (response) => {
-                button.disabled = false;
+            callback: async (response) => {
                 if (response?.access_token) {
-                    options.onCredential({ accessToken: response.access_token });
+                    try {
+                        await options.onCredential({ accessToken: response.access_token });
+                    } finally {
+                        button.disabled = false;
+                    }
                 } else {
+                    button.disabled = false;
                     options.onError?.(response?.error);
                 }
             },
@@ -75,11 +79,19 @@
 
         button.addEventListener('click', () => {
             button.disabled = true;
-            tokenClient.requestAccessToken();
+            try {
+                tokenClient.requestAccessToken();
+            } catch (err) {
+                button.disabled = false;
+                options.onError?.(err?.message);
+            }
         });
 
         return {
-            setLabel(text) { button.querySelector('span').textContent = text; }
+            setLabel(text) {
+                const labelEl = button.querySelector('span');
+                if (labelEl) labelEl.textContent = text;
+            }
         };
     }
 

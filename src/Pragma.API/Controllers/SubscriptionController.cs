@@ -17,6 +17,7 @@ public class SubscriptionController : BaseApiController
 {
     private readonly ISubscriptionService _subscriptionService;
     private readonly IProCheckoutService _checkoutService;
+    private readonly IProRenewalService? _renewalService;
     private readonly ICurrentUserService _currentUserService;
     private readonly IConfiguration _configuration;
     private readonly IWebHostEnvironment _environment;
@@ -26,13 +27,15 @@ public class SubscriptionController : BaseApiController
         IProCheckoutService checkoutService,
         ICurrentUserService currentUserService,
         IConfiguration configuration,
-        IWebHostEnvironment environment)
+        IWebHostEnvironment environment,
+        IProRenewalService? renewalService = null)
     {
         _subscriptionService = subscriptionService;
         _checkoutService = checkoutService;
         _currentUserService = currentUserService;
         _configuration = configuration;
         _environment = environment;
+        _renewalService = renewalService;
     }
 
     /// <summary>
@@ -167,10 +170,11 @@ public class SubscriptionController : BaseApiController
     }
 
     /// <summary>
-    /// Cari istifadəçinin Pro abunəliyini ləğv edir və Free plana qaytarır.
+    /// Cari istifadəçinin Pro avtomatik yenilənməsini söndürür. Ödənilmiş dövrün sonuna qədər Pro aktiv qalır.
     /// </summary>
     [HttpPost("cancel")]
     [ProducesResponseType(typeof(SubscriptionStatusDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<ActionResult<SubscriptionStatusDto>> Cancel(CancellationToken ct)
     {
         if (_currentUserService.UserId is not { } userId)
@@ -178,6 +182,55 @@ public class SubscriptionController : BaseApiController
 
         return HandleResult(await _subscriptionService.CancelSubscriptionAsync(userId, ct));
     }
+
+    /// <summary>
+    /// Ləğv olunmuş, lakin hələ aktiv olan Pro abunəliyi üçün avtomatik yenilənməni ödənişsiz yenidən aktiv edir.
+    /// </summary>
+    [HttpPost("reactivate")]
+    [ProducesResponseType(typeof(SubscriptionStatusDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<SubscriptionStatusDto>> Reactivate(CancellationToken ct)
+    {
+        if (_currentUserService.UserId is not { } userId)
+            return Unauthenticated<SubscriptionStatusDto>();
+
+        return HandleResult(await _subscriptionService.ReactivateSubscriptionAsync(userId, ct));
+    }
+
+    /// <summary>
+    /// Yalnız Development/Testing mühitində: cari istifadəçinin Pro bitmə tarixini 1 dəqiqə əvvələ çəkir (bitmə və yenilənmə testi üçün).
+    /// </summary>
+    [HttpPost("dev/simulate-expiry")]
+    [ProducesResponseType(typeof(SubscriptionStatusDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<SubscriptionStatusDto>> SimulateExpiryForDev(CancellationToken ct)
+    {
+        if (!IsDevOrTesting())
+            return NotFound();
+        if (_currentUserService.UserId is not { } userId)
+            return Unauthenticated<SubscriptionStatusDto>();
+
+        return HandleResult(await _subscriptionService.SimulateExpiryForDevAsync(userId, ct));
+    }
+
+    /// <summary>
+    /// Yalnız Development/Testing mühitində: vaxtı çatmış və AutoRenew=true olan abunəliklər üçün yenilənmə yoxlamasını dərhal işə salır.
+    /// </summary>
+    [HttpPost("dev/run-renewal")]
+    [ProducesResponseType(typeof(ProRenewalSummaryDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ProRenewalSummaryDto>> RunRenewalForDev(CancellationToken ct)
+    {
+        if (!IsDevOrTesting() || _renewalService == null)
+            return NotFound();
+        if (_currentUserService.UserId is null)
+            return Unauthenticated<ProRenewalSummaryDto>();
+
+        return Ok(await _renewalService.ProcessDueRenewalsAsync(ct));
+    }
+
+    private bool IsDevOrTesting() =>
+        _environment.IsDevelopment() || _environment.IsEnvironment("Testing");
 
     private ActionResult<T> Unauthenticated<T>() =>
         HandleResult(Result<T>.Failure(Error.Unauthorized("İstifadəçi təsdiqlənməyib.")));

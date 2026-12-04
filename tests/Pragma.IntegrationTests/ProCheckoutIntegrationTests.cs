@@ -188,4 +188,106 @@ public class ProCheckoutIntegrationTests : IClassFixture<CustomWebApplicationFac
         (await anonymous.PostAsJsonAsync("/api/subscription/checkout", new CreateCheckoutRequest("monthly")))
             .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
+
+    [Fact]
+    public async Task Cancel_KeepsProActiveUntilExpiry_AllowsReactivate_AndDevRenewalExtendsOneMonth()
+    {
+        var (client, email) = await LoginNewStudentWithEmailAsync();
+
+        // 1. Purchase Pro -> AutoRenew = true
+        await ProCheckoutTestHelper.PurchaseProAsync(client);
+        var active = await StatusAsync(client);
+        active.IsPro.Should().BeTrue();
+        active.AutoRenew.Should().BeTrue();
+        var originalExpiry = active.ExpiresAtUtc!.Value;
+
+        // 2. Cancel -> remains Pro until paid period ends, AutoRenew = false
+        var cancelRes = await client.PostAsync("/api/subscription/cancel", null);
+        cancelRes.StatusCode.Should().Be(HttpStatusCode.OK);
+        var cancelled = await cancelRes.Content.ReadFromJsonAsync<SubscriptionStatusDto>();
+        cancelled!.IsPro.Should().BeTrue();
+        cancelled.AutoRenew.Should().BeFalse();
+        cancelled.ExpiresAtUtc.Should().Be(originalExpiry);
+        cancelled.Message.Should().Contain("avtomatik yenilənmə söndürülüb");
+
+        // 3. Second cancel returns 409 Conflict
+        (await client.PostAsync("/api/subscription/cancel", null)).StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        // 4. Reactivate restores AutoRenew = true without payment
+        var reactivateRes = await client.PostAsync("/api/subscription/reactivate", null);
+        reactivateRes.StatusCode.Should().Be(HttpStatusCode.OK);
+        var reactivated = await reactivateRes.Content.ReadFromJsonAsync<SubscriptionStatusDto>();
+        reactivated!.IsPro.Should().BeTrue();
+        reactivated.AutoRenew.Should().BeTrue();
+
+        // 5. Dev simulation: expire now -> trigger renewal -> extends by 1 month
+        var simRes = await client.PostAsync("/api/subscription/dev/simulate-expiry", null);
+        simRes.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await StatusAsync(client)).IsPro.Should().BeFalse();
+
+        var renewRes = await client.PostAsync("/api/subscription/dev/run-renewal", null);
+        renewRes.StatusCode.Should().Be(HttpStatusCode.OK);
+        var summary = await renewRes.Content.ReadFromJsonAsync<ProRenewalSummaryDto>();
+        summary!.RenewedCount.Should().BeGreaterThanOrEqualTo(1);
+
+        var renewed = await StatusAsync(client);
+        renewed.IsPro.Should().BeTrue();
+        renewed.AutoRenew.Should().BeTrue();
+        renewed.ExpiresAtUtc.Should().BeAfter(DateTime.UtcNow.AddDays(25));
+
+        using var scope = _factory.Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = await userManager.FindByEmailAsync(email);
+        user!.IsProActive.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task CancelledPro_WhenExpired_SwitchesToFreeAndBlocksProContent()
+    {
+        Guid proCourseId;
+        Guid regularLessonId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<Pragma.Infrastructure.Persistence.AppDbContext>();
+            var category = new Pragma.Domain.Entities.Category { Name = "ProLifecycleCat", Slug = $"pro-life-{Guid.NewGuid():N}" };
+            var course = new Pragma.Domain.Entities.Course
+            {
+                Title = "Pro Lifecycle Course",
+                Slug = $"pro-life-course-{Guid.NewGuid():N}",
+                Status = CourseStatus.Published,
+                IsPro = true,
+                IsFree = false,
+                Price = 99m,
+                DeliveryMode = DeliveryMode.SelfPaced,
+                Category = category,
+                InstructorId = Guid.NewGuid()
+            };
+            var module = new Pragma.Domain.Entities.Module { Course = course, Title = "M1", OrderIndex = 1 };
+            var lesson = new Pragma.Domain.Entities.Lesson { Module = module, Title = "Pro Lesson", IsPreview = false, OrderIndex = 1 };
+            db.AddRange(category, course, module, lesson);
+            await db.SaveChangesAsync();
+            proCourseId = course.Id;
+            regularLessonId = lesson.Id;
+        }
+
+        var client = await LoginNewStudentAsync();
+        await ProCheckoutTestHelper.PurchaseProAsync(client);
+
+        // Cancel Pro -> still active -> can enroll and read Pro lesson
+        (await client.PostAsync("/api/subscription/cancel", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await client.PostAsync($"/api/courses/{proCourseId}/enroll", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await client.GetAsync($"/api/lessons/{regularLessonId}")).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        // Simulate expiry & run renewal -> AutoRenew is false, so user becomes Free and Pro access is revoked
+        (await client.PostAsync("/api/subscription/dev/simulate-expiry", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await client.PostAsync("/api/subscription/dev/run-renewal", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var status = await StatusAsync(client);
+        status.IsPro.Should().BeFalse();
+        status.AutoRenew.Should().BeFalse();
+        status.PlanName.Should().Be("Free");
+
+        (await client.GetAsync($"/api/lessons/{regularLessonId}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await client.PostAsync("/api/subscription/reactivate", null)).StatusCode.Should().Be(HttpStatusCode.Conflict);
+    }
 }

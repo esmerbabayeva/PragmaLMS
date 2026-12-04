@@ -17,16 +17,31 @@ public class ApplicationUser : IdentityUser<Guid>
     }
 
     public bool IsActive { get; set; } = true;
+
+    // Legacy persisted flag retained only for schema compatibility; active Pro status is computed from ProExpiresAtUtc.
     public bool IsPro { get; set; } = false;
     public DateTime? ProExpiresAtUtc { get; set; }
+    public bool AutoRenew { get; set; } = false;
 
-    public bool IsProActive => IsPro && (!ProExpiresAtUtc.HasValue || ProExpiresAtUtc.Value > DateTime.UtcNow);
+    public bool IsProActive => IsProActiveAt(DateTime.UtcNow);
 
-    public DateTime ExtendPro(int days, DateTime nowUtc)
+    public bool IsProActiveAt(DateTime utcNow) =>
+        ProExpiresAtUtc.HasValue && ProExpiresAtUtc.Value > utcNow;
+
+    public DateTime ExtendPro(int days, DateTime nowUtc, bool enableAutoRenew = true)
     {
-        var start = IsPro && ProExpiresAtUtc.HasValue && ProExpiresAtUtc.Value > nowUtc ? ProExpiresAtUtc.Value : nowUtc;
-        IsPro = true;
+        var start = ProExpiresAtUtc.HasValue && ProExpiresAtUtc.Value > nowUtc ? ProExpiresAtUtc.Value : nowUtc;
         ProExpiresAtUtc = start.AddDays(days);
+        if (enableAutoRenew) AutoRenew = true;
+        UpdatedAtUtc = nowUtc;
+        return ProExpiresAtUtc.Value;
+    }
+
+    public DateTime ExtendProMonths(int months, DateTime nowUtc, bool enableAutoRenew = true)
+    {
+        var start = ProExpiresAtUtc.HasValue && ProExpiresAtUtc.Value > nowUtc ? ProExpiresAtUtc.Value : nowUtc;
+        ProExpiresAtUtc = start.AddMonths(months);
+        if (enableAutoRenew) AutoRenew = true;
         UpdatedAtUtc = nowUtc;
         return ProExpiresAtUtc.Value;
     }

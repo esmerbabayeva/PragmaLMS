@@ -541,6 +541,8 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
             entity.Property(u => u.AutoPlayNextLesson).HasDefaultValue(false);
             entity.Property(u => u.IsProfilePublic).HasDefaultValue(true);
             entity.Property(u => u.ShowProgressOnProfile).HasDefaultValue(true);
+            entity.Property(u => u.AutoRenew).HasDefaultValue(false);
+            entity.HasIndex(u => new { u.AutoRenew, u.ProExpiresAtUtc });
         });
 
         // 6. BaseEntity RowVersion (Optimistic Concurrency)

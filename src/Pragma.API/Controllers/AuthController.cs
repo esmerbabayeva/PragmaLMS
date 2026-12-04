@@ -201,7 +201,7 @@ public class AuthController : BaseApiController
         var response = new AuthResponseDto(
             AccessToken: tokenResult.AccessToken,
             ExpiresInMinutes: tokenResult.ExpiresInMinutes,
-            User: new UserDto(user.Id, user.Email!, user.FirstName, user.LastName, user.FullName, user.ProfilePictureUrl, roles, user.IsPro && (user.ProExpiresAtUtc == null || user.ProExpiresAtUtc > DateTime.UtcNow), user.IsPendingInstructorApproval),
+            User: new UserDto(user.Id, user.Email!, user.FirstName, user.LastName, user.FullName, user.ProfilePictureUrl, roles, user.IsProActive, user.IsPendingInstructorApproval, user.ProExpiresAtUtc, user.IsProActive && user.AutoRenew),
             ExpiresUtc: tokenResult.ExpiresUtc,
             RefreshTokenExpiresUtc: tokenResult.RefreshTokenExpiresUtc
         );
@@ -258,7 +258,7 @@ public class AuthController : BaseApiController
         var response = new AuthResponseDto(
             AccessToken: tokenResult.AccessToken,
             ExpiresInMinutes: tokenResult.ExpiresInMinutes,
-            User: new UserDto(user.Id, user.Email!, user.FirstName, user.LastName, user.FullName, user.ProfilePictureUrl, roles, user.IsPro && (user.ProExpiresAtUtc == null || user.ProExpiresAtUtc > DateTime.UtcNow), user.IsPendingInstructorApproval),
+            User: new UserDto(user.Id, user.Email!, user.FirstName, user.LastName, user.FullName, user.ProfilePictureUrl, roles, user.IsProActive, user.IsPendingInstructorApproval, user.ProExpiresAtUtc, user.IsProActive && user.AutoRenew),
             ExpiresUtc: tokenResult.ExpiresUtc,
             RefreshTokenExpiresUtc: tokenResult.RefreshTokenExpiresUtc
         );

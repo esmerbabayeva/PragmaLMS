@@ -27,7 +27,8 @@ public record AccountProfileDto(
     bool IsProfilePublic = true,
     bool ShowProgressOnProfile = true,
     bool IsPendingInstructorApproval = false,
-    bool HasPassword = true
+    bool HasPassword = true,
+    bool AutoRenew = false
 );
 
 public record AvatarUpdatedDto(string AvatarUrl);

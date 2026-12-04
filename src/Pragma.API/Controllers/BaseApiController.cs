@@ -53,6 +53,7 @@ public abstract class BaseApiController : ControllerBase
             ErrorType.Forbidden => StatusCode(StatusCodes.Status403Forbidden, problemDetails),
             ErrorType.TooManyRequests => StatusCode(StatusCodes.Status429TooManyRequests, problemDetails),
             ErrorType.PaymentRequired => StatusCode(StatusCodes.Status402PaymentRequired, problemDetails),
+            ErrorType.ServiceUnavailable => StatusCode(StatusCodes.Status503ServiceUnavailable, problemDetails),
             _ => BadRequest(problemDetails)
         };
     }

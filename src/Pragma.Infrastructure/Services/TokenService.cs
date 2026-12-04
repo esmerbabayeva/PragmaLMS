@@ -118,7 +118,7 @@ public class TokenService : ITokenService
         _context.RefreshTokens.Add(refreshTokenEntity);
         await _context.SaveChangesAsync(cancellationToken);
 
-        var isPro = user != null && user.IsPro && (user.ProExpiresAtUtc == null || user.ProExpiresAtUtc > DateTime.UtcNow);
+        var isPro = user != null && user.IsProActive;
 
         var nameParts = fullName.Split(' ', 2);
         var userDto = new UserDto(
@@ -129,7 +129,10 @@ public class TokenService : ITokenService
             FullName: fullName,
             ProfilePictureUrl: user?.ProfilePictureUrl,
             Roles: roles,
-            IsPro: isPro);
+            IsPro: isPro,
+            IsPendingInstructorApproval: user?.IsPendingInstructorApproval ?? false,
+            ProExpiresAtUtc: user?.ProExpiresAtUtc,
+            AutoRenew: isPro && (user?.AutoRenew ?? false));
 
         return new TokenResultDto(
             AccessToken: accessToken,
@@ -252,7 +255,7 @@ public class TokenService : ITokenService
 
         var newAccessToken = new JwtSecurityTokenHandler().WriteToken(jwt);
 
-        var isPro = user.IsPro && (user.ProExpiresAtUtc == null || user.ProExpiresAtUtc > DateTime.UtcNow);
+        var isPro = user.IsProActive;
         var userDto = new UserDto(
             Id: user.Id,
             Email: user.Email ?? string.Empty,
@@ -261,7 +264,10 @@ public class TokenService : ITokenService
             FullName: user.FullName,
             ProfilePictureUrl: user.ProfilePictureUrl,
             Roles: roles,
-            IsPro: isPro);
+            IsPro: isPro,
+            IsPendingInstructorApproval: user.IsPendingInstructorApproval,
+            ProExpiresAtUtc: user.ProExpiresAtUtc,
+            AutoRenew: isPro && user.AutoRenew);
 
         return Result<TokenResultDto>.Success(new TokenResultDto(
             AccessToken: newAccessToken,

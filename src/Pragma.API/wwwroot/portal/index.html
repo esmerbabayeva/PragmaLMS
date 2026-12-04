@@ -68,6 +68,7 @@
     <script src="js/i18n/ru.js"></script>
     <script src="js/i18n/i18n.js"></script>
     <script src="js/session.js"></script>
+    <script src="js/google-signin.js"></script>
     <script src="js/live-embed.js"></script>
     <script src="js/modules/groups.js"></script>
     <script src="js/modules/reviews.js"></script>
@@ -77,11 +78,14 @@
     <script src="js/modules/quiz-history.js"></script>
     <script src="js/modules/notifications-realtime.js"></script>
 
-    <!-- Alpine.js 3 with defer -->
+    <!-- Google Identity Services & Alpine.js 3 with defer -->
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.17.5/dist/cdn.min.js"></script>
 
     <style>
         [x-cloak] { display: none !important; }
+        dialog:modal { overscroll-behavior: contain; }
+        dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
         ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-track { background: transparent; }
         ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
@@ -2656,6 +2660,12 @@
                                     <span x-show="isStudent" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-cyan-100 text-cyan-800 dark:bg-cyan-950/70 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800" x-text="t('role_student')">Student</span>
                                     <span x-show="isPro" class="text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 dark:border-amber-700 inline-flex items-center gap-1"><span aria-hidden="true"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-crown"></use></svg></span><span>PRO</span></span>
                                 </div>
+                                <template x-if="isStudent && isPro && !proAutoRenew && proExpiresAt">
+                                    <div class="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/80 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
+                                        <span x-text="t('pro_cancelled_until_notice').replace('{0}', formatProfileMemberDate(proExpiresAt))"></span>
+                                        <button type="button" @click="reactivateProSubscription()" :disabled="proLoading" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition cursor-pointer disabled:opacity-50" x-text="t('btn_reactivate_pro')"></button>
+                                    </div>
+                                </template>
                                 <h1 class="text-2xl sm:text-3xl md:text-4xl font-black tracking-tight text-neutral-900 dark:text-white break-words" x-text="userFullName || userEmail">İstifadəçi</h1>
                                 <p class="text-xs sm:text-sm text-neutral-600 dark:text-neutral-300 max-w-2xl leading-relaxed"
                                    :class="!profileForm.bio ? 'italic text-neutral-400 dark:text-neutral-500' : ''"
@@ -3328,24 +3338,24 @@
                                     <h2 class="text-base font-bold text-neutral-900 dark:text-white" x-text="t('set_appearance_lang_title')">İnterfeys dili</h2>
                                     <p class="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5" x-text="t('set_appearance_lang_desc')"></p>
                                 </div>
-                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                                     <button type="button" @click="setSettingsLang('az')"
                                             :class="currentLang === 'az' ? 'border-blue-600 bg-blue-50/70 dark:bg-blue-950/40 dark:border-blue-500 text-blue-700 dark:text-blue-300 font-bold ring-1 ring-blue-500' : 'border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-900/60'"
-                                            class="p-3.5 rounded-xl border text-xs flex items-center justify-between transition cursor-pointer">
-                                        <span>Azərbaycanca</span>
-                                        <span class="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 font-mono text-[10px]">AZ</span>
+                                            class="px-3 py-3 rounded-xl border text-xs flex items-center justify-between gap-2 min-w-0 transition cursor-pointer">
+                                        <span class="truncate">Azərbaycanca</span>
+                                        <span class="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 font-mono text-[10px] shrink-0">AZ</span>
                                     </button>
                                     <button type="button" @click="setSettingsLang('en')"
                                             :class="currentLang === 'en' ? 'border-blue-600 bg-blue-50/70 dark:bg-blue-950/40 dark:border-blue-500 text-blue-700 dark:text-blue-300 font-bold ring-1 ring-blue-500' : 'border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-900/60'"
-                                            class="p-3.5 rounded-xl border text-xs flex items-center justify-between transition cursor-pointer">
-                                        <span>English</span>
-                                        <span class="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 font-mono text-[10px]">EN</span>
+                                            class="px-3 py-3 rounded-xl border text-xs flex items-center justify-between gap-2 min-w-0 transition cursor-pointer">
+                                        <span class="truncate">English</span>
+                                        <span class="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 font-mono text-[10px] shrink-0">EN</span>
                                     </button>
                                     <button type="button" @click="setSettingsLang('ru')"
                                             :class="currentLang === 'ru' ? 'border-blue-600 bg-blue-50/70 dark:bg-blue-950/40 dark:border-blue-500 text-blue-700 dark:text-blue-300 font-bold ring-1 ring-blue-500' : 'border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-900/60'"
-                                            class="p-3.5 rounded-xl border text-xs flex items-center justify-between transition cursor-pointer">
-                                        <span>Русский</span>
-                                        <span class="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 font-mono text-[10px]">RU</span>
+                                            class="px-3 py-3 rounded-xl border text-xs flex items-center justify-between gap-2 min-w-0 transition cursor-pointer">
+                                        <span class="truncate">Русский</span>
+                                        <span class="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 font-mono text-[10px] shrink-0">RU</span>
                                     </button>
                                 </div>
                             </div>
@@ -3454,18 +3464,27 @@
                                         <p class="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5" x-text="t('set_membership_desc')"></p>
                                     </div>
                                     <span class="text-xs font-mono px-3 py-1 rounded-full font-bold"
-                                          :class="isPro ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300'"
-                                          x-text="isPro ? t('lbl_active_status') : t('pro_plan_free')"></span>
+                                          :class="isPro ? (proAutoRenew ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/15 text-amber-800 dark:text-amber-300') : 'bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300'"
+                                          x-text="isPro ? (proAutoRenew ? t('lbl_active_status') : t('pro_status_cancelled_active')) : t('pro_plan_free')"></span>
                                 </div>
 
                                 <template x-if="isPro">
-                                    <div class="p-4 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/50 text-xs font-mono text-neutral-700 dark:text-neutral-300 flex flex-wrap items-center justify-between gap-2">
-                                        <span>
-                                            <span x-text="t('lbl_days_remaining')"></span>
-                                            <strong class="text-amber-700 dark:text-amber-400 ml-1" x-text="proDaysRemaining + ' ' + t('lbl_days_unit')"></strong>
-                                        </span>
-                                        <template x-if="proExpiresAt">
-                                            <span class="text-neutral-500 dark:text-neutral-400" x-text="formatProfileMemberDate(proExpiresAt)"></span>
+                                    <div class="space-y-2.5">
+                                        <div class="p-4 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/50 text-xs font-mono text-neutral-700 dark:text-neutral-300 flex flex-wrap items-center justify-between gap-2">
+                                            <span>
+                                                <span x-text="t('lbl_days_remaining')"></span>
+                                                <strong class="text-amber-700 dark:text-amber-400 ml-1" x-text="proDaysRemaining + ' ' + t('lbl_days_unit')"></strong>
+                                            </span>
+                                            <template x-if="proExpiresAt">
+                                                <span class="text-neutral-500 dark:text-neutral-400" x-text="formatProfileMemberDate(proExpiresAt)"></span>
+                                            </template>
+                                        </div>
+                                        <template x-if="proAutoRenew">
+                                            <p class="text-xs font-medium text-emerald-700 dark:text-emerald-300" x-text="t('pro_autorenew_on_badge')"></p>
+                                        </template>
+                                        <template x-if="!proAutoRenew && proExpiresAt">
+                                            <div class="p-3.5 rounded-xl border border-amber-300 dark:border-amber-700/60 bg-amber-50/80 dark:bg-amber-950/30 text-xs font-medium text-amber-900 dark:text-amber-200"
+                                                 x-text="t('pro_cancelled_until_notice').replace('{0}', formatProfileMemberDate(proExpiresAt))"></div>
                                         </template>
                                     </div>
                                 </template>
@@ -3507,9 +3526,14 @@
                                 <template x-if="!isPro && !allowDemoUpgrade">
                                     <div class="p-3.5 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/60 dark:bg-amber-950/20 text-xs font-medium text-amber-800 dark:text-amber-300" x-text="t('pro_contact_admin')"></div>
                                 </template>
-                                <template x-if="isPro">
+                                <template x-if="isPro && proAutoRenew">
                                     <div class="pt-1">
-                                        <button type="button" @click="cancelProSubscription()" :disabled="proLoading" class="px-4 py-2 rounded-xl border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-semibold transition cursor-pointer" x-text="t('btn_cancel_pro')"></button>
+                                        <button type="button" @click="cancelProSubscription()" :disabled="proLoading" class="px-4 py-2 rounded-xl border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-semibold transition cursor-pointer disabled:opacity-50" x-text="t('btn_cancel_pro')"></button>
+                                    </div>
+                                </template>
+                                <template x-if="isPro && !proAutoRenew">
+                                    <div class="pt-1">
+                                        <button type="button" @click="reactivateProSubscription()" :disabled="proLoading" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition cursor-pointer disabled:opacity-50" x-text="t('btn_reactivate_pro')"></button>
                                     </div>
                                 </template>
                             </div>
@@ -3625,12 +3649,6 @@
                     </div>
 
                     <div class="flex items-center gap-2">
-                        <!-- Canlı Jitsi Meet Vebinar Düyməsi -->
-                        <button @click="openLiveSession()" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 dark:bg-rose-500/20 dark:hover:bg-rose-500/30 dark:text-rose-300 dark:border-rose-500/40 text-xs font-semibold transition cursor-pointer" :title="t('title_join_live')" title="Canlı video konfransa qoşul">
-                            <span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
-                            <span x-text="t('btn_live')">Canlı Dərs</span>
-                        </button>
-
                         <!-- Sinema Rejimi (Theater Mode) Keçidi -->
                         <button @click="theaterMode = !theaterMode" class="p-2 rounded-lg bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition cursor-pointer" :title="theaterMode ? t('title_standard_mode') : t('title_theater_mode')">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
@@ -3794,10 +3812,12 @@
                                                 </div>
                                             </template>
                                         </div>
-                                        <form @submit.prevent="replyToQuestion(q)" novalidate class="flex items-center gap-2">
-                                            <input type="text" x-model="qaReplies[q.id]" maxlength="2000" :placeholder="t('qa_reply_ph')" :aria-label="t('qa_reply_ph')" class="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#111113] text-xs text-neutral-900 dark:text-white focus:outline-none focus:border-blue-500">
-                                            <button type="submit" :disabled="qaSubmitting" class="px-3 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 text-xs font-semibold text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-800 disabled:opacity-50 shrink-0 cursor-pointer" x-text="t('qa_btn_reply')"></button>
-                                        </form>
+                                        <template x-if="isStaff">
+                                            <form @submit.prevent="replyToQuestion(q)" novalidate class="flex items-center gap-2">
+                                                <input type="text" x-model="qaReplies[q.id]" maxlength="2000" :placeholder="t('qa_reply_ph')" :aria-label="t('qa_reply_ph')" class="w-full px-3 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#111113] text-xs text-neutral-900 dark:text-white focus:outline-none focus:border-blue-500">
+                                                <button type="submit" :disabled="qaSubmitting" class="px-3 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 text-xs font-semibold text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-800 disabled:opacity-50 shrink-0 cursor-pointer" x-text="t('qa_btn_reply')"></button>
+                                            </form>
+                                        </template>
                                     </article>
                                 </template>
                             </div>
@@ -3830,7 +3850,7 @@
 
                             <!-- Tab 2: Gemini AI Mentor Grounded Chat -->
                             <div x-show="playerTab === 'ai' && !quizSessionActive" class="space-y-4">
-                                <div class="bg-neutral-50 border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-xl p-4 max-h-64 overflow-y-auto space-y-3">
+                                <div id="lesson-ai-messages-box" class="bg-neutral-50 border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-xl p-4 max-h-64 overflow-y-auto space-y-3">
                                     <div class="flex gap-2.5">
                                         <div class="w-6 h-6 rounded-lg bg-blue-50 border border-blue-200 text-blue-700 dark:bg-blue-500/20 dark:border-blue-500/30 dark:text-blue-400 flex items-center justify-center text-[10px] font-mono font-bold shrink-0">AI</div>
                                         <div class="bg-white border border-neutral-200 text-neutral-800 dark:bg-[#111113] dark:text-neutral-200 dark:border-neutral-800 text-xs p-3 rounded-2xl rounded-tl-none shadow-xs" x-text="t('ai_welcome')">
@@ -3842,18 +3862,45 @@
                                             <template x-if="!chat.isUser">
                                                 <div class="w-6 h-6 rounded-lg bg-blue-50 border border-blue-200 text-blue-700 dark:bg-blue-500/20 dark:border-blue-500/30 dark:text-blue-400 flex items-center justify-center text-[10px] font-mono font-bold shrink-0">AI</div>
                                             </template>
-                                            <div :class="chat.isUser ? 'bg-blue-600 text-white' : 'bg-white border border-neutral-200 text-neutral-800 dark:bg-[#111113] dark:text-neutral-200 dark:border-neutral-800 shadow-xs'" class="text-xs p-3 rounded-2xl max-w-lg leading-relaxed whitespace-pre-wrap" x-text="chat.text"></div>
+                                            <div :class="chat.isUser ? 'bg-blue-600 text-white whitespace-pre-wrap' : 'bg-white border border-neutral-200 text-neutral-800 dark:bg-[#111113] dark:text-neutral-200 dark:border-neutral-800 shadow-xs'" class="text-xs p-3 rounded-2xl max-w-lg leading-relaxed">
+                                                <template x-if="chat.isUser">
+                                                    <span x-text="chat.text"></span>
+                                                </template>
+                                                <template x-if="!chat.isUser">
+                                                    <div class="space-y-1.5">
+                                                        <template x-for="part in parseAiMessageParts(chat.text)" :key="part.key">
+                                                            <div>
+                                                                <template x-if="part.isBlockCode">
+                                                                    <pre class="my-1 p-2.5 rounded-lg bg-neutral-900 text-neutral-100 dark:bg-[#09090b] border border-neutral-800 font-code text-[11px] overflow-x-auto leading-relaxed"><template x-if="part.lang"><span class="block text-[9px] uppercase tracking-wider text-neutral-400 mb-1" x-text="part.lang"></span></template><code class="whitespace-pre" x-text="part.text"></code></pre>
+                                                                </template>
+                                                                <template x-if="!part.isBlockCode">
+                                                                    <div class="whitespace-pre-wrap"><template x-for="seg in part.segments" :key="seg.key"><span><template x-if="seg.isCode"><code class="px-1 py-0.5 rounded bg-neutral-200/80 dark:bg-neutral-800 font-code text-[11px]" x-text="seg.text"></code></template><template x-if="!seg.isCode"><span x-text="seg.text"></span></template></span></template></div>
+                                                                </template>
+                                                            </div>
+                                                        </template>
+                                                    </div>
+                                                </template>
+                                            </div>
                                         </div>
                                     </template>
+                                    <div x-show="aiLoading" class="flex gap-2.5 items-center" role="status" aria-live="polite">
+                                        <div class="w-6 h-6 rounded-lg bg-blue-50 border border-blue-200 text-blue-700 dark:bg-blue-500/20 dark:border-blue-500/30 dark:text-blue-400 flex items-center justify-center text-[10px] font-mono font-bold shrink-0">AI</div>
+                                        <div class="p-2.5 rounded-2xl rounded-tl-none bg-white dark:bg-[#111113] border border-neutral-200 dark:border-neutral-800 flex items-center gap-1.5 text-neutral-500 dark:text-neutral-400 text-xs shadow-xs">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-blue-500 animate-bounce"></span>
+                                            <span class="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-bounce [animation-delay:0.2s]"></span>
+                                            <span class="w-1.5 h-1.5 rounded-full bg-purple-500 animate-bounce [animation-delay:0.4s]"></span>
+                                            <span class="text-[10px] font-mono ml-1" x-text="t('ai_typing')">yazır...</span>
+                                        </div>
+                                    </div>
                                 </div>
 
-                                <div class="flex gap-2">
-                                    <input type="text" x-model="aiQuestion" @keydown.enter="askAiMentor()" :placeholder="t('ai_placeholder')" class="flex-1 bg-white border border-neutral-300 dark:bg-[#161618] dark:border-neutral-800 rounded-xl px-4 py-2 text-xs text-neutral-900 dark:text-white placeholder-neutral-400 dark:placeholder-neutral-500 focus:outline-none focus:border-blue-500">
-                                    <button @click="askAiMentor()" :disabled="aiLoading" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer">
+                                <form @submit.prevent="askAiMentor()" class="flex gap-2">
+                                    <input type="text" x-model="aiQuestion" maxlength="1000" @keydown.enter="if (!$event.isComposing && $event.keyCode !== 229) { $event.preventDefault(); askAiMentor(); }" :placeholder="t('ai_placeholder')" class="flex-1 bg-white border border-neutral-300 dark:bg-[#161618] dark:border-neutral-800 rounded-xl px-4 py-2 text-xs text-neutral-900 dark:text-white placeholder-neutral-400 dark:placeholder-neutral-500 focus:outline-none focus:border-blue-500">
+                                    <button type="submit" :disabled="aiLoading" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer">
                                         <span x-show="!aiLoading" x-text="t('btn_send')">Göndər</span>
-                                        <span x-show="aiLoading" x-text="t('ai_thinking')">Düşünür...</span>
+                                        <span x-show="aiLoading" x-text="t('ai_typing')">yazır...</span>
                                     </button>
-                                </div>
+                                </form>
                                 <div x-show="token && isStudent" class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-neutral-500 dark:text-neutral-400">
                                     <span x-text="aiQuota.isUnlimited ? t('ai_quota_unlimited') : `${t('ai_quota_remaining')} ${aiQuota.remainingToday ?? 0}/${aiQuota.dailyLimit ?? 10}`"></span>
                                     <button x-show="!aiQuota.isUnlimited" type="button" @click="openAccountSettings('membership')" class="text-amber-600 dark:text-amber-400 hover:underline font-semibold cursor-pointer" x-text="t('ai_quota_upgrade_btn')"></button>
@@ -4265,6 +4312,16 @@
                                                     class="px-5 py-3.5 text-xs font-bold whitespace-nowrap transition cursor-pointer"
                                                     x-text="t('group_tab_sessions')">Dərslər</button>
                                             <button type="button" role="tab"
+                                                    :aria-selected="groupTab === 'quizzes'"
+                                                    @click="setGroupTab('quizzes')"
+                                                    :class="groupTab === 'quizzes' ? 'border-b-2 border-indigo-600 text-indigo-600 dark:border-indigo-400 dark:text-indigo-400 bg-white dark:bg-[#161618]' : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white'"
+                                                    class="px-5 py-3.5 text-xs font-bold whitespace-nowrap transition cursor-pointer inline-flex items-center gap-1.5">
+                                                <span x-text="t('group_tab_quizzes')">Quizlər</span>
+                                                <span x-show="group.quizzes && group.quizzes.length > 0"
+                                                      class="px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300"
+                                                      x-text="group.quizzes.length"></span>
+                                            </button>
+                                            <button type="button" role="tab"
                                                     :aria-selected="groupTab === 'people'"
                                                     @click="setGroupTab('people')"
                                                     :class="groupTab === 'people' ? 'border-b-2 border-indigo-600 text-indigo-600 dark:border-indigo-400 dark:text-indigo-400 bg-white dark:bg-[#161618]' : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white'"
@@ -4412,7 +4469,47 @@
                                                 </div>
                                             </div>
 
-                                            <!-- (c) İŞTİRAKÇILAR (PEOPLE) -->
+                                            <!-- (c) QUİZLƏR (QUIZZES) -->
+                                            <div x-show="groupTab === 'quizzes'" class="space-y-3">
+                                                <h3 class="text-xs font-mono font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400" x-text="t('group_tab_quizzes')">Quizlər</h3>
+
+                                                <div x-show="!group.quizzes || group.quizzes.length === 0"
+                                                     class="p-6 rounded-xl border border-dashed border-neutral-200 dark:border-neutral-800 text-center text-xs text-neutral-500 dark:text-neutral-400"
+                                                     x-text="t('group_quizzes_empty')">Hələ quiz yoxdur</div>
+
+                                                <div x-show="group.quizzes && group.quizzes.length > 0" class="space-y-3">
+                                                    <template x-for="q in group.quizzes" :key="q.id">
+                                                        <div class="p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-[#111113] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                                            <div class="space-y-1 min-w-0">
+                                                                <div class="flex flex-wrap items-center gap-2">
+                                                                    <span class="text-sm font-bold text-neutral-900 dark:text-white break-words" x-text="q.title"></span>
+                                                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold shrink-0"
+                                                                          :class="groupQuizStatusClass(q.status)"
+                                                                          x-text="groupQuizStatusText(q.status)"></span>
+                                                                </div>
+                                                                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono text-neutral-500 dark:text-neutral-400">
+                                                                    <span x-show="q.startsAtUtc" x-text="t('group_quiz_starts_at') + ': ' + formatDateBaku(q.startsAtUtc)"></span>
+                                                                    <span x-show="q.dueAtUtc" x-text="t('group_quiz_due_at') + ': ' + formatDateBaku(q.dueAtUtc)"></span>
+                                                                    <span x-show="q.timeLimitMinutes" x-text="q.timeLimitMinutes + ' ' + t('lbl_min_unit')"></span>
+                                                                    <span x-show="q.bestScorePercentage !== null && q.bestScorePercentage !== undefined"
+                                                                          class="font-semibold text-indigo-600 dark:text-indigo-400"
+                                                                          x-text="q.bestScorePercentage + '%'"></span>
+                                                                </div>
+                                                            </div>
+
+                                                            <div class="flex items-center gap-2 shrink-0">
+                                                                <button x-show="q.canStart"
+                                                                        type="button"
+                                                                        @click="startGroupQuiz(q)"
+                                                                        class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition cursor-pointer"
+                                                                        x-text="t('group_quiz_start')">Başla</button>
+                                                            </div>
+                                                        </div>
+                                                    </template>
+                                                </div>
+                                            </div>
+
+                                            <!-- (d) İŞTİRAKÇILAR (PEOPLE) -->
                                             <div x-show="groupTab === 'people'" class="space-y-5">
                                                 <!-- Müəllimlər -->
                                                 <div class="space-y-2.5">
@@ -4991,6 +5088,40 @@
         </div>
     </div>
 
+    <!-- ========================================================= -->
+    <!-- MƏRKƏZİ TƏSDİQ MODALI (CENTERED CONFIRM DIALOG) -->
+    <!-- ========================================================= -->
+    <dialog id="pragmaConfirmDialog"
+            x-ref="confirmDialog"
+            closedby="any"
+            aria-labelledby="confirmDialogTitle"
+            aria-describedby="confirmDialogMessage"
+            @close="onConfirmDialogClose()"
+            class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#161618] p-0 shadow-2xl text-neutral-900 dark:text-white backdrop:bg-black/60 dark:backdrop:bg-black/80 backdrop:backdrop-blur-xs">
+        <form method="dialog" class="p-6 space-y-5">
+            <div class="flex items-start gap-3">
+                <span class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                      :class="confirmDialogState.danger ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400' : 'bg-amber-500/10 text-amber-600 dark:text-amber-400'"
+                      aria-hidden="true">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-alert"></use></svg>
+                </span>
+                <div class="space-y-1 min-w-0">
+                    <h1 id="confirmDialogTitle" class="text-sm font-bold text-neutral-900 dark:text-white" x-text="confirmDialogState.title"></h1>
+                    <p id="confirmDialogMessage" class="text-xs text-neutral-600 dark:text-neutral-400 leading-relaxed" x-text="confirmDialogState.message"></p>
+                </div>
+            </div>
+            <div class="flex flex-wrap justify-end gap-2 pt-1">
+                <button type="submit" value="cancel" autofocus
+                        class="px-4 py-2 rounded-xl border border-neutral-200 dark:border-neutral-700 text-xs font-semibold text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
+                        x-text="confirmDialogState.cancelText || t('btn_cancel')"></button>
+                <button type="submit" value="confirm"
+                        class="px-4 py-2 rounded-xl text-white text-xs font-bold shadow-xs transition cursor-pointer"
+                        :class="confirmDialogState.danger ? 'bg-rose-600 hover:bg-rose-700' : 'bg-blue-600 hover:bg-blue-700'"
+                        x-text="confirmDialogState.confirmText || t('confirm_btn_ok')"></button>
+            </div>
+        </form>
+    </dialog>
+
     <!-- Müəllim Canlı Dərs Yaratma Modalı -->
     <div x-show="showCreateLiveModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 dark:bg-black/80 backdrop-blur-sm">
         <div @click.away="showCreateLiveModal = false; liveSessionCohortLocked = false;" class="bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl text-neutral-900 dark:text-white">
@@ -5102,18 +5233,6 @@
                 <!-- Addım 2: kart -->
                 <template x-if="checkout.step === 'card'">
                     <form @submit.prevent="submitProCardPayment()" class="space-y-3" autocomplete="off">
-                        <div class="p-3 rounded-xl border border-sky-200 dark:border-sky-800/60 bg-sky-50/70 dark:bg-sky-950/20 text-[11px] text-sky-800 dark:text-sky-300 space-y-1.5">
-                            <p class="font-semibold" x-text="t('pay_sandbox_notice')"></p>
-                            <div class="flex flex-wrap gap-1.5">
-                                <template x-for="tc in proTestCards" :key="tc.number">
-                                    <button type="button" @click="fillProTestCard(tc.number)" class="px-2 py-1 rounded-lg bg-white dark:bg-neutral-900 border border-sky-200 dark:border-sky-800 hover:border-sky-400 cursor-pointer whitespace-normal text-left">
-                                        <span class="font-code" x-text="tc.number"></span>
-                                        <span class="block text-[10px] text-neutral-500 dark:text-neutral-400" x-text="t(tc.labelKey)"></span>
-                                    </button>
-                                </template>
-                            </div>
-                        </div>
-
                         <div>
                             <label for="proCardHolder" class="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1" x-text="t('pay_card_holder')"></label>
                             <input id="proCardHolder" type="text" x-model="checkout.card.holder" maxlength="100" autocomplete="off" required
@@ -5199,14 +5318,24 @@
     <!-- ========================================================= -->
     <!-- 4. DAXİL OL MODALI (LOGIN MODAL) -->
     <!-- ========================================================= -->
-    <div x-show="showLoginModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 dark:bg-black/80 backdrop-blur-sm">
-        <form @submit.prevent="login()" @click.away="showLoginModal = false; loginError = ''" class="bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-2xl max-w-sm w-full p-6 space-y-5 shadow-2xl text-neutral-900 dark:text-white">
+    <div x-show="showLoginModal" x-cloak
+         @keydown.escape.window="showLoginModal && closeLoginModal()"
+         class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 dark:bg-black/80 backdrop-blur-sm">
+        <div role="dialog" aria-modal="true" aria-labelledby="portalLoginTitle"
+             x-ref="loginDialog" tabindex="-1"
+             @click.away="closeLoginModal()"
+             class="bg-white border border-neutral-200 dark:bg-[#161618] dark:border-neutral-800 rounded-2xl max-w-sm w-full max-h-[92vh] overflow-y-auto overscroll-contain p-6 space-y-5 shadow-2xl text-neutral-900 dark:text-white focus:outline-none">
             <div class="text-center space-y-1">
                 <div class="w-14 h-14 rounded-2xl bg-blue-50/80 dark:bg-blue-950/50 border border-blue-100 dark:border-blue-800/60 p-2 flex items-center justify-center mx-auto shadow-md">
                     <img src="/images/logo.png" alt="Pragma LMS" class="w-full h-full object-contain select-none" />
                 </div>
-                <h3 class="text-lg font-bold text-neutral-900 dark:text-white" x-text="t('login_title')">Pragma LMS Giriş</h3>
+                <h3 id="portalLoginTitle" class="text-lg font-bold text-neutral-900 dark:text-white" x-text="t('login_title')">Pragma LMS Giriş</h3>
                 <p class="text-xs text-neutral-500 dark:text-neutral-400" x-text="t('login_subtitle')">Hesabınıza daxil olaraq dərslərə davam edin.</p>
+            </div>
+
+            <div x-show="loginStatus" x-cloak role="status" aria-live="polite" class="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/70 text-blue-700 dark:text-blue-300 text-xs font-semibold flex items-center gap-2">
+                <span class="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin shrink-0" aria-hidden="true"></span>
+                <span x-text="loginStatus"></span>
             </div>
 
             <div x-show="loginError" x-cloak role="alert" class="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 text-rose-700 dark:text-rose-300 text-xs font-semibold flex items-center gap-2">
@@ -5214,42 +5343,55 @@
                 <span x-text="loginError"></span>
             </div>
 
+            <!-- Google Sign-In -->
             <div class="space-y-3">
-                <div>
-                    <label for="portalLoginEmail" class="block text-xs font-mono font-semibold text-neutral-700 dark:text-neutral-300 mb-1" x-text="t('label_email')">Email</label>
-                    <input id="portalLoginEmail" type="email" x-model="loginEmail" @input="loginError = ''" autocomplete="email" required class="w-full px-3 py-2 text-xs rounded-xl border border-neutral-300 bg-neutral-50 text-neutral-900 dark:border-neutral-800 dark:bg-[#0d0d0e] dark:text-white focus:outline-none focus:border-blue-500 transition">
-                </div>
-                <div>
-                    <label for="portalLoginPassword" class="block text-xs font-mono font-semibold text-neutral-700 dark:text-neutral-300 mb-1" x-text="t('label_password')">Şifrə</label>
-                    <div class="relative">
-                        <input id="portalLoginPassword" name="password" :type="showLoginPw ? 'text' : 'password'" x-model="loginPassword" @input="loginError = ''" autocomplete="current-password" required class="w-full px-3 py-2 pr-10 text-xs rounded-xl border border-neutral-300 bg-neutral-50 text-neutral-900 dark:border-neutral-800 dark:bg-[#0d0d0e] dark:text-white focus:outline-none focus:border-blue-500 transition">
-                        <button type="button" @click="showLoginPw = !showLoginPw"
-                                :aria-label="showLoginPw ? t('btn_hide_password') : t('btn_show_password')"
-                                :aria-pressed="showLoginPw ? 'true' : 'false'"
-                                :title="showLoginPw ? t('btn_hide_password') : t('btn_show_password')"
-                                class="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 cursor-pointer">
-                            <svg x-show="!showLoginPw" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                            </svg>
-                            <svg x-show="showLoginPw" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="display: none;" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />
-                            </svg>
-                        </button>
-                    </div>
+                <div id="loginGoogleBtnContainer" class="flex justify-center w-full min-h-[44px]"></div>
+
+                <div class="relative flex py-1 items-center">
+                    <div class="flex-grow border-t border-neutral-200 dark:border-neutral-800"></div>
+                    <span class="flex-shrink mx-3 text-[11px] font-mono uppercase text-neutral-400 dark:text-neutral-500" x-text="t('login_or')">və ya</span>
+                    <div class="flex-grow border-t border-neutral-200 dark:border-neutral-800"></div>
                 </div>
             </div>
 
-            <p x-show="loginLockoutSeconds > 0" x-cloak role="status" aria-live="polite" class="text-xs font-semibold text-amber-600 dark:text-amber-400 text-center" x-text="t('login_retry_in').replace('{0}', formatCountdown(loginLockoutSeconds))"></p>
-            <button type="submit" :disabled="loginLoading || loginLockoutSeconds > 0" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-bold text-xs shadow-md transition cursor-pointer" x-text="loginLoading ? t('lbl_loading') : t('btn_login')">
-                Daxil Ol
-            </button>
+            <form @submit.prevent="login()" class="space-y-4">
+                <div class="space-y-3">
+                    <div>
+                        <label for="portalLoginEmail" class="block text-xs font-mono font-semibold text-neutral-700 dark:text-neutral-300 mb-1" x-text="t('label_email')">Email</label>
+                        <input id="portalLoginEmail" name="email" type="email" x-model="loginEmail" @input="loginError = ''" autocomplete="email" spellcheck="false" required class="w-full px-3 py-2 text-xs rounded-xl border border-neutral-300 bg-neutral-50 text-neutral-900 dark:border-neutral-800 dark:bg-[#0d0d0e] dark:text-white focus:outline-none focus:border-blue-500 transition">
+                    </div>
+                    <div>
+                        <label for="portalLoginPassword" class="block text-xs font-mono font-semibold text-neutral-700 dark:text-neutral-300 mb-1" x-text="t('label_password')">Şifrə</label>
+                        <div class="relative">
+                            <input id="portalLoginPassword" name="password" :type="showLoginPw ? 'text' : 'password'" x-model="loginPassword" @input="loginError = ''" autocomplete="current-password" required class="w-full px-3 py-2 pr-10 text-xs rounded-xl border border-neutral-300 bg-neutral-50 text-neutral-900 dark:border-neutral-800 dark:bg-[#0d0d0e] dark:text-white focus:outline-none focus:border-blue-500 transition">
+                            <button type="button" @click="showLoginPw = !showLoginPw"
+                                    :aria-label="showLoginPw ? t('btn_hide_password') : t('btn_show_password')"
+                                    :aria-pressed="showLoginPw ? 'true' : 'false'"
+                                    :title="showLoginPw ? t('btn_hide_password') : t('btn_show_password')"
+                                    class="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 cursor-pointer">
+                                <svg x-show="!showLoginPw" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                </svg>
+                                <svg x-show="showLoginPw" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="display: none;" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <p x-show="loginLockoutSeconds > 0" x-cloak role="status" aria-live="polite" class="text-xs font-semibold text-amber-600 dark:text-amber-400 text-center" x-text="t('login_retry_in').replace('{0}', formatCountdown(loginLockoutSeconds))"></p>
+                <button type="submit" :disabled="loginLoading || loginLockoutSeconds > 0" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-bold text-xs shadow-md transition cursor-pointer" x-text="loginLoading ? t('lbl_loading') : t('btn_login')">
+                    Daxil Ol
+                </button>
+            </form>
 
             <div class="pt-3 border-t border-neutral-100 dark:border-neutral-800 text-center text-xs text-neutral-500 dark:text-neutral-400">
                 <span x-text="t('login_no_account')">Hesabınız yoxdur?</span>
                 <a href="/portal/register.html" class="font-semibold text-blue-600 dark:text-blue-400 hover:underline ml-1" x-text="t('login_register_link')">Qeydiyyat</a>
             </div>
-        </form>
+        </div>
     </div>
 
     <!-- LAYİHƏ BALI DAXİL ETMƏ MODALI (TEACHER GRADING MODAL) -->
@@ -5802,7 +5944,7 @@
 
             <!-- Submit footer -->
             <div class="flex items-center justify-end gap-3 pt-3 border-t border-neutral-100 dark:border-neutral-800">
-                <button type="button" @click="if (confirm(t('confirm_exit_exam'))) showAssignmentTakingModal = false" class="px-4 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 text-xs font-semibold text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer" x-text="t('btn_exit')">Çıxış</button>
+                <button type="button" @click="exitAssignedQuiz()" class="px-4 py-2 rounded-xl border border-neutral-300 dark:border-neutral-700 text-xs font-semibold text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer" x-text="t('btn_exit')">Çıxış</button>
                 <button type="button" @click="submitAssignedQuiz()" :disabled="assignmentSubmitting" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md transition cursor-pointer disabled:opacity-50 flex items-center gap-2">
                     <span x-show="assignmentSubmitting" class="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" aria-hidden="true"></span>
                     <span x-text="t('btn_submit_exam')">İmtahanı Tamamla və Təhvil Ver</span>
@@ -5892,8 +6034,24 @@
                             AI
                         </div>
                     </template>
-                    <div :class="msg.isUser ? 'bg-blue-600 text-white rounded-2xl rounded-tr-xs' : 'bg-neutral-100 text-neutral-900 dark:bg-[#1c1c20] dark:text-neutral-100 rounded-2xl rounded-tl-xs border border-neutral-200/80 dark:border-neutral-800'" class="p-3 max-w-[85%] leading-relaxed whitespace-pre-line text-[11px]">
-                        <span x-text="msg.text"></span>
+                    <div :class="msg.isUser ? 'bg-blue-600 text-white rounded-2xl rounded-tr-xs whitespace-pre-wrap' : 'bg-neutral-100 text-neutral-900 dark:bg-[#1c1c20] dark:text-neutral-100 rounded-2xl rounded-tl-xs border border-neutral-200/80 dark:border-neutral-800'" class="p-3 max-w-[85%] leading-relaxed text-[11px]">
+                        <template x-if="msg.isUser">
+                            <span x-text="msg.text"></span>
+                        </template>
+                        <template x-if="!msg.isUser">
+                            <div class="space-y-1.5">
+                                <template x-for="part in parseAiMessageParts(msg.text)" :key="part.key">
+                                    <div>
+                                        <template x-if="part.isBlockCode">
+                                            <pre class="my-1 p-2 rounded-lg bg-neutral-900 text-neutral-100 dark:bg-[#09090b] border border-neutral-800 font-code text-[11px] overflow-x-auto leading-relaxed"><template x-if="part.lang"><span class="block text-[9px] uppercase tracking-wider text-neutral-400 mb-1" x-text="part.lang"></span></template><code class="whitespace-pre" x-text="part.text"></code></pre>
+                                        </template>
+                                        <template x-if="!part.isBlockCode">
+                                            <div class="whitespace-pre-line"><template x-for="seg in part.segments" :key="seg.key"><span><template x-if="seg.isCode"><code class="px-1 py-0.5 rounded bg-neutral-200/80 dark:bg-neutral-800 font-code text-[11px]" x-text="seg.text"></code></template><template x-if="!seg.isCode"><span x-text="seg.text"></span></template></span></template></div>
+                                        </template>
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
                     </div>
                 </div>
             </template>
@@ -5913,13 +6071,13 @@
 
         <!-- Giriş Sahəsi və İmtina Qeydi -->
         <div class="p-3 bg-neutral-50/90 dark:bg-[#111113]/90 border-t border-neutral-200 dark:border-neutral-800 space-y-1.5">
-            <div class="flex gap-2">
-                <input type="text" x-model="globalAiQuestion" @keydown.enter="sendGlobalAiMessage()" :placeholder="t('ai_input_placeholder')" placeholder="Sualınızı yazın (məs: QB qaydaları, yekun bal)..." class="flex-1 bg-white border border-neutral-300 dark:bg-[#161618] dark:border-neutral-700 rounded-xl px-3.5 py-2 text-xs text-neutral-900 dark:text-white placeholder-neutral-400 dark:placeholder-neutral-500 focus:outline-none focus:border-blue-500 shadow-2xs">
-                <button type="button" @click="sendGlobalAiMessage()" :disabled="globalAiLoading" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer shadow-md">
+            <form @submit.prevent="sendGlobalAiMessage()" class="flex gap-2">
+                <input type="text" x-model="globalAiQuestion" maxlength="1000" @keydown.enter="if (!$event.isComposing && $event.keyCode !== 229) { $event.preventDefault(); sendGlobalAiMessage(); }" :placeholder="t('ai_input_placeholder')" placeholder="Sualınızı yazın (məs: QB qaydaları, yekun bal)..." class="flex-1 bg-white border border-neutral-300 dark:bg-[#161618] dark:border-neutral-700 rounded-xl px-3.5 py-2 text-xs text-neutral-900 dark:text-white placeholder-neutral-400 dark:placeholder-neutral-500 focus:outline-none focus:border-blue-500 shadow-2xs">
+                <button type="submit" :disabled="globalAiLoading" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer shadow-md">
                     <span x-show="!globalAiLoading" x-text="t('btn_send')">Göndər</span>
                     <span x-show="globalAiLoading">...</span>
                 </button>
-            </div>
+            </form>
             <div x-show="token && isStudent" class="flex items-center justify-between gap-2 text-[10px] font-mono text-neutral-500 dark:text-neutral-400 px-0.5">
                 <span x-text="aiQuota.isUnlimited ? t('ai_quota_unlimited') : `${t('ai_quota_remaining')} ${aiQuota.remainingToday ?? 0}/${aiQuota.dailyLimit ?? 10}`"></span>
                 <button x-show="!aiQuota.isUnlimited" type="button" @click="globalAiOpen = false; openAccountSettings('membership')" class="text-amber-600 dark:text-amber-400 hover:underline font-semibold cursor-pointer" x-text="t('ai_quota_upgrade_btn')"></button>
@@ -6065,7 +6223,14 @@
                 searchSuggestion: '',
 
                 // Pro & Subscription State
-                isPro: localStorage.getItem('pragma-is-pro') === 'true',
+                _proClockMs: Date.now(),
+                _proExpiryTimer: null,
+                proAutoRenew: localStorage.getItem('pragma-pro-autorenew') === 'true',
+                get isPro() {
+                    if (!this.proExpiresAt) return false;
+                    const expiresMs = Date.parse(this.proExpiresAt);
+                    return Number.isFinite(expiresMs) && expiresMs > this._proClockMs;
+                },
                 userCreatedAtUtc: null,
                 profileLoading: false,
                 profileCohortCertificates: [],
@@ -6075,7 +6240,7 @@
                 get profileCompletedCourses() {
                     return (this.enrolledCourses || []).filter(c => !!c.isCompleted || (c.progressPercentage || 0) >= 100);
                 },
-                proExpiresAt: null,
+                proExpiresAt: localStorage.getItem('pragma-pro-expires') || null,
                 proDaysRemaining: 0,
                 showProModal: false,
                 proLoading: false,
@@ -6083,12 +6248,6 @@
                 proPaymentHistory: [],
                 proHistoryLoading: false,
                 proBenefitKeys: ['pay_benefit_courses', 'pay_benefit_active', 'pay_benefit_ai', 'pay_benefit_qa', 'pay_benefit_badge', 'pay_benefit_receipts', 'pay_benefit_reminder'],
-                proTestCards: [
-                    { number: '4242 4242 4242 4242', labelKey: 'pay_tc_success' },
-                    { number: '4000 0000 0000 3220', labelKey: 'pay_tc_3ds' },
-                    { number: '4000 0000 0000 0002', labelKey: 'pay_tc_declined' },
-                    { number: '4000 0000 0000 9995', labelKey: 'pay_tc_funds' }
-                ],
                 checkout: { open: false, step: 'plan', plan: 'yearly', payment: null, loading: false, error: '', otp: '', card: { holder: '', number: '', exp: '', cvc: '' } },
                 enrollmentLimits: { isPro: false, activeCourseCount: 0, maxActiveCourses: 2, remainingActiveSlots: 2 },
                 aiQuota: { isUnlimited: false, dailyLimit: 10, usedToday: 0, remainingToday: 10 },
@@ -6177,8 +6336,18 @@
                 confirmLogoutAll: false,
                 confirmAvatarDelete: false,
                 confirmCancelLiveSessionId: null,
+                confirmDialogState: {
+                    title: '',
+                    message: '',
+                    confirmText: '',
+                    cancelText: '',
+                    danger: true,
+                    _resolver: null
+                },
                 loginError: '',
+                loginStatus: '',
                 loginLoading: false,
+                googleButton: null,
                 loginLockoutSeconds: 0,
                 loginLockoutTimer: null,
                 _refreshPromise: null,
@@ -6426,7 +6595,10 @@
                         "ai_prompt_qb": "QB və qayıb limitləri necə hesablanır?",
                         "ai_prompt_schedule": "Dərs saatları cədvəlinə haradan baxa bilərəm?",
                         "ai_socratic_guide": "AI Sokratik Bələdçi:",
-                        "ai_thinking": "Düşünür...",
+                        "ai_thinking": "yazır...",
+                        "ai_typing": "yazır...",
+                        "ai_too_long": "Sual ən çox 1000 simvol ola bilər.",
+                        "ai_unavailable_fallback": "AI Mentor hazırda cavab verə bilmir, bir az sonra yenidən cəhd edin.",
                         "ai_welcome": "Salam! Mən sizin Pragma AI Mentorunuzam. Bu dərs mövzusunda nəyi anlamaqda çətinlik çəkirsinizsə, buyurun soruşun!",
                         "att_dropped_status": "Kursdan çıxarılıb (Davamiyyət limiti aşıldı)",
                         "att_edit_mode": "Redaktə rejimi",
@@ -6797,6 +6969,9 @@
                         "live_ph_meeting_url": "https://meet.google.com/... və ya boş buraxın (Daily.co avtomatik)",
                         "live_ph_recording_url": "https://youtube.com/... və ya drive.google.com/...",
                         "live_ph_session_title": "Məs: Clean Architecture Canlı Müzakirəsi",
+                        "login_google_btn": "Google hesabı ilə daxil ol",
+                        "login_google_verifying": "Google hesabı təsdiqlənir...",
+                        "login_or": "və ya",
                         "login_subtitle": "Hesabınıza daxil olaraq dərslərə davam edin.",
                         "login_title": "Pragma LMS Giriş",
                         "menu_nav": "Naviqasiya",
@@ -6817,10 +6992,16 @@
                         "msg_attend_all_success": "Bütün aktiv tələbələr üçün davamiyyət uğurla yazıldı.",
                         "msg_attendance_saved": "Davamiyyət uğurla yadda saxlanıldı!",
                         "msg_confirm_attend_all": "Bütün aktiv tələbələrin davamiyyətini 'İştirak edib' olaraq yazmaq istəyirsiniz?",
+                        "msg_confirm_cancel_pro": "Pro abunəliyinizi dayandırmaq istədiyinizə əminsiniz?",
                         "msg_confirm_clear_deadline": "Final layihə müddətini sıfırlayıb standart kurs bitmə tarixinə (EndDate 23:59:59) qaytarmaq istəyirsiniz?",
                         "msg_confirm_delete_assignment": "Bu imtahan təyinatını silmək istədiyinizdən əminsiniz?",
+                        "msg_confirm_delete_course": "Bu kursu silmək istədiyinizə əminsiniz?",
                         "msg_confirm_delete_note": "Bu qeydi silmək istədiyinizdən əminsiniz? (Əməliyyat audit log-a yazılacaq)",
                         "msg_confirm_delete_template": "Bu quiz şablonunu silmək istədiyinizdən əminsiniz? (Əvvəlcədən təyin edilmiş imtahanlar dəyişməz qalacaq)",
+                        "confirm_default_title": "Əməliyyatı təsdiqləyin",
+                        "confirm_btn_ok": "Təsdiqlə",
+                        "confirm_cancel_pro_title": "Pro abunəliyi dayandır",
+                        "confirm_cancel_pro_btn": "Bəli, dayandır",
                         "msg_deadline_cleared_success": "Müddət standart bitmə tarixinə qaytarıldı.",
                         "msg_deadline_saved_success": "Final layihə müddəti uğurla yadda saxlanıldı.",
                         "msg_enter_note": "Qeyd mətnini daxil edin.",
@@ -7004,7 +7185,14 @@
                         "title_seek_forward_5": "5 saniyə irəli",
                         "title_standard_mode": "Standart rejim",
                         "title_theater_mode": "Sinema rejimi (Geniş)",
+                        "pro_autorenew_on_badge": "Avtomatik yenilənmə aktivdir",
+                        "pro_cancelled_until_notice": "Pro {0}-ə qədər aktivdir, avtomatik yenilənmə söndürülüb.",
+                        "pro_expired_free_toast": "Pro abunəliyinizin müddəti bitdi. Hesabınız Free plana keçdi.",
+                        "pro_status_cancelled_active": "Aktiv (yenilənmə söndürülüb)",
+                        "btn_reactivate_pro": "Yenidən aktiv et",
                         "toast_pro_cancel": "Pro abunəliyiniz dayandırıldı.",
+                        "toast_pro_cancel_until": "Avtomatik yenilənmə dayandırıldı. Pro {0}-ə qədər aktiv qalacaq.",
+                        "toast_pro_reactivated": "Avtomatik yenilənmə yenidən aktivləşdirildi.",
                         "toast_pro_success": "Təbriklər! Pragma LMS Pro abunəliyiniz uğurla aktivləşdirildi.",
                         "toggle_password_visibility": "Şifrəni göstər / gizlət",
                         "total_xp": "Ümumi XP",
@@ -7122,6 +7310,7 @@
                         "live_toast_sync_success": "Video qeyd uğurla sinxronlaşdırıldı.",
                         "live_err_cancel_failed": "Dərs ləğv edilə bilmədi.",
                         "live_toast_cancelled": "Canlı dərs ləğv edildi.",
+                        "err_google_login": "Google ilə giriş uğursuz oldu.",
                         "err_login_failed": "Email və ya şifrə yanlışdır.",
                         "err_session_expired": "Sessiyanızın vaxtı bitib. Zəhmət olmasa yenidən daxil olun.",
                         "err_enroll_failed": "Kursa qeydiyyat zamanı xəta baş verdi.",
@@ -7286,7 +7475,10 @@
                         "ai_prompt_qb": "How are absence limits calculated?",
                         "ai_prompt_schedule": "Where can I view class schedule?",
                         "ai_socratic_guide": "AI Socratic Guide:",
-                        "ai_thinking": "Thinking...",
+                        "ai_thinking": "typing...",
+                        "ai_typing": "typing...",
+                        "ai_too_long": "Question cannot exceed 1000 characters.",
+                        "ai_unavailable_fallback": "AI Mentor is currently unavailable. Please try again later.",
                         "ai_welcome": "Hello! I am your Pragma AI Mentor. Ask anything related to this lesson!",
                         "att_dropped_status": "Dropped from course (Attendance limit exceeded)",
                         "att_edit_mode": "Edit mode",
@@ -7657,6 +7849,9 @@
                         "live_ph_meeting_url": "https://meet.google.com/... or leave empty (Daily.co auto)",
                         "live_ph_recording_url": "https://youtube.com/... or drive.google.com/...",
                         "live_ph_session_title": "E.g. Clean Architecture Live Discussion",
+                        "login_google_btn": "Continue with Google",
+                        "login_google_verifying": "Verifying Google account...",
+                        "login_or": "or",
                         "login_subtitle": "Sign in to access your courses and progress.",
                         "login_title": "Pragma LMS Sign In",
                         "menu_nav": "Navigation",
@@ -7677,10 +7872,16 @@
                         "msg_attend_all_success": "Attendance successfully recorded for all active students.",
                         "msg_attendance_saved": "Attendance saved successfully!",
                         "msg_confirm_attend_all": "Mark attendance as 'Present' for all active students?",
+                        "msg_confirm_cancel_pro": "Are you sure you want to cancel your Pro subscription?",
                         "msg_confirm_clear_deadline": "Reset final project deadline to default course end date (EndDate 23:59:59)?",
                         "msg_confirm_delete_assignment": "Are you sure you want to delete this quiz assignment?",
+                        "msg_confirm_delete_course": "Are you sure you want to delete this course?",
                         "msg_confirm_delete_note": "Are you sure you want to delete this note? (Audit log entry will be created)",
                         "msg_confirm_delete_template": "Are you sure you want to delete this template? (Already published assignments will remain safe)",
+                        "confirm_default_title": "Confirm action",
+                        "confirm_btn_ok": "Confirm",
+                        "confirm_cancel_pro_title": "Cancel Pro subscription",
+                        "confirm_cancel_pro_btn": "Yes, cancel",
                         "msg_deadline_cleared_success": "Deadline reset to default successfully.",
                         "msg_deadline_saved_success": "Final project deadline saved successfully.",
                         "msg_enter_note": "Please enter note text.",
@@ -7864,7 +8065,14 @@
                         "title_seek_forward_5": "5 seconds forward",
                         "title_standard_mode": "Standard mode",
                         "title_theater_mode": "Theater mode (Wide)",
+                        "pro_autorenew_on_badge": "Auto-renewal enabled",
+                        "pro_cancelled_until_notice": "Pro is active until {0}, auto-renewal is turned off.",
+                        "pro_expired_free_toast": "Your Pro subscription has expired. Your account is now on the Free plan.",
+                        "pro_status_cancelled_active": "Active (Auto-renew off)",
+                        "btn_reactivate_pro": "Reactivate",
                         "toast_pro_cancel": "Your Pro subscription has been cancelled.",
+                        "toast_pro_cancel_until": "Auto-renewal disabled. Pro remains active until {0}.",
+                        "toast_pro_reactivated": "Auto-renewal has been reactivated.",
                         "toast_pro_success": "Congratulations! Your Pragma LMS Pro subscription is active.",
                         "toggle_password_visibility": "Toggle password visibility",
                         "total_xp": "Total XP",
@@ -7982,6 +8190,7 @@
                         "live_toast_sync_success": "Recording synced successfully.",
                         "live_err_cancel_failed": "Could not cancel live session.",
                         "live_toast_cancelled": "Live session cancelled.",
+                        "err_google_login": "Google sign-in failed.",
                         "err_login_failed": "Invalid email or password.",
                         "err_session_expired": "Your session has expired. Please sign in again.",
                         "err_enroll_failed": "Failed to enroll in the course.",
@@ -8146,7 +8355,10 @@
                         "ai_prompt_qb": "Как рассчитываются лимиты пропусков?",
                         "ai_prompt_schedule": "Где посмотреть расписание занятий?",
                         "ai_socratic_guide": "Сократический ИИ-гид:",
-                        "ai_thinking": "Думает...",
+                        "ai_thinking": "печатает...",
+                        "ai_typing": "печатает...",
+                        "ai_too_long": "Вопрос не может превышать 1000 символов.",
+                        "ai_unavailable_fallback": "AI Mentor сейчас не может ответить, попробуйте позже.",
                         "ai_welcome": "Здравствуйте! Я ваш ИИ-наставник Pragma. Задайте любой вопрос по теме этого урока!",
                         "att_dropped_status": "Отчислен с курса (Превышен лимит пропусков)",
                         "att_edit_mode": "Режим редактирования",
@@ -8517,6 +8729,9 @@
                         "live_ph_meeting_url": "https://meet.google.com/... или оставьте пустым (Daily.co авто)",
                         "live_ph_recording_url": "https://youtube.com/... или drive.google.com/...",
                         "live_ph_session_title": "Напр. Живое обсуждение Clean Architecture",
+                        "login_google_btn": "Войти через Google",
+                        "login_google_verifying": "Проверка аккаунта Google...",
+                        "login_or": "или",
                         "login_subtitle": "Войдите в аккаунт, чтобы продолжить обучение.",
                         "login_title": "Вход в Pragma LMS",
                         "menu_nav": "Навигация",
@@ -8537,10 +8752,16 @@
                         "msg_attend_all_success": "Посещаемость успешно сохранена для всех активных студентов.",
                         "msg_attendance_saved": "Посещаемость успешно сохранена!",
                         "msg_confirm_attend_all": "Отметить посещаемость как 'Присутствовал' для всех активных студентов?",
+                        "msg_confirm_cancel_pro": "Вы уверены, что хотите отменить подписку Pro?",
                         "msg_confirm_clear_deadline": "Сбросить срок сдачи финального проекта к дате окончания курса (EndDate 23:59:59)?",
                         "msg_confirm_delete_assignment": "Удалить это назначение квиза?",
+                        "msg_confirm_delete_course": "Вы уверены, что хотите удалить этот курс?",
                         "msg_confirm_delete_note": "Вы уверены, что хотите удалить эту заметку? (Запись будет создана в аудит-логе)",
                         "msg_confirm_delete_template": "Удалить этот шаблон? (Ранее назначенные тесты сохранятся без изменений)",
+                        "confirm_default_title": "Подтвердите действие",
+                        "confirm_btn_ok": "Подтвердить",
+                        "confirm_cancel_pro_title": "Отмена подписки Pro",
+                        "confirm_cancel_pro_btn": "Да, отменить",
                         "msg_deadline_cleared_success": "Срок сброшен к стандартному.",
                         "msg_deadline_saved_success": "Срок финального проекта успешно сохранен.",
                         "msg_enter_note": "Введите текст заметки.",
@@ -8724,7 +8945,14 @@
                         "title_seek_forward_5": "5 секунд вперед",
                         "title_standard_mode": "Стандартный режим",
                         "title_theater_mode": "Режим кинотеатра (Широкий)",
+                        "pro_autorenew_on_badge": "Автопродление включено",
+                        "pro_cancelled_until_notice": "Подписка Pro активна до {0}, автопродление отключено.",
+                        "pro_expired_free_toast": "Срок действия подписки Pro истек. Аккаунт переведен на тариф Free.",
+                        "pro_status_cancelled_active": "Активна (автопродление откл.)",
+                        "btn_reactivate_pro": "Активировать снова",
                         "toast_pro_cancel": "Ваша подписка Pro была отменена.",
+                        "toast_pro_cancel_until": "Автопродление отключено. Pro будет активна до {0}.",
+                        "toast_pro_reactivated": "Автопродление снова активировано.",
                         "toast_pro_success": "Поздравляем! Ваша подписка Pragma LMS Pro успешно активирована.",
                         "toggle_password_visibility": "Показать / скрыть пароль",
                         "total_xp": "Всего XP",
@@ -8842,6 +9070,7 @@
                         "live_toast_sync_success": "Видеозапись успешно синхронизирована.",
                         "live_err_cancel_failed": "Не удалось отменить онлайн-урок.",
                         "live_toast_cancelled": "Онлайн-урок отменён.",
+                        "err_google_login": "Ошибка входа через Google.",
                         "err_login_failed": "Неверный email или пароль.",
                         "err_session_expired": "Ваша сессия истекла. Пожалуйста, войдите снова.",
                         "err_enroll_failed": "Не удалось записаться на курс.",
@@ -9412,6 +9641,7 @@
                     document.documentElement.lang = lang;
                     localStorage.setItem('pragma-lang', lang);
                     document.cookie = `pragma-lang=${lang}; path=/; max-age=31536000`;
+                    this.googleButton?.setLabel(this.t('login_google_btn'));
 
                     if (this.token && syncToServer) {
                         this.apiFetch('/api/v1/account/preferences', {
@@ -9763,13 +9993,57 @@
                     this.setSettingsTab(tab);
                 },
 
-                guardNavigation(actionFn) {
+                confirmAction(options) {
+                    const cfg = typeof options === 'string' ? { message: options } : (options || {});
+                    if (this.confirmDialogState._resolver) {
+                        this.confirmDialogState._resolver(false);
+                        this.confirmDialogState._resolver = null;
+                    }
+                    this.confirmDialogState = {
+                        title: cfg.title || this.t('confirm_default_title'),
+                        message: cfg.message || '',
+                        confirmText: cfg.confirmText || this.t('confirm_btn_ok'),
+                        cancelText: cfg.cancelText || this.t('btn_cancel'),
+                        danger: cfg.danger !== false,
+                        _resolver: null
+                    };
+                    const dialog = this.$refs.confirmDialog;
+                    if (!dialog || typeof dialog.showModal !== 'function') {
+                        return Promise.resolve(window.confirm(this.confirmDialogState.message));
+                    }
+                    return new Promise((resolve) => {
+                        this.confirmDialogState._resolver = resolve;
+                        this.$nextTick(() => {
+                            dialog.returnValue = '';
+                            if (!dialog.open) {
+                                dialog.showModal();
+                            }
+                        });
+                    });
+                },
+
+                onConfirmDialogClose() {
+                    const dialog = this.$refs.confirmDialog;
+                    const confirmed = dialog?.returnValue === 'confirm';
+                    if (dialog) dialog.returnValue = '';
+                    const resolve = this.confirmDialogState._resolver;
+                    this.confirmDialogState._resolver = null;
+                    if (resolve) resolve(confirmed);
+                },
+
+                async exitAssignedQuiz() {
+                    if (await this.confirmAction({ message: this.t('confirm_exit_exam'), danger: true })) {
+                        this.showAssignmentTakingModal = false;
+                    }
+                },
+
+                async guardNavigation(actionFn) {
                     if (this.activeView === 'settings' && this.isSettingsDirty()) {
                         this.pendingSettingsAction = actionFn;
                         this.showUnsavedSettingsModal = true;
                         return;
                     }
-                    if (this.activeView === 'teacher' && this.journalHasUnsaved() && !window.confirm(this.t('journal_unsaved_confirm'))) {
+                    if (this.activeView === 'teacher' && this.journalHasUnsaved() && !(await this.confirmAction({ message: this.t('journal_unsaved_confirm'), danger: true }))) {
                         return;
                     }
                     if (this.activeView === 'groups') {
@@ -9903,9 +10177,8 @@
                             } else {
                                 localStorage.removeItem('pragma-user-avatar');
                             }
-                            this.isPro = !!data.isPro;
+                            this.syncProState(data.proExpiresAtUtc || null, !!data.autoRenew, null);
                             this.hasPassword = data.hasPassword !== false;
-                            this.proExpiresAt = data.proExpiresAtUtc || null;
                             this.userCreatedAtUtc = data.createdAtUtc || null;
                             this.instructorPendingApproval = Boolean(data.isPendingInstructorApproval);
                             if (Array.isArray(data.roles) && data.roles.length > 0) {
@@ -9914,7 +10187,6 @@
                             }
                             localStorage.setItem('pragma-user-email', this.userEmail);
                             localStorage.setItem('pragma-user-fullname', this.userFullName);
-                            localStorage.setItem('pragma-is-pro', this.isPro ? 'true' : 'false');
 
                             this.profileForm = {
                                 firstName: data.firstName || '',
@@ -10672,6 +10944,24 @@
                     document.documentElement.lang = this.currentLang;
                     document.cookie = `pragma-lang=${this.currentLang}; path=/; max-age=31536000`;
 
+                    this.$watch('showLoginModal', (open) => {
+                        if (open) {
+                            this.$nextTick(() => this.$refs.loginDialog?.focus());
+                        }
+                    });
+                    if (typeof HTMLDialogElement !== 'undefined' && !('closedBy' in HTMLDialogElement.prototype)) {
+                        const outside = (e, dialog) => {
+                            const r = dialog.getBoundingClientRect();
+                            return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+                        };
+                        for (const dialog of document.querySelectorAll('dialog[closedby="any"]')) {
+                            let pressedOutside = false;
+                            dialog.addEventListener('pointerdown', (e) => { pressedOutside = outside(e, dialog); });
+                            dialog.addEventListener('pointerup', (e) => { if (pressedOutside && outside(e, dialog)) dialog.close(); });
+                        }
+                    }
+                    this.initGoogleSignIn();
+
                     // Hash dinləyicisi (deep link / bookmark üçün)
                     this.$watch('playerTab', (tab) => { if (tab === 'quiz') this.beginLessonQuizSession(); });
                     this.$watch('token', (newToken, oldToken) => {
@@ -10790,8 +11080,118 @@
                     }, 1000);
                 },
 
+                closeLoginModal() {
+                    if (this.loginLoading) return;
+                    this.showLoginModal = false;
+                    this.loginError = '';
+                    this.loginStatus = '';
+                },
+
+                async initGoogleSignIn() {
+                    if (!window.PragmaGoogleSignIn) return;
+                    this.googleButton = await window.PragmaGoogleSignIn.mount('loginGoogleBtnContainer', {
+                        label: this.t('login_google_btn'),
+                        onCredential: (payload) => this.handleGoogleCredential(payload),
+                        onError: () => {
+                            const msg = this.t('err_google_login');
+                            this.loginStatus = '';
+                            this.loginError = msg;
+                            this.showToast(msg, 'error');
+                        }
+                    });
+                    this.googleButton?.setLabel(this.t('login_google_btn'));
+                },
+
+                async handleGoogleCredential(response) {
+                    if (this.loginLoading) return;
+                    this.loginLoading = true;
+                    this.loginError = '';
+                    this.loginStatus = this.t('login_google_verifying');
+
+                    try {
+                        const res = await fetch('/api/v1/auth/google', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept-Language': this.currentLang || 'az'
+                            },
+                            body: JSON.stringify(response)
+                        });
+                        const data = await res.json().catch(() => ({}));
+                        if (!res.ok) {
+                            if (res.status === 429) this.startLoginLockout(data.retryAfterSeconds || 60);
+                            const msg = res.status === 429
+                                ? this.t('login_rate_limited')
+                                : this.extractProblemMessage(data, this.t('err_google_login'));
+                            this.loginError = msg;
+                            this.showToast(msg, 'error');
+                            return;
+                        }
+                        await this.applyAuthenticatedSession(data, data.user?.email || '');
+                    } catch (e) {
+                        const msg = this.errorText(e, 'err_network');
+                        this.loginError = msg;
+                        this.showToast(msg, 'error');
+                    } finally {
+                        this.loginStatus = '';
+                        this.loginLoading = false;
+                    }
+                },
+
+                async applyAuthenticatedSession(data, fallbackEmail = '') {
+                    const roles = data.user?.roles || [];
+                    if (roles.includes('Admin')) {
+                        this.showLoginModal = false;
+                        this.loginPassword = '';
+                        await this.revokeServerSession();
+                        this.redirectAdminToMvcPanel();
+                        return;
+                    }
+
+                    this.loginError = '';
+                    this.loginStatus = '';
+                    this.token = data.accessToken;
+                    this.userId = data.user?.id || '';
+                    this.userEmail = data.user?.email || fallbackEmail || '';
+                    this.userFullName = data.user?.fullName || '';
+                    this.userAvatarUrl = data.user?.avatarUrl || data.user?.profilePictureUrl || '';
+                    this.userRoles = roles;
+                    this.syncProState(data.user?.proExpiresAtUtc || null, !!data.user?.autoRenew, null);
+                    PragmaSession.save(data, fallbackEmail);
+                    this.scheduleProactiveRefresh();
+                    this.showLoginModal = false;
+                    this.loginPassword = '';
+
+                    await this.loadAccountProfile();
+                    await this.checkSubscriptionStatus();
+                    this.startPortalNotificationPolling();
+                    await this.loadCourses();
+
+                    const pendingHash = this._pendingAuthHash || ((window.location.hash || '').toLowerCase().startsWith('#groups') ? window.location.hash : '');
+                    if (pendingHash) {
+                        this._pendingAuthHash = '';
+                        history.replaceState(null, '', pendingHash);
+                        if (this.handleHashChange()) {
+                            return;
+                        }
+                    }
+
+                    if (this.isInstructor) {
+                        this.activeView = 'instructor';
+                        await this.loadInstructorData();
+                    } else if (this.isTeacher) {
+                        this.setTeacherSection('students', true);
+                    } else {
+                        this.activeView = 'dashboard';
+                        await this.loadLeaderboard();
+                        await this.loadGamificationStats();
+                        await this.loadEnrolledCourses();
+                    }
+                },
+
                 async login() {
                     this.loginError = '';
+                    this.loginStatus = '';
                     this.loginLoading = true;
                     try {
                         const res = await fetch('/api/v1/auth/login', {
@@ -10818,46 +11218,7 @@
                             return;
                         }
                         const data = await res.json();
-                        this.loginError = '';
-                        this.token = data.accessToken;
-                        this.userId = data.user?.id || '';
-                        this.userEmail = data.user?.email || this.loginEmail;
-                        this.userFullName = data.user?.fullName || '';
-                        this.userAvatarUrl = data.user?.avatarUrl || data.user?.profilePictureUrl || '';
-                        this.userRoles = data.user?.roles || [];
-                        this.isPro = data.user?.isPro || false;
-                        PragmaSession.save(data, this.loginEmail);
-                        this.scheduleProactiveRefresh();
-                        this.showLoginModal = false;
-
-                        await this.loadAccountProfile();
-                        await this.checkSubscriptionStatus();
-                        this.startPortalNotificationPolling();
-                        await this.loadCourses();
-
-                        const pendingHash = this._pendingAuthHash || ((window.location.hash || '').toLowerCase().startsWith('#groups') ? window.location.hash : '');
-                        if (pendingHash) {
-                            this._pendingAuthHash = '';
-                            history.replaceState(null, '', pendingHash);
-                            if (this.handleHashChange()) {
-                                return;
-                            }
-                        }
-
-                        if (this.isAdmin) {
-                            this.redirectAdminToMvcPanel();
-                            return;
-                        } else if (this.isInstructor) {
-                            this.activeView = 'instructor';
-                            await this.loadInstructorData();
-                        } else if (this.isTeacher) {
-                            this.setTeacherSection('students', true);
-                        } else {
-                            this.activeView = 'dashboard';
-                            await this.loadLeaderboard();
-                            await this.loadGamificationStats();
-                            await this.loadEnrolledCourses();
-                        }
+                        await this.applyAuthenticatedSession(data, this.loginEmail);
                     } catch (e) {
                         const msg = this.errorText(e, 'err_network');
                         this.loginError = msg;
@@ -10878,7 +11239,7 @@
                 },
 
                 async logout(force = false) {
-                    if (!force && this.inCall && !window.confirm(this.t('group_leave_confirm'))) {
+                    if (!force && this.inCall && !(await this.confirmAction({ message: this.t('group_leave_confirm'), danger: true }))) {
                         return;
                     }
                     await this.revokeServerSession();
@@ -10900,10 +11261,10 @@
                     this.userFullName = '';
                     this.userAvatarUrl = '';
                     this.avatarError = '';
+                    this.loginError = '';
+                    this.loginStatus = '';
                     this.userRoles = [];
-                    this.isPro = false;
-                    this.proExpiresAt = null;
-                    this.proDaysRemaining = 0;
+                    this.clearProState();
                     PragmaSession.clear();
                     if (!force) PragmaSession.clearQuizDrafts(null);
                     this.enrolledCourses = [];
@@ -11064,16 +11425,82 @@
                     }
                 },
 
+                syncProState(expiresAtUtc, autoRenew = false, daysRemaining = null) {
+                    this._proClockMs = Date.now();
+                    this.proExpiresAt = expiresAtUtc || null;
+                    const active = this.isPro;
+                    this.proAutoRenew = active && !!autoRenew;
+                    if (daysRemaining !== null && daysRemaining !== undefined) {
+                        this.proDaysRemaining = active ? Number(daysRemaining) || 0 : 0;
+                    } else if (active && this.proExpiresAt) {
+                        const diffMs = Math.max(0, Date.parse(this.proExpiresAt) - this._proClockMs);
+                        this.proDaysRemaining = Math.ceil(diffMs / 86400000);
+                    } else {
+                        this.proDaysRemaining = 0;
+                    }
+                    localStorage.setItem('pragma-is-pro', active ? 'true' : 'false');
+                    if (this.proExpiresAt) {
+                        localStorage.setItem('pragma-pro-expires', this.proExpiresAt);
+                    } else {
+                        localStorage.removeItem('pragma-pro-expires');
+                    }
+                    localStorage.setItem('pragma-pro-autorenew', this.proAutoRenew ? 'true' : 'false');
+                    this.scheduleProExpiryCheck();
+                },
+
+                clearProState() {
+                    if (this._proExpiryTimer) {
+                        clearTimeout(this._proExpiryTimer);
+                        this._proExpiryTimer = null;
+                    }
+                    this._proClockMs = Date.now();
+                    this.proExpiresAt = null;
+                    this.proAutoRenew = false;
+                    this.proDaysRemaining = 0;
+                    localStorage.setItem('pragma-is-pro', 'false');
+                    localStorage.removeItem('pragma-pro-expires');
+                    localStorage.setItem('pragma-pro-autorenew', 'false');
+                },
+
+                scheduleProExpiryCheck() {
+                    if (this._proExpiryTimer) {
+                        clearTimeout(this._proExpiryTimer);
+                        this._proExpiryTimer = null;
+                    }
+                    if (!this.token || !this.proExpiresAt) return;
+                    const expiresMs = Date.parse(this.proExpiresAt);
+                    if (!Number.isFinite(expiresMs)) return;
+                    const delayMs = expiresMs - Date.now();
+                    if (delayMs <= 0) {
+                        this._proClockMs = Date.now();
+                        return;
+                    }
+                    const maxTimeoutMs = 86400000;
+                    this._proExpiryTimer = setTimeout(async () => {
+                        this._proClockMs = Date.now();
+                        if (Date.now() >= expiresMs) {
+                            const wasPro = true;
+                            await this.checkSubscriptionStatus();
+                            await this.loadCourses();
+                            if (this.isStudent) {
+                                await this.loadEnrolledCourses();
+                            }
+                            if (wasPro && !this.isPro) {
+                                this.showToast(this.t('pro_expired_free_toast'), 'info');
+                            }
+                        } else {
+                            this.scheduleProExpiryCheck();
+                        }
+                    }, Math.min(delayMs + 500, maxTimeoutMs));
+                },
+
                 async checkSubscriptionStatus() {
                     if (!this.token) return;
                     try {
                         const res = await this.apiFetch('/api/subscription/status');
                         if (res.ok) {
                             const data = await res.json();
-                            this.isPro = data.isPro || false;
-                            this.proExpiresAt = data.expiresAtUtc || null;
-                            this.proDaysRemaining = data.daysRemaining || 0;
-                            localStorage.setItem('pragma-is-pro', this.isPro ? 'true' : 'false');
+                            this.syncProState(data.expiresAtUtc || null, !!data.autoRenew, data.daysRemaining ?? 0);
                         }
                     } catch (e) {
                         console.error('Subscription status xətası:', e);
@@ -11137,7 +11564,7 @@
                 },
 
                 async loadMembershipData() {
-                    await Promise.all([this.loadProPlans(), this.loadProPaymentHistory()]);
+                    await Promise.all([this.checkSubscriptionStatus(), this.loadProPlans(), this.loadProPaymentHistory()]);
                 },
 
                 async openProCheckout(plan = 'yearly') {
@@ -11177,17 +11604,6 @@
                     if (d.startsWith('4')) return 'Visa';
                     if (/^5[1-5]/.test(d) || /^2(2[2-9]|[3-6]\d|7[01]|720)/.test(d)) return 'Mastercard';
                     return '';
-                },
-
-                fillProTestCard(number) {
-                    const nextYear = String((new Date().getFullYear() + 2) % 100).padStart(2, '0');
-                    this.checkout.card = {
-                        holder: this.checkout.card.holder || `${this.profileForm?.firstName || ''} ${this.profileForm?.lastName || ''}`.trim().toUpperCase() || 'TEST STUDENT',
-                        number,
-                        exp: `12/${nextYear}`,
-                        cvc: '123'
-                    };
-                    this.checkout.error = '';
                 },
 
                 async readCheckoutError(res) {
@@ -11290,10 +11706,11 @@
                     this.checkout.card = { holder: '', number: '', exp: '', cvc: '' };
                     this.checkout.step = 'success';
                     if (data.subscription) {
-                        this.isPro = true;
-                        this.proExpiresAt = data.subscription.expiresAtUtc;
-                        this.proDaysRemaining = data.subscription.daysRemaining;
-                        localStorage.setItem('pragma-is-pro', 'true');
+                        this.syncProState(
+                            data.subscription.expiresAtUtc || null,
+                            data.subscription.autoRenew ?? true,
+                            data.subscription.daysRemaining ?? null
+                        );
                     }
                     if (typeof confetti === 'function') {
                         confetti({ particleCount: 150, spread: 100, origin: { y: 0.6 } });
@@ -11303,10 +11720,13 @@
                 },
 
                 async cancelProSubscription() {
-                    const confirmMsg = this.currentLang === 'az' 
-                        ? 'Pro abunəliyinizi dayandırmaq istədiyinizə əminsiniz?' 
-                        : (this.currentLang === 'ru' ? 'Вы уверены, что хотите отменить подписку Pro?' : 'Are you sure you want to cancel your Pro subscription?');
-                    if (!confirm(confirmMsg)) return;
+                    const confirmed = await this.confirmAction({
+                        title: this.t('confirm_cancel_pro_title'),
+                        message: this.t('msg_confirm_cancel_pro'),
+                        confirmText: this.t('confirm_cancel_pro_btn'),
+                        danger: true
+                    });
+                    if (!confirmed) return;
                     this.proLoading = true;
                     try {
                         const res = await this.apiFetch('/api/subscription/cancel', {
@@ -11316,11 +11736,17 @@
                             }
                         });
                         if (res.ok) {
-                            this.isPro = false;
-                            this.proExpiresAt = null;
-                            this.proDaysRemaining = 0;
-                            localStorage.setItem('pragma-is-pro', 'false');
-                            this.showToast(this.t('toast_pro_cancel'), 'success');
+                            const data = await res.json().catch(() => ({}));
+                            this.syncProState(
+                                data.expiresAtUtc || this.proExpiresAt,
+                                !!data.autoRenew,
+                                data.daysRemaining ?? this.proDaysRemaining
+                            );
+                            const dateStr = this.proExpiresAt ? this.formatProfileMemberDate(this.proExpiresAt) : '';
+                            const toastMsg = dateStr
+                                ? this.t('toast_pro_cancel_until').replace('{0}', dateStr)
+                                : this.t('toast_pro_cancel');
+                            this.showToast(toastMsg, 'success');
                             this.showProModal = false;
                             await this.checkSubscriptionStatus();
                             await this.loadCourses();
@@ -11330,11 +11756,44 @@
                             this.showToast('Sessiya bitib, zəhmət olmasa yenidən daxil olun.', 'error');
                         } else {
                             const err = await res.json().catch(() => ({}));
-                            this.showToast(err.detail || err.title || `Abunəlik ləğv edilə bilmədi (HTTP ${res.status}).`, 'error');
+                            this.showToast(this.extractProblemMessage(err, `Abunəlik ləğv edilə bilmədi (HTTP ${res.status}).`), 'error');
                         }
                     } catch (e) {
                         console.error(e);
-                        this.showToast('Şəbəkə xətası.', 'error');
+                        this.showToast(this.t('err_network'), 'error');
+                    } finally {
+                        this.proLoading = false;
+                    }
+                },
+
+                async reactivateProSubscription() {
+                    if (!this.token || this.proLoading) return;
+                    this.proLoading = true;
+                    try {
+                        const res = await this.apiFetch('/api/subscription/reactivate', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json'
+                            }
+                        });
+                        if (res.ok) {
+                            const data = await res.json().catch(() => ({}));
+                            this.syncProState(
+                                data.expiresAtUtc || this.proExpiresAt,
+                                data.autoRenew ?? true,
+                                data.daysRemaining ?? this.proDaysRemaining
+                            );
+                            this.showToast(this.t('toast_pro_reactivated'), 'success');
+                            await this.checkSubscriptionStatus();
+                        } else if (res.status === 401) {
+                            this.showLoginModal = true;
+                        } else {
+                            const err = await res.json().catch(() => ({}));
+                            this.showToast(this.extractProblemMessage(err, `HTTP ${res.status}`), 'error');
+                        }
+                    } catch (e) {
+                        console.error(e);
+                        this.showToast(this.t('err_network'), 'error');
                     } finally {
                         this.proLoading = false;
                     }
@@ -11420,6 +11879,8 @@
                             const err = await res.json().catch(() => ({}));
                             if (res.status === 403 && (err?.title === 'Enrollment.ProRequired' || err?.title === 'Enrollment.ActiveLimitReached')) {
                                 this.showToast(this.extractProblemMessage(err, this.t('err_enroll_failed')), 'error');
+                                await this.checkSubscriptionStatus();
+                                await this.loadCourses();
                                 await this.openAccountSettings('membership');
                                 return;
                             }
@@ -11857,6 +12318,10 @@
                         } else if (res.status === 401 || res.status === 403) {
                             const err = await res.json().catch(() => ({}));
                             this.showToast(this.extractProblemMessage(err, this.t('err_lesson_access_denied')), 'error');
+                            if (res.status === 403 && this.token) {
+                                await this.checkSubscriptionStatus();
+                                await this.loadCourses();
+                            }
                             return false;
                         } else {
                             this.activeLesson = lesson;
@@ -12444,39 +12909,108 @@
                     }
                 },
 
+                parseAiMessageParts(text) {
+                    const raw = String(text ?? '');
+                    const blocks = [];
+                    const fenceRe = /```([a-zA-Z0-9_+#.-]*)[ \t]*(?:\r?\n)?([\s\S]*?)```/g;
+                    let lastIndex = 0;
+                    let idx = 0;
+                    const pushProse = (prose) => {
+                        if (!prose) return;
+                        const inlineParts = [];
+                        const inlineRe = /`([^`\r\n]+)`/g;
+                        let pLast = 0;
+                        let pIdx = 0;
+                        let im;
+                        while ((im = inlineRe.exec(prose)) !== null) {
+                            if (im.index > pLast) {
+                                inlineParts.push({ key: pIdx++, isCode: false, text: prose.slice(pLast, im.index) });
+                            }
+                            inlineParts.push({ key: pIdx++, isCode: true, text: im[1] });
+                            pLast = im.index + im[0].length;
+                        }
+                        if (pLast < prose.length) {
+                            inlineParts.push({ key: pIdx++, isCode: false, text: prose.slice(pLast) });
+                        }
+                        blocks.push({ key: idx++, isBlockCode: false, lang: '', text: prose, segments: inlineParts });
+                    };
+
+                    let match;
+                    while ((match = fenceRe.exec(raw)) !== null) {
+                        if (match.index > lastIndex) {
+                            pushProse(raw.slice(lastIndex, match.index));
+                        }
+                        blocks.push({
+                            key: idx++,
+                            isBlockCode: true,
+                            lang: (match[1] || '').trim(),
+                            text: (match[2] || '').replace(/^\r?\n|\r?\n$/g, ''),
+                            segments: []
+                        });
+                        lastIndex = match.index + match[0].length;
+                    }
+                    if (lastIndex < raw.length) {
+                        pushProse(raw.slice(lastIndex));
+                    }
+                    if (blocks.length === 0) {
+                        blocks.push({ key: 0, isBlockCode: false, lang: '', text: raw, segments: [{ key: 0, isCode: false, text: raw }] });
+                    }
+                    return blocks;
+                },
+
                 async askAiMentor() {
-                    if (!this.aiQuestion.trim() || !this.activeLesson) return;
-                    const q = this.aiQuestion.trim();
-                    this.aiChatHistory.push({ id: Date.now(), isUser: true, text: q });
+                    const q = (this.aiQuestion || '').trim();
+                    if (!q || !this.activeLesson || this.aiLoading) return;
+                    if (q.length > 1000) {
+                        this.showToast(this.t('ai_too_long'), 'error');
+                        return;
+                    }
+                    const history = (this.aiChatHistory || [])
+                        .filter(m => !m.isError && typeof m.text === 'string' && m.text.trim().length > 0)
+                        .slice(-6)
+                        .map(m => ({ role: m.isUser ? 'user' : 'model', content: m.text }));
+                    this.aiChatHistory.push({ id: Date.now(), isUser: true, isError: false, text: q });
                     this.aiQuestion = '';
                     this.aiLoading = true;
+                    this.$nextTick(() => {
+                        const box = document.getElementById('lesson-ai-messages-box');
+                        if (box) box.scrollTop = box.scrollHeight;
+                    });
 
                     try {
                         const res = await this.apiFetch(`/api/lessons/${this.activeLesson.id}/ai-ask`, {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ question: q })
+                            body: JSON.stringify({ question: q, history })
                         });
                         if (res.ok) {
                             const data = await res.json();
-                            this.aiChatHistory.push({ id: Date.now() + 1, isUser: false, text: data.answer });
+                            this.aiChatHistory.push({ id: Date.now() + 1, isUser: false, isError: false, text: data.answer });
                             await this.loadAiQuota();
                         } else {
                             const err = await res.json().catch(() => ({}));
-                            const errMsg = this.extractProblemMessage(err, 'AI cavab verə bilmədi.');
-                            this.aiChatHistory.push({ id: Date.now() + 1, isUser: false, text: errMsg });
+                            const errMsg = this.extractProblemMessage(err, this.t('ai_unavailable_fallback'));
+                            this.aiChatHistory.push({ id: Date.now() + 1, isUser: false, isError: true, text: errMsg });
                             await this.loadAiQuota();
                         }
                     } catch (e) {
-                        this.aiChatHistory.push({ id: Date.now() + 1, isUser: false, text: 'Şəbəkə xətası baş verdi.' });
+                        this.aiChatHistory.push({ id: Date.now() + 1, isUser: false, isError: true, text: this.t('ai_unavailable_fallback') });
                     } finally {
                         this.aiLoading = false;
+                        this.$nextTick(() => {
+                            const box = document.getElementById('lesson-ai-messages-box');
+                            if (box) box.scrollTop = box.scrollHeight;
+                        });
                     }
                 },
 
                 async sendGlobalAiMessage(presetQuestion = null) {
                     const q = (presetQuestion || this.globalAiQuestion || '').trim();
-                    if (!q) return;
+                    if (!q || this.globalAiLoading) return;
+                    if (q.length > 1000) {
+                        this.showToast(this.t('ai_too_long'), 'error');
+                        return;
+                    }
 
                     this.globalAiMessages.push({ id: Date.now(), isUser: true, text: q });
                     if (!presetQuestion) this.globalAiQuestion = '';
@@ -12570,27 +13104,6 @@
 
                 async getSocraticHint() {
                     this.socraticHintText = 'Düşünün: Əgər Domain qatı verilənlər bazası və ya EF Core-dan asılı olarsa, gələcəkdə verilənlər bazasını dəyişdikdə biznes qaydalarınız zədələnərmi? Təmiz arxitektura qaydasına görə ən daxili dairə heç nəyə asılı olmamalıdır.';
-                },
-
-                async openLiveSession() {
-                    if (!this.activeLesson) return;
-                    if (!this.token) {
-                        this.loginError = '';
-                        this.showLoginModal = true;
-                        return;
-                    }
-                    try {
-                        const res = await this.apiFetch(`/api/lessons/${this.activeLesson.id}/live-session`);
-                        if (res.ok) {
-                            const data = await res.json();
-                            await this.presentLiveRoom(data, { title: data.lessonTitle || this.activeLesson.title });
-                        } else {
-                            const err = await res.json().catch(() => ({}));
-                            this.showToast(this.extractProblemMessage(err, this.t('live_err_join')), 'error');
-                        }
-                    } catch (e) {
-                        this.showToast(this.t('live_err_join'), 'error');
-                    }
                 },
 
                 async openCertificateModal(course) {
@@ -12851,7 +13364,7 @@
                 },
 
                 async deleteInstructorCourse(courseId) {
-                    if (!confirm('Bu kursu silmək istədiyinizə əminsiniz?')) return;
+                    if (!(await this.confirmAction({ message: this.t('msg_confirm_delete_course'), danger: true }))) return;
                     try {
                         const res = await this.apiFetch(`/api/courses/${courseId}`, {
                             method: 'DELETE',
@@ -13320,8 +13833,8 @@
                     }
                 },
 
-                onJournalGroupChange() {
-                    if (this.journalHasUnsaved() && !window.confirm(this.t('journal_unsaved_confirm'))) {
+                async onJournalGroupChange() {
+                    if (this.journalHasUnsaved() && !(await this.confirmAction({ message: this.t('journal_unsaved_confirm'), danger: true }))) {
                         this.selectedTeacherGroupId = this.journalCohortId;
                         return;
                     }
@@ -13401,14 +13914,14 @@
                     return this.journalToday();
                 },
 
-                shiftJournalDate(direction) {
+                async shiftJournalDate(direction) {
                     const today = this.journalToday();
                     let date = this.journalDate || today;
                     for (let i = 0; i < 14; i++) {
                         date = this.journalAddDays(date, direction);
                         if (date > today) return;
                         if (this.journalIsLessonDay(date)) {
-                            if (this.journalAttendanceDirtyCount() > 0 && !window.confirm(this.t('journal_unsaved_confirm'))) return;
+                            if (this.journalAttendanceDirtyCount() > 0 && !(await this.confirmAction({ message: this.t('journal_unsaved_confirm'), danger: true }))) return;
                             this.journalDate = date;
                             this.applyJournalDate();
                             return;
@@ -13416,12 +13929,12 @@
                     }
                 },
 
-                onJournalDateChange() {
+                async onJournalDateChange() {
                     if (!this.journalDate) {
                         this.journalDate = this.journalAppliedDate;
                         return;
                     }
-                    if (this.journalAttendanceDirtyCount() > 0 && !window.confirm(this.t('journal_unsaved_confirm'))) {
+                    if (this.journalAttendanceDirtyCount() > 0 && !(await this.confirmAction({ message: this.t('journal_unsaved_confirm'), danger: true }))) {
                         this.journalDate = this.journalAppliedDate;
                         return;
                     }
@@ -14124,7 +14637,7 @@
 
                 async deleteNote(noteId) {
                     if (!noteId) return;
-                    if (!confirm(this.t('msg_confirm_delete_note'))) return;
+                    if (!(await this.confirmAction({ message: this.t('msg_confirm_delete_note'), danger: true }))) return;
 
                     try {
                         const res = await this.apiFetch(`/api/cohorts/${this.selectedTeacherGroupId}/notes/${noteId}`, {
@@ -14330,7 +14843,7 @@
                 },
 
                 async deleteQuizTemplate(id) {
-                    if (!confirm(this.t('msg_confirm_delete_template'))) return;
+                    if (!(await this.confirmAction({ message: this.t('msg_confirm_delete_template'), danger: true }))) return;
                     try {
                         const res = await this.apiFetch(`/api/quiz-templates/${id}`, {
                             method: 'DELETE',
@@ -14397,8 +14910,8 @@
                 },
 
                 async submitQuizAssignment() {
-                    if (!this.assignForm.cohortId && !this.assignForm.courseId) {
-                        this.showToast('Zəhmət olmasa hədəf qrupu seçin.', 'error');
+                    if (!this.assignForm.cohortId) {
+                        this.showToast(this.t('group_quiz_select_cohort_err'), 'error');
                         return;
                     }
                     if (!this.assignForm.customTitle.trim()) {
@@ -14461,7 +14974,7 @@
                 },
 
                 async deleteQuizAssignment(id) {
-                    if (!confirm(this.t('msg_confirm_delete_assignment'))) return;
+                    if (!(await this.confirmAction({ message: this.t('msg_confirm_delete_assignment'), danger: true }))) return;
                     try {
                         const res = await this.apiFetch(`/api/quiz-assignments/${id}`, {
                             method: 'DELETE',
@@ -14586,6 +15099,9 @@
                             this.showAssignmentTakingModal = false;
                             this.assignmentResultModal = true;
                             await this.loadStudentAssignedQuizzes();
+                            if (typeof this.refreshGroup === 'function' && this.group && this.group.cohortId) {
+                                await this.refreshGroup();
+                            }
                         } else {
                             const err = await res.json().catch(() => ({}));
                             this.showToast(this.extractProblemMessage(err, res.statusText), 'error');
@@ -14743,7 +15259,7 @@
 
                 async clearFinalDeadline() {
                     if (!this.selectedTeacherGroupId) return;
-                    if (!confirm(this.t('msg_confirm_clear_deadline') || 'Final layihə müddətini sıfırlayıb standart kurs bitmə tarixinə (EndDate 23:59:59) qaytarmaq istəyirsiniz?')) return;
+                    if (!(await this.confirmAction({ message: this.t('msg_confirm_clear_deadline'), danger: true }))) return;
                     this.savingDeadline = true;
                     try {
                         const payload = {

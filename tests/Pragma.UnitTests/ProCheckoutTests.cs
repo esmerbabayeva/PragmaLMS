@@ -135,7 +135,7 @@ public class ProCheckoutTests
         Assert.Equal("Pending", first.Value.Status);
         Assert.Equal(19.90m, first.Value.Amount);
         Assert.Equal(first.Value.PaymentId, second.Value.PaymentId);
-        Assert.False(sut.User.IsPro);
+        Assert.False(sut.User.IsProActive);
     }
 
     [Fact]
@@ -151,7 +151,8 @@ public class ProCheckoutTests
         Assert.Equal("Visa", paid.Value.CardBrand);
         Assert.Equal("4242", paid.Value.CardLast4);
         Assert.StartsWith("PRG-20261203-", paid.Value.ReceiptNumber);
-        Assert.True(sut.User.IsPro);
+        Assert.True(sut.User.IsProActive);
+        Assert.True(sut.User.AutoRenew);
         Assert.Equal(T0.UtcDateTime.AddDays(30), sut.User.ProExpiresAtUtc);
         Assert.Equal(30, paid.Value.Subscription!.DaysRemaining);
     }
@@ -196,11 +197,11 @@ public class ProCheckoutTests
         Assert.Equal(ErrorType.PaymentRequired, result.Error.Type);
         Assert.Equal(declineCode, result.Error.Metadata["declineCode"]);
         Assert.Equal(4, result.Error.Metadata["remainingAttempts"]);
-        Assert.False(sut.User.IsPro);
+        Assert.False(sut.User.IsProActive);
 
         var retry = await sut.Service.PayAsync(sut.User.Id, checkout.Value.PaymentId, Card(SuccessCard));
         Assert.True(retry.IsSuccess);
-        Assert.True(sut.User.IsPro);
+        Assert.True(sut.User.IsProActive);
     }
 
     [Fact]
@@ -214,7 +215,7 @@ public class ProCheckoutTests
         var blocked = await sut.Service.PayAsync(sut.User.Id, checkout.Value.PaymentId, Card(SuccessCard));
 
         Assert.Equal("Payment.TooManyAttempts", blocked.Error.Code);
-        Assert.False(sut.User.IsPro);
+        Assert.False(sut.User.IsProActive);
     }
 
     [Fact]
@@ -228,7 +229,7 @@ public class ProCheckoutTests
 
         Assert.Equal("Payment.Expired", result.Error.Code);
         Assert.Equal(PaymentStatus.Expired, (await sut.Db.ProPayments.SingleAsync()).Status);
-        Assert.False(sut.User.IsPro);
+        Assert.False(sut.User.IsProActive);
     }
 
     [Fact]
@@ -250,7 +251,7 @@ public class ProCheckoutTests
 
         var pending = await sut.Service.PayAsync(sut.User.Id, checkout.Value.PaymentId, Card(ThreeDsCard));
         Assert.Equal("RequiresAction", pending.Value.Status);
-        Assert.False(sut.User.IsPro);
+        Assert.False(sut.User.IsProActive);
 
         var wrong = await sut.Service.ConfirmThreeDsAsync(sut.User.Id, checkout.Value.PaymentId, new ConfirmThreeDsRequest("000000"));
         Assert.Equal("Payment.ThreeDsInvalid", wrong.Error.Code);
@@ -258,7 +259,7 @@ public class ProCheckoutTests
         var confirmed = await sut.Service.ConfirmThreeDsAsync(sut.User.Id, checkout.Value.PaymentId, new ConfirmThreeDsRequest(SandboxPaymentGateway.ThreeDsCode));
         Assert.True(confirmed.IsSuccess);
         Assert.Equal("Succeeded", confirmed.Value.Status);
-        Assert.True(sut.User.IsPro);
+        Assert.True(sut.User.IsProActive);
     }
 
     [Fact]
@@ -275,7 +276,7 @@ public class ProCheckoutTests
         Assert.Equal(ErrorType.PaymentRequired, last.Error.Type);
         Assert.Equal("authentication_failed", last.Error.Metadata["declineCode"]);
         Assert.Equal(PaymentStatus.Failed, (await sut.Db.ProPayments.SingleAsync()).Status);
-        Assert.False(sut.User.IsPro);
+        Assert.False(sut.User.IsProActive);
     }
 
     [Fact]

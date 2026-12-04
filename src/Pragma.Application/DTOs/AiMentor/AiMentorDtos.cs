@@ -1,7 +1,13 @@
 namespace Pragma.Application.DTOs.AiMentor;
 
+public record AiChatTurnDto(
+    string Role,
+    string Content
+);
+
 public record AiAskRequestDto(
-    string Question
+    string Question,
+    List<AiChatTurnDto>? History = null
 );
 
 public record AiAskResponseDto(

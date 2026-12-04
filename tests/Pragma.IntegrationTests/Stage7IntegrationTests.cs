@@ -203,13 +203,19 @@ public class Stage7IntegrationTests : IClassFixture<CustomWebApplicationFactory>
         upgradedStatus.PlanName.Should().Be("Pragma LMS Pro");
         upgradedStatus.DaysRemaining.Should().BeInRange(29, 31);
 
-        // 3. Cancel Pro
+        // 3. Cancel Pro -> stays active until paid period ends, AutoRenew becomes false
         var cancelResponse = await _client.PostAsync("/api/subscription/cancel", null);
         cancelResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         var cancelledStatus = await cancelResponse.Content.ReadFromJsonAsync<SubscriptionStatusDto>();
         cancelledStatus.Should().NotBeNull();
-        cancelledStatus!.IsPro.Should().BeFalse();
-        cancelledStatus.PlanName.Should().Be("Free");
+        cancelledStatus!.IsPro.Should().BeTrue();
+        cancelledStatus.AutoRenew.Should().BeFalse();
+        cancelledStatus.PlanName.Should().Be("Pragma LMS Pro");
+        cancelledStatus.ExpiresAtUtc.Should().NotBeNull();
+
+        // 4. Cancelling again returns Conflict (already cancelled)
+        var duplicateCancel = await _client.PostAsync("/api/subscription/cancel", null);
+        duplicateCancel.StatusCode.Should().Be(HttpStatusCode.Conflict);
     }
 
     [Fact]

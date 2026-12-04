@@ -783,6 +783,7 @@ public class AccountService : IAccountService
             IsProfilePublic: user.IsProfilePublic,
             ShowProgressOnProfile: user.ShowProgressOnProfile,
             IsPendingInstructorApproval: user.IsPendingInstructorApproval,
-            HasPassword: hasPassword);
+            HasPassword: hasPassword,
+            AutoRenew: user.IsProActive && user.AutoRenew);
     }
 }

@@ -510,14 +510,29 @@ public class Stage7CatalogProJitsiAiTests
         Assert.Equal("Pragma LMS Pro", upgradeResult.Value.PlanName);
         Assert.InRange(upgradeResult.Value.DaysRemaining, 29, 31);
 
-        // Cancel Pro
+        // Cancel Pro -> keeps active until ProExpiresAtUtc, only disables AutoRenew
         var cancelResult = await subscriptionService.CancelSubscriptionAsync(userId);
         Assert.True(cancelResult.IsSuccess);
-        Assert.False(cancelResult.Value.IsPro);
-        Assert.Equal("Free", cancelResult.Value.PlanName);
-        Assert.Equal(0, cancelResult.Value.DaysRemaining);
-        Assert.False(user.IsPro);
-        Assert.Null(user.ProExpiresAtUtc);
+        Assert.True(cancelResult.Value.IsPro);
+        Assert.False(cancelResult.Value.AutoRenew);
+        Assert.Equal("Pragma LMS Pro", cancelResult.Value.PlanName);
+        Assert.InRange(cancelResult.Value.DaysRemaining, 29, 31);
+        Assert.True(user.IsProActive);
+        Assert.False(user.AutoRenew);
+        Assert.NotNull(user.ProExpiresAtUtc);
+        Assert.Contains("avtomatik yenilənmə söndürülüb", cancelResult.Value.Message);
+
+        // Second cancel attempt returns Conflict
+        var secondCancel = await subscriptionService.CancelSubscriptionAsync(userId);
+        Assert.True(secondCancel.IsFailure);
+        Assert.Equal("Subscription.AlreadyCancelled", secondCancel.Error.Code);
+
+        // Reactivate restores AutoRenew without payment while still active
+        var reactivateResult = await subscriptionService.ReactivateSubscriptionAsync(userId);
+        Assert.True(reactivateResult.IsSuccess);
+        Assert.True(reactivateResult.Value.IsPro);
+        Assert.True(reactivateResult.Value.AutoRenew);
+        Assert.True(user.AutoRenew);
     }
 
     [Fact]

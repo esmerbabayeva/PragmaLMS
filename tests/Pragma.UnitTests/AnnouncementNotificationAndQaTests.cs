@@ -270,6 +270,28 @@ public class AnnouncementNotificationAndQaTests
     }
 
     [Fact]
+    public async Task LessonQaService_AnswerQuestion_WhenStudent_ReturnsForbidden()
+    {
+        using var context = CreateInMemoryContext();
+        var service = new LessonQaService(
+            context,
+            new Mock<INotificationService>().Object,
+            new Mock<IUserLookupService>().Object,
+            new Mock<ILogger<LessonQaService>>().Object);
+
+        var result = await service.AnswerQuestionAsync(
+            Guid.NewGuid(),
+            authorId: Guid.NewGuid(),
+            isInstructor: false,
+            new CreateLessonAnswerDto("Tələbə cavabı"),
+            isAdmin: false);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(ErrorType.Forbidden, result.Error.Type);
+        Assert.Equal("LessonQa.InstructorOnly", result.Error.Code);
+    }
+
+    [Fact]
     public async Task AttendanceService_WhenAbsenceReachesWarningLimit_TriggersNotification()
     {
         // Arrange

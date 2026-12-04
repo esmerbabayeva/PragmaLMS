@@ -316,7 +316,7 @@ public sealed class ProCheckoutService : IProCheckoutService
     {
         var expires = user.ProExpiresAtUtc!.Value;
         var days = Math.Max(0, (int)Math.Ceiling((expires - now).TotalDays));
-        return new SubscriptionStatusDto(true, expires, days, "Pragma LMS Pro");
+        return new SubscriptionStatusDto(true, expires, days, "Pragma LMS Pro", user.AutoRenew);
     }
 
     private static int RemainingAttempts(ProPayment payment) =>

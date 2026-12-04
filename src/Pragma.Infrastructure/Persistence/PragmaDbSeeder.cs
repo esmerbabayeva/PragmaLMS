@@ -197,10 +197,9 @@ public static partial class PragmaDbSeeder
         var studentLeyla = await EnsureUserAsync(userManager, "leyla@pragma.edu.az", defaultPass, "Leyla", "Qasımova", UserRoles.Student, logger);
         var studentAli = await EnsureUserAsync(userManager, "ali@pragma.edu.az", defaultPass, "Əli", "Məmmədov", UserRoles.Student, logger);
 
-            if (!studentAytac.IsPro)
+            if (!studentAytac.IsProActive)
             {
-                studentAytac.IsPro = true;
-                studentAytac.ProExpiresAtUtc = DateTime.UtcNow.AddMonths(12);
+                studentAytac.ExtendProMonths(12, DateTime.UtcNow, enableAutoRenew: true);
                 await userManager.UpdateAsync(studentAytac);
             }
 

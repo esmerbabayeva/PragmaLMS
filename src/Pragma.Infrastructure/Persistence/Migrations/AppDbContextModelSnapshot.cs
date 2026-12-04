@@ -2289,6 +2289,11 @@ namespace Pragma.Infrastructure.Persistence.Migrations
                         .HasColumnType("bit")
                         .HasDefaultValue(false);
 
+                    b.Property<bool>("AutoRenew")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("AvatarPath")
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
@@ -2425,6 +2430,8 @@ namespace Pragma.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("UserNameIndex")
                         .HasFilter("[NormalizedUserName] IS NOT NULL");
+
+                    b.HasIndex("AutoRenew", "ProExpiresAtUtc");
 
                     b.ToTable("AspNetUsers", (string)null);
                 });

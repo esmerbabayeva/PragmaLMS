@@ -30,6 +30,8 @@ public record Error(string Code, string Message, ErrorType Type = ErrorType.Fail
 
     public static Error PaymentRequired(string code, string message) => new(code, message, ErrorType.PaymentRequired);
 
+    public static Error ServiceUnavailable(string code, string message) => new(code, message, ErrorType.ServiceUnavailable);
+
     public IReadOnlyDictionary<string, object?> Metadata { get; init; } = new Dictionary<string, object?>();
 
     public Error WithMetadata(string key, object? value) =>
@@ -50,5 +52,6 @@ public enum ErrorType
     Unauthorized = 5,
     Forbidden = 6,
     TooManyRequests = 7,
-    PaymentRequired = 8
+    PaymentRequired = 8,
+    ServiceUnavailable = 9
 }

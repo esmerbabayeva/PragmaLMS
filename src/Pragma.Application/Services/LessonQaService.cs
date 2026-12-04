@@ -252,6 +252,9 @@ public class LessonQaService : ILessonQaService
         bool isAdmin = false,
         CancellationToken ct = default)
     {
+        if (!isInstructor && !isAdmin)
+            return Result<LessonAnswerDto>.Failure(Error.Forbidden("LessonQa.InstructorOnly", "Suallara yalnız müəllim, təlimçi və ya admin cavab yaza bilər."));
+
         if (string.IsNullOrWhiteSpace(dto.Content))
             return Result<LessonAnswerDto>.Failure(Error.Validation("Cavabın mətni boş ola bilməz."));
 

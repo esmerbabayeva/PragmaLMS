@@ -14,6 +14,7 @@
     const LOCAL_KEYS = [
         'pragma-token', 'pragma-user-id', 'pragma-user-email', 'pragma-user-fullname',
         'pragma-user-avatar', 'pragma-user-roles', 'pragma-is-pro',
+        'pragma-pro-expires', 'pragma-pro-autorenew',
         ACCESS_EXPIRES_KEY, REFRESH_EXPIRES_KEY, LEGACY_REFRESH_KEY
     ];
     const SESSION_KEYS = ['pragma_token', 'pragma_user_id', 'pragma_user'];
@@ -48,7 +49,14 @@
         localStorage.setItem('pragma-user-email', user.email || fallbackEmail || '');
         localStorage.setItem('pragma-user-fullname', user.fullName || '');
         localStorage.setItem('pragma-user-roles', JSON.stringify(user.roles || []));
-        localStorage.setItem('pragma-is-pro', user.isPro ? 'true' : 'false');
+        const isProActive = !!(user.proExpiresAtUtc ? Date.parse(user.proExpiresAtUtc) > Date.now() : user.isPro);
+        localStorage.setItem('pragma-is-pro', isProActive ? 'true' : 'false');
+        if (user.proExpiresAtUtc) {
+            localStorage.setItem('pragma-pro-expires', user.proExpiresAtUtc);
+        } else {
+            localStorage.removeItem('pragma-pro-expires');
+        }
+        localStorage.setItem('pragma-pro-autorenew', (isProActive && user.autoRenew) ? 'true' : 'false');
         if (avatar) {
             localStorage.setItem('pragma-user-avatar', avatar);
         } else {

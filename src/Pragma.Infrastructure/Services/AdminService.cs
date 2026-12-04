@@ -350,13 +350,7 @@ public class AdminService : IAdminService
         }
 
         var now = DateTime.UtcNow;
-        var baseDate = (user.IsPro && user.ProExpiresAtUtc.HasValue && user.ProExpiresAtUtc.Value > now)
-            ? user.ProExpiresAtUtc.Value
-            : now;
-
-        user.IsPro = true;
-        user.ProExpiresAtUtc = baseDate.AddMonths(months);
-        user.UpdatedAtUtc = now;
+        user.ExtendProMonths(months, now, enableAutoRenew: false);
 
         var res = await _userManager.UpdateAsync(user);
         if (!res.Succeeded)
@@ -425,8 +419,8 @@ public class AdminService : IAdminService
             return Result.Failure(Error.NotFound("Admin.UserNotFound", "İstifadəçi tapılmadı."));
         }
 
-        user.IsPro = false;
         user.ProExpiresAtUtc = null;
+        user.AutoRenew = false;
         user.UpdatedAtUtc = DateTime.UtcNow;
 
         var res = await _userManager.UpdateAsync(user);
