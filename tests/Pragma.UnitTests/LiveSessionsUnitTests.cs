@@ -143,13 +143,19 @@ public class LiveSessionsUnitTests
         var providerMock = new Mock<ILiveRoomProvider>();
         providerMock.Setup(p => p.IsEnabled).Returns(false);
         var loggerMock = new Mock<ILogger<LiveSessionService>>();
+        var notifService = new NotificationService(
+            context,
+            Mock.Of<IEmailSender>(),
+            Mock.Of<IUserLookupService>(),
+            Mock.Of<ILogger<NotificationService>>());
 
         var service = new LiveSessionService(
             context,
             currentUserServiceMock.Object,
             accessServiceMock.Object,
             providerMock.Object,
-            loggerMock.Object);
+            loggerMock.Object,
+            notificationService: notifService);
 
         // Act
         var result = await service.JoinLiveSessionAsync(session.Id, studentId, isAdmin: false);
@@ -204,13 +210,19 @@ public class LiveSessionsUnitTests
         var providerMock = new Mock<ILiveRoomProvider>();
         providerMock.Setup(p => p.IsEnabled).Returns(false);
         var loggerMock = new Mock<ILogger<LiveSessionService>>();
+        var notifService = new NotificationService(
+            context,
+            Mock.Of<IEmailSender>(),
+            Mock.Of<IUserLookupService>(),
+            Mock.Of<ILogger<NotificationService>>());
 
         var service = new LiveSessionService(
             context,
             currentUserServiceMock.Object,
             accessServiceMock.Object,
             providerMock.Object,
-            loggerMock.Object);
+            loggerMock.Object,
+            notificationService: notifService);
 
         // Act
         var result = await service.JoinLiveSessionAsync(session.Id, studentId, isAdmin: false);
@@ -257,13 +269,19 @@ public class LiveSessionsUnitTests
         var providerMock = new Mock<ILiveRoomProvider>();
         providerMock.Setup(p => p.IsEnabled).Returns(false);
         var loggerMock = new Mock<ILogger<LiveSessionService>>();
+        var notifService = new NotificationService(
+            context,
+            Mock.Of<IEmailSender>(),
+            Mock.Of<IUserLookupService>(),
+            Mock.Of<ILogger<NotificationService>>());
 
         var service = new LiveSessionService(
             context,
             currentUserServiceMock.Object,
             accessServiceMock.Object,
             providerMock.Object,
-            loggerMock.Object);
+            loggerMock.Object,
+            notificationService: notifService);
 
         // Act
         var result = await service.JoinLiveSessionAsync(session.Id, teacherId, isAdmin: false);
@@ -315,13 +333,19 @@ public class LiveSessionsUnitTests
         var providerMock = new Mock<ILiveRoomProvider>();
         providerMock.Setup(p => p.IsEnabled).Returns(false); // Daily disabled
         var loggerMock = new Mock<ILogger<LiveSessionService>>();
+        var notifService = new NotificationService(
+            context,
+            Mock.Of<IEmailSender>(),
+            Mock.Of<IUserLookupService>(),
+            Mock.Of<ILogger<NotificationService>>());
 
         var service = new LiveSessionService(
             context,
             currentUserServiceMock.Object,
             accessServiceMock.Object,
             providerMock.Object,
-            loggerMock.Object);
+            loggerMock.Object,
+            notificationService: notifService);
 
         var dto = new CreateLiveSessionDto(
             CohortId: cohort.Id,
@@ -369,13 +393,19 @@ public class LiveSessionsUnitTests
             .ReturnsAsync(Result<LiveRoomResult>.Success(new LiveRoomResult("pragma-room-123", "https://pragma.daily.co/pragma-room-123", DateTime.UtcNow.AddHours(3))));
 
         var loggerMock = new Mock<ILogger<LiveSessionService>>();
+        var notifService = new NotificationService(
+            context,
+            Mock.Of<IEmailSender>(),
+            Mock.Of<IUserLookupService>(),
+            Mock.Of<ILogger<NotificationService>>());
 
         var service = new LiveSessionService(
             context,
             currentUserServiceMock.Object,
             accessServiceMock.Object,
             providerMock.Object,
-            loggerMock.Object);
+            loggerMock.Object,
+            notificationService: notifService);
 
         var dto = new CreateLiveSessionDto(
             CohortId: cohort.Id,

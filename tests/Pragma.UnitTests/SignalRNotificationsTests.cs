@@ -12,6 +12,7 @@ using Pragma.API.Hubs;
 using Pragma.API.Services;
 using Pragma.Application.Contracts;
 using Pragma.Application.DTOs.Cohorts;
+using Pragma.Application.DTOs.LiveSession;
 using Pragma.Application.DTOs.Notifications;
 using Pragma.Application.DTOs.Teacher;
 using Pragma.Application.Services;
@@ -362,5 +363,121 @@ public class SignalRNotificationsTests
 
         var declaredMethods = hubType.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
         Assert.Empty(declaredMethods);
+    }
+
+    [Fact]
+    public async Task LiveSessionService_CreateLiveSessionAsync_DispatchesNotificationsViaPublisher()
+    {
+        using var context = CreateInMemoryContext();
+        var teacherId = Guid.NewGuid();
+        var activeStudentId = Guid.NewGuid();
+        var droppedStudentId = Guid.NewGuid();
+
+        var cohort = new Cohort { Name = "Live-101", TeacherId = teacherId };
+        cohort.Enrollments.Add(new CohortEnrollment { Cohort = cohort, StudentId = activeStudentId, Status = CohortEnrollmentStatus.Enrolled });
+        cohort.Enrollments.Add(new CohortEnrollment { Cohort = cohort, StudentId = droppedStudentId, Status = CohortEnrollmentStatus.Dropped });
+        context.Cohorts.Add(cohort);
+        await context.SaveChangesAsync();
+
+        var publisherMock = new Mock<INotificationPublisher>();
+        IReadOnlyCollection<NotificationPushDto>? pushed = null;
+        publisherMock
+            .Setup(p => p.PublishManyAsync(It.IsAny<IEnumerable<NotificationPushDto>>(), It.IsAny<CancellationToken>()))
+            .Callback<IEnumerable<NotificationPushDto>, CancellationToken>((items, _) => pushed = items.ToList())
+            .Returns(Task.CompletedTask);
+
+        var notificationService = new NotificationService(
+            context,
+            Mock.Of<IEmailSender>(),
+            Mock.Of<IUserLookupService>(),
+            Mock.Of<ILogger<NotificationService>>(),
+            publisherMock.Object);
+
+        var providerMock = new Mock<ILiveRoomProvider>();
+        providerMock.Setup(p => p.IsEnabled).Returns(true);
+        providerMock
+            .Setup(p => p.CreateRoomAsync(It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Pragma.Application.Common.Result<LiveRoomResult>.Success(
+                new LiveRoomResult("room-live-101", "https://pragma.daily.co/room-live-101", DateTime.UtcNow.AddHours(2))));
+
+        var liveService = new LiveSessionService(
+            context,
+            Mock.Of<ICurrentUserService>(),
+            Mock.Of<ICourseAccessService>(),
+            providerMock.Object,
+            Mock.Of<ILogger<LiveSessionService>>(),
+            notificationService: notificationService);
+
+        var result = await liveService.CreateLiveSessionAsync(
+            new CreateLiveSessionDto(cohort.Id, "SignalR Canlı Dərs", DateTime.UtcNow.AddHours(1), 60),
+            teacherId,
+            isAdmin: false);
+
+        Assert.True(result.IsSuccess);
+        Assert.NotNull(pushed);
+        var item = Assert.Single(pushed!);
+        Assert.Equal(activeStudentId, item.UserId);
+        Assert.Contains("SignalR Canlı Dərs", item.Message);
+    }
+
+    [Fact]
+    public async Task LiveSessionService_SyncRecordingAsync_DispatchesRecordingNotificationViaPublisher()
+    {
+        using var context = CreateInMemoryContext();
+        var teacherId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+
+        var cohort = new Cohort { Name = "Live-Rec", TeacherId = teacherId };
+        cohort.Enrollments.Add(new CohortEnrollment { Cohort = cohort, StudentId = studentId, Status = CohortEnrollmentStatus.Enrolled });
+        var session = new LiveSession
+        {
+            Cohort = cohort,
+            CohortId = cohort.Id,
+            Title = "Memarlıq Sessiyası",
+            RoomName = "room-rec-1",
+            ScheduledStartUtc = DateTime.UtcNow.AddHours(-2),
+            DurationMinutes = 60,
+            Status = LiveSessionStatus.Ended
+        };
+        context.Cohorts.Add(cohort);
+        context.LiveSessions.Add(session);
+        await context.SaveChangesAsync();
+
+        var publisherMock = new Mock<INotificationPublisher>();
+        IReadOnlyCollection<NotificationPushDto>? pushed = null;
+        publisherMock
+            .Setup(p => p.PublishManyAsync(It.IsAny<IEnumerable<NotificationPushDto>>(), It.IsAny<CancellationToken>()))
+            .Callback<IEnumerable<NotificationPushDto>, CancellationToken>((items, _) => pushed = items.ToList())
+            .Returns(Task.CompletedTask);
+
+        var notificationService = new NotificationService(
+            context,
+            Mock.Of<IEmailSender>(),
+            Mock.Of<IUserLookupService>(),
+            Mock.Of<ILogger<NotificationService>>(),
+            publisherMock.Object);
+
+        var providerMock = new Mock<ILiveRoomProvider>();
+        providerMock.Setup(p => p.IsEnabled).Returns(true);
+        providerMock
+            .Setup(p => p.GetRecordingsAsync("room-rec-1", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Pragma.Application.Common.Result<IReadOnlyList<LiveRecordingResult>>.Success(
+                [new LiveRecordingResult("rec-1", "room-rec-1", "finished", 1800, DateTime.UtcNow)]));
+
+        var liveService = new LiveSessionService(
+            context,
+            Mock.Of<ICurrentUserService>(),
+            Mock.Of<ICourseAccessService>(),
+            providerMock.Object,
+            Mock.Of<ILogger<LiveSessionService>>(),
+            notificationService: notificationService);
+
+        var result = await liveService.SyncRecordingAsync(session.Id, teacherId, isAdmin: false);
+
+        Assert.True(result.IsSuccess);
+        Assert.NotNull(pushed);
+        var item = Assert.Single(pushed!);
+        Assert.Equal(studentId, item.UserId);
+        Assert.Contains("Memarlıq Sessiyası", item.Message);
     }
 }

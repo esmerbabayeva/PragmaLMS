@@ -403,20 +403,6 @@ public class LiveSessionService : ILiveSessionService
         var message = $"{cohort.Name} qrupunda \"{session.Title}\" adlı canlı dərs planlaşdırıldı.";
         var targetUrl = $"/portal/index.html#groups/{cohort.Id}";
 
-        if (_notificationService == null)
-        {
-            foreach (var studentId in studentIds)
-            {
-                _context.Notifications.Add(new Notification
-                {
-                    UserId = studentId,
-                    Title = title,
-                    Message = message,
-                    TargetUrl = targetUrl
-                });
-            }
-        }
-
         await _context.SaveChangesAsync(ct);
         await DispatchLiveNotificationsAsync(studentIds, title, message, targetUrl, ct);
         return Result<Guid>.Success(session.Id);
@@ -917,20 +903,6 @@ public class LiveSessionService : ILiveSessionService
                 var title = "Dərs qeydi hazırdır";
                 var message = $"\"{session.Title}\" canlı dərsinin video qeydi artıq izlənilə bilər.";
                 var targetUrl = $"/portal/index.html#groups/{session.CohortId}";
-
-                if (_notificationService == null)
-                {
-                    foreach (var studentId in studentIds)
-                    {
-                        _context.Notifications.Add(new Notification
-                        {
-                            UserId = studentId,
-                            Title = title,
-                            Message = message,
-                            TargetUrl = targetUrl
-                        });
-                    }
-                }
 
                 await _context.SaveChangesAsync(ct);
                 await DispatchLiveNotificationsAsync(studentIds, title, message, targetUrl, ct);
