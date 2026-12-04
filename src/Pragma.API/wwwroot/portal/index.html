@@ -13008,14 +13008,28 @@
                         return true;
                     }
 
+                    if (hash === '#instructor') {
+                        if (!this.isInstructor && !this.isAdmin) {
+                            history.replaceState(null, '', window.location.pathname + window.location.search);
+                            if (this.token && this.isTeacher) {
+                                this.setTeacherSection('students', true);
+                                return true;
+                            }
+                            this.activeView = this.token ? 'dashboard' : 'catalog';
+                            return false;
+                        }
+                        this.activeView = 'instructor';
+                        this.loadInstructorData();
+                        return true;
+                    }
+
                     // Standard platform routes
                     const standardRoutes = {
                         '#dashboard': 'dashboard',
                         '#catalog': 'catalog',
                         '#leaderboard': 'leaderboard',
                         '#my-grades': 'myGrades',
-                        '#profile': 'profile',
-                        '#instructor': 'instructor'
+                        '#profile': 'profile'
                     };
                     if (standardRoutes[hash]) {
                         this.activeView = standardRoutes[hash];
