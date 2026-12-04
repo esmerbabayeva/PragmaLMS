@@ -99,7 +99,7 @@ public class AdminMvcAndApiTests
     {
         var apiClientMock = new Mock<IPragmaApiClient>();
         apiClientMock.Setup(a => a.RevokeCertificateAsync("PRAGMA-2026-TEST", "Akademik pozuntu", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(true);
+            .ReturnsAsync((true, (string?)null));
 
         var controller = new CertificatesController(apiClientMock.Object);
         controller.TempData = new Microsoft.AspNetCore.Mvc.ViewFeatures.TempDataDictionary(

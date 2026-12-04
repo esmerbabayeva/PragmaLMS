@@ -201,11 +201,11 @@ public class PragmaApiClient : IPragmaApiClient
         return (false, err);
     }
 
-    public async Task<bool> DeleteCourseAsync(Guid id, CancellationToken ct = default)
+    public async Task<(bool Success, string? ErrorMessage)> DeleteCourseAsync(Guid id, CancellationToken ct = default)
     {
         AttachBearerToken();
         var response = await _httpClient.DeleteAsync($"courses/{id}", ct);
-        return response.IsSuccessStatusCode;
+        return await ToOutcomeAsync(response, "Kurs silinərkən xəta baş verdi.", ct);
     }
 
     public async Task<Guid?> CreateModuleAsync(Guid courseId, CreateModuleDto dto, CancellationToken ct = default)
@@ -220,20 +220,20 @@ public class PragmaApiClient : IPragmaApiClient
         return null;
     }
 
-    public async Task<bool> UpdateModuleAsync(Guid courseId, Guid moduleId, UpdateModuleDto dto, CancellationToken ct = default)
+    public async Task<(bool Success, string? ErrorMessage)> UpdateModuleAsync(Guid courseId, Guid moduleId, UpdateModuleDto dto, CancellationToken ct = default)
     {
         AttachBearerToken();
         var payload = JsonSerializer.Serialize(dto);
         var content = new StringContent(payload, Encoding.UTF8, "application/json");
         var response = await _httpClient.PutAsync($"courses/{courseId}/modules/{moduleId}", content, ct);
-        return response.IsSuccessStatusCode;
+        return await ToOutcomeAsync(response, "Fəsil yenilənərkən xəta baş verdi.", ct);
     }
 
-    public async Task<bool> DeleteModuleAsync(Guid courseId, Guid moduleId, CancellationToken ct = default)
+    public async Task<(bool Success, string? ErrorMessage)> DeleteModuleAsync(Guid courseId, Guid moduleId, CancellationToken ct = default)
     {
         AttachBearerToken();
         var response = await _httpClient.DeleteAsync($"courses/{courseId}/modules/{moduleId}", ct);
-        return response.IsSuccessStatusCode;
+        return await ToOutcomeAsync(response, "Fəsil silinərkən xəta baş verdi.", ct);
     }
 
     public async Task<Guid?> CreateLessonAsync(Guid courseId, Guid moduleId, CreateLessonDto dto, CancellationToken ct = default)
@@ -248,20 +248,20 @@ public class PragmaApiClient : IPragmaApiClient
         return null;
     }
 
-    public async Task<bool> UpdateLessonAsync(Guid courseId, Guid moduleId, Guid lessonId, UpdateLessonDto dto, CancellationToken ct = default)
+    public async Task<(bool Success, string? ErrorMessage)> UpdateLessonAsync(Guid courseId, Guid moduleId, Guid lessonId, UpdateLessonDto dto, CancellationToken ct = default)
     {
         AttachBearerToken();
         var payload = JsonSerializer.Serialize(dto);
         var content = new StringContent(payload, Encoding.UTF8, "application/json");
         var response = await _httpClient.PutAsync($"courses/{courseId}/modules/{moduleId}/lessons/{lessonId}", content, ct);
-        return response.IsSuccessStatusCode;
+        return await ToOutcomeAsync(response, "Dərs yenilənərkən xəta baş verdi.", ct);
     }
 
-    public async Task<bool> DeleteLessonAsync(Guid courseId, Guid moduleId, Guid lessonId, CancellationToken ct = default)
+    public async Task<(bool Success, string? ErrorMessage)> DeleteLessonAsync(Guid courseId, Guid moduleId, Guid lessonId, CancellationToken ct = default)
     {
         AttachBearerToken();
         var response = await _httpClient.DeleteAsync($"courses/{courseId}/modules/{moduleId}/lessons/{lessonId}", ct);
-        return response.IsSuccessStatusCode;
+        return await ToOutcomeAsync(response, "Dərs silinərkən xəta baş verdi.", ct);
     }
 
     public async Task<IReadOnlyList<CategoryDto>?> GetCategoriesAsync(CancellationToken ct = default)
@@ -367,11 +367,11 @@ public class PragmaApiClient : IPragmaApiClient
         return await ToOutcomeAsync(response, "Kohort yenilənərkən xəta baş verdi.", ct);
     }
 
-    public async Task<bool> DeleteCohortAsync(Guid id, CancellationToken ct = default)
+    public async Task<(bool Success, string? ErrorMessage)> DeleteCohortAsync(Guid id, CancellationToken ct = default)
     {
         AttachBearerToken();
         var response = await _httpClient.DeleteAsync($"cohorts/{id}", ct);
-        return response.IsSuccessStatusCode;
+        return await ToOutcomeAsync(response, "Kohort silinərkən xəta baş verdi.", ct);
     }
 
     public async Task<(bool Success, string? ErrorMessage)> EnrollStudentInCohortAsync(Guid cohortId, Guid studentId, CancellationToken ct = default)
@@ -444,13 +444,13 @@ public class PragmaApiClient : IPragmaApiClient
         return JsonSerializer.Deserialize<PagedResult<CertificateAdminListItemDto>>(json, JsonOptions);
     }
 
-    public async Task<bool> RevokeCertificateAsync(string code, string reason, CancellationToken ct = default)
+    public async Task<(bool Success, string? ErrorMessage)> RevokeCertificateAsync(string code, string reason, CancellationToken ct = default)
     {
         AttachBearerToken();
         var payload = JsonSerializer.Serialize(new { reason });
         var content = new StringContent(payload, Encoding.UTF8, "application/json");
         var response = await _httpClient.PostAsync($"certificates/{Uri.EscapeDataString(code)}/revoke", content, ct);
-        return response.IsSuccessStatusCode;
+        return await ToOutcomeAsync(response, "Sertifikat ləğv edilərkən xəta baş verdi.", ct);
     }
 
     // ==========================================
@@ -547,20 +547,20 @@ public class PragmaApiClient : IPragmaApiClient
         return null;
     }
 
-    public async Task<bool> UpdateUserAsync(Guid id, UpdateAdminUserDto dto, CancellationToken ct = default)
+    public async Task<(bool Success, string? ErrorMessage)> UpdateUserAsync(Guid id, UpdateAdminUserDto dto, CancellationToken ct = default)
     {
         AttachBearerToken();
         var payload = JsonSerializer.Serialize(dto);
         var content = new StringContent(payload, Encoding.UTF8, "application/json");
         var response = await _httpClient.PutAsync($"admin/users/{id}", content, ct);
-        return response.IsSuccessStatusCode;
+        return await ToOutcomeAsync(response, "İstifadəçi yenilənərkən xəta baş verdi.", ct);
     }
 
-    public async Task<bool> DeleteUserAsync(Guid id, CancellationToken ct = default)
+    public async Task<(bool Success, string? ErrorMessage)> DeleteUserAsync(Guid id, CancellationToken ct = default)
     {
         AttachBearerToken();
         var response = await _httpClient.DeleteAsync($"admin/users/{id}", ct);
-        return response.IsSuccessStatusCode;
+        return await ToOutcomeAsync(response, "İstifadəçi silinərkən xəta baş verdi.", ct);
     }
 
     public async Task<(bool Success, string? ErrorMessage)> ToggleUserLockAsync(Guid id, CancellationToken ct = default)
@@ -574,22 +574,22 @@ public class PragmaApiClient : IPragmaApiClient
         return (false, err);
     }
 
-    public async Task<bool> ResetUserPasswordAsync(Guid id, string newPassword, CancellationToken ct = default)
+    public async Task<(bool Success, string? ErrorMessage)> ResetUserPasswordAsync(Guid id, string newPassword, CancellationToken ct = default)
     {
         AttachBearerToken();
         var payload = JsonSerializer.Serialize(new { newPassword });
         var content = new StringContent(payload, Encoding.UTF8, "application/json");
         var response = await _httpClient.PostAsync($"admin/users/{id}/reset-password", content, ct);
-        return response.IsSuccessStatusCode;
+        return await ToOutcomeAsync(response, "Şifrə sıfırlanarkən xəta baş verdi.", ct);
     }
 
-    public async Task<bool> AssignUserRolesAsync(Guid id, IReadOnlyList<string> roles, CancellationToken ct = default)
+    public async Task<(bool Success, string? ErrorMessage)> AssignUserRolesAsync(Guid id, IReadOnlyList<string> roles, CancellationToken ct = default)
     {
         AttachBearerToken();
         var payload = JsonSerializer.Serialize(new { roles });
         var content = new StringContent(payload, Encoding.UTF8, "application/json");
         var response = await _httpClient.PutAsync($"admin/users/{id}/roles", content, ct);
-        return response.IsSuccessStatusCode;
+        return await ToOutcomeAsync(response, "Rollar təyin edilərkən xəta baş verdi.", ct);
     }
 
     // ==========================================

@@ -299,11 +299,11 @@ public class CoursesController : Controller
             return RedirectToAction(nameof(Details), new { id = courseId });
         }
 
-        var success = await _apiClient.UpdateModuleAsync(courseId, moduleId, dto);
+        var (success, error) = await _apiClient.UpdateModuleAsync(courseId, moduleId, dto);
         if (success)
             TempData["Success"] = "Fəsil uğurla yeniləndi.";
         else
-            TempData["Error"] = "Fəsil yenilənərkən xəta baş verdi.";
+            TempData["Error"] = error;
 
         return RedirectToAction(nameof(Details), new { id = courseId });
     }
@@ -312,11 +312,11 @@ public class CoursesController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteModule(Guid courseId, Guid moduleId)
     {
-        var success = await _apiClient.DeleteModuleAsync(courseId, moduleId);
+        var (success, error) = await _apiClient.DeleteModuleAsync(courseId, moduleId);
         if (success)
             TempData["Success"] = "Fəsil və tərkibindəki dərslər uğurla silindi.";
         else
-            TempData["Error"] = "Fəsil silinərkən xəta baş verdi.";
+            TempData["Error"] = error;
 
         return RedirectToAction(nameof(Details), new { id = courseId });
     }
@@ -350,11 +350,11 @@ public class CoursesController : Controller
             return RedirectToAction(nameof(Details), new { id = courseId });
         }
 
-        var success = await _apiClient.UpdateLessonAsync(courseId, moduleId, lessonId, dto);
+        var (success, error) = await _apiClient.UpdateLessonAsync(courseId, moduleId, lessonId, dto);
         if (success)
             TempData["Success"] = "Dərs uğurla yeniləndi.";
         else
-            TempData["Error"] = "Dərs yenilənərkən xəta baş verdi.";
+            TempData["Error"] = error;
 
         return RedirectToAction(nameof(Details), new { id = courseId });
     }
@@ -363,11 +363,11 @@ public class CoursesController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteLesson(Guid courseId, Guid moduleId, Guid lessonId)
     {
-        var success = await _apiClient.DeleteLessonAsync(courseId, moduleId, lessonId);
+        var (success, error) = await _apiClient.DeleteLessonAsync(courseId, moduleId, lessonId);
         if (success)
             TempData["Success"] = "Dərs uğurla silindi.";
         else
-            TempData["Error"] = "Dərs silinərkən xəta baş verdi.";
+            TempData["Error"] = error;
 
         return RedirectToAction(nameof(Details), new { id = courseId });
     }
@@ -402,14 +402,14 @@ public class CoursesController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Delete(Guid id)
     {
-        var success = await _apiClient.DeleteCourseAsync(id);
+        var (success, error) = await _apiClient.DeleteCourseAsync(id);
         if (success)
         {
             if (TempData != null) TempData["Success"] = "Kurs uğurla silindi.";
         }
         else
         {
-            if (TempData != null) TempData["Error"] = "Aktiv kohortu və ya qeydiyyatlı tələbəsi olan kurs silinə bilməz.";
+            if (TempData != null) TempData["Error"] = error;
         }
 
         return RedirectToAction(nameof(Index));

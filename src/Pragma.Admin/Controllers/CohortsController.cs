@@ -176,10 +176,10 @@ public class CohortsController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Delete(Guid id)
     {
-        var ok = await _apiClient.DeleteCohortAsync(id);
+        var (ok, error) = await _apiClient.DeleteCohortAsync(id);
         if (!ok)
         {
-            TempData["Error"] = "Kohort silinərkən xəta baş verdi.";
+            TempData["Error"] = error;
         }
         else
         {
