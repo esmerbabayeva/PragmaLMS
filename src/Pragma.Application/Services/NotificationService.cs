@@ -14,17 +14,20 @@ public class NotificationService : INotificationService
     private readonly IEmailSender _emailSender;
     private readonly IUserLookupService _userLookup;
     private readonly ILogger<NotificationService> _logger;
+    private readonly INotificationPublisher? _notificationPublisher;
 
     public NotificationService(
         IAppDbContext context,
         IEmailSender emailSender,
         IUserLookupService userLookup,
-        ILogger<NotificationService> logger)
+        ILogger<NotificationService> logger,
+        INotificationPublisher? notificationPublisher = null)
     {
         _context = context;
         _emailSender = emailSender;
         _userLookup = userLookup;
         _logger = logger;
+        _notificationPublisher = notificationPublisher;
     }
 
     public async Task<Result<PagedResult<NotificationDto>>> GetUserNotificationsAsync(
@@ -143,6 +146,8 @@ public class NotificationService : INotificationService
         _context.Notifications.Add(notification);
         await _context.SaveChangesAsync(ct);
 
+        await PublishRealtimeAsync(notification, ct);
+
         if (dto.Type is NotificationType.AbsenceWarning or NotificationType.CertificateReady or NotificationType.GradePosted or NotificationType.Announcement)
         {
             try
@@ -200,6 +205,8 @@ public class NotificationService : INotificationService
         _context.Notifications.AddRange(notifications);
         await _context.SaveChangesAsync(ct);
 
+        await PublishRealtimeManyAsync(notifications, ct);
+
         foreach (var d in list)
         {
             if (d.Type is NotificationType.AbsenceWarning or NotificationType.CertificateReady or NotificationType.GradePosted or NotificationType.Announcement)
@@ -232,4 +239,51 @@ public class NotificationService : INotificationService
 
         return Result<int>.Success(notifications.Count);
     }
+
+    private async Task PublishRealtimeAsync(Notification notification, CancellationToken ct)
+    {
+        if (_notificationPublisher == null)
+            return;
+
+        try
+        {
+            await _notificationPublisher.PublishAsync(ToPushDto(notification), ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Real-time notification publish failed. NotificationId: {NotificationId}, UserId: {UserId}",
+                notification.Id,
+                notification.UserId);
+        }
+    }
+
+    private async Task PublishRealtimeManyAsync(IReadOnlyCollection<Notification> notifications, CancellationToken ct)
+    {
+        if (_notificationPublisher == null || notifications.Count == 0)
+            return;
+
+        try
+        {
+            await _notificationPublisher.PublishManyAsync(notifications.Select(ToPushDto), ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Real-time batch notification publish failed for {Count} notifications.",
+                notifications.Count);
+        }
+    }
+
+    private static NotificationPushDto ToPushDto(Notification notification) =>
+        new(
+            Id: notification.Id,
+            UserId: notification.UserId,
+            Type: notification.Type,
+            Title: notification.Title,
+            Message: notification.Message,
+            CreatedAtUtc: notification.CreatedAtUtc,
+            Link: notification.TargetUrl);
 }
