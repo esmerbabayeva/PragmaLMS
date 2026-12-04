@@ -40,8 +40,9 @@ public class GroupService : IGroupService
         {
             if (isTeacher || isInstructor)
             {
+                var hostsAsInstructor = isInstructor && !await CohortHostAccess.IsPendingAsync(_userLookupService, currentUserId, ct);
                 query = query.Where(c => c.TeacherId == currentUserId
-                    || (isInstructor && c.Course != null && c.Course.InstructorId == currentUserId));
+                    || (hostsAsInstructor && c.Course != null && c.Course.InstructorId == currentUserId));
             }
             else
             {
@@ -94,6 +95,7 @@ public class GroupService : IGroupService
         Guid cohortId,
         Guid currentUserId,
         bool isAdmin,
+        bool isInstructor = false,
         CancellationToken ct = default)
     {
         var now = DateTime.UtcNow;
@@ -109,7 +111,7 @@ public class GroupService : IGroupService
         if (cohort == null)
             return Result<GroupDetailDto>.Failure(Error.NotFound("Kohort tapılmadı."));
 
-        var isTeacher = cohort.TeacherId == currentUserId;
+        var isTeacher = await CohortHostAccess.CanHostAsync(_context, _userLookupService, cohort, currentUserId, isInstructor, ct);
         var isEnrolled = !isAdmin && !isTeacher && cohort.Enrollments.Any(e =>
             e.StudentId == currentUserId
             && e.Status != CohortEnrollmentStatus.Dropped

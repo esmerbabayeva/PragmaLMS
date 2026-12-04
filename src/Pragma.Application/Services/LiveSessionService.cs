@@ -92,6 +92,9 @@ public class LiveSessionService : ILiveSessionService
 
     private const int LessonLiveTokenHours = 4;
 
+    private Task<bool> IsCohortHostAsync(Cohort cohort, Guid userId, CancellationToken ct) =>
+        CohortHostAccess.CanHostAsync(_context, _userLookupService, cohort, userId, _currentUserService.IsInRole(UserRoles.Instructor), ct);
+
     private async Task<bool> CanModerateAsync(Guid userId, bool isOwner, CancellationToken ct)
     {
         if (!isOwner) return false;
@@ -542,7 +545,7 @@ public class LiveSessionService : ILiveSessionService
         if (session.Status == LiveSessionStatus.Ended)
             return Result<JoinLiveSessionResponseDto>.Failure(Error.Failure("LiveSession.Ended", "Bu dərs artıq başa çatıb."));
 
-        var isTeacher = session.Cohort.TeacherId == currentUserId;
+        var isTeacher = await IsCohortHostAsync(session.Cohort, currentUserId, ct);
         if (isAdmin && !isTeacher)
             return Result<JoinLiveSessionResponseDto>.Failure(Error.Forbidden("LiveSession.AdminCannotJoin",
                 "Admin canlı dərsə qoşulmur, yalnız idarə edir. Dərsə qrupun müəllimi və tələbələri qoşulur."));
@@ -670,8 +673,13 @@ public class LiveSessionService : ILiveSessionService
         if (cohort == null)
             return Result<JoinLiveSessionResponseDto>.Failure(Error.NotFound("Kohort tapılmadı."));
 
-        if (!isAdmin && cohort.TeacherId != currentUserId)
-            return Result<JoinLiveSessionResponseDto>.Failure(Error.Forbidden("Canlı dərsi yalnız kohortun müəllimi və ya admin başlada bilər."));
+        var isHost = await IsCohortHostAsync(cohort, currentUserId, ct);
+        if (isAdmin && !isHost)
+            return Result<JoinLiveSessionResponseDto>.Failure(Error.Forbidden("LiveSession.AdminCannotJoin",
+                "Admin canlı dərsə qoşulmur, yalnız idarə edir. Dərsə qrupun müəllimi və tələbələri qoşulur."));
+
+        if (!isHost)
+            return Result<JoinLiveSessionResponseDto>.Failure(Error.Forbidden("Canlı dərsi yalnız qrupun müəllimi və ya kursun təsdiqlənmiş instruktoru başlada bilər."));
 
         var now = DateTime.UtcNow;
         await MarkStaleLiveSessionsAsEndedAsync(cohortId, now, ct);
@@ -789,7 +797,7 @@ public class LiveSessionService : ILiveSessionService
         if (session == null || session.Cohort == null)
             return Result.Failure(Error.NotFound("Canlı dərs tapılmadı."));
 
-        if (!isAdmin && session.Cohort.TeacherId != currentUserId)
+        if (!isAdmin && !await IsCohortHostAsync(session.Cohort, currentUserId, ct))
             return Result.Failure(Error.Forbidden("Heartbeat yalnız qrupun müəllimi və ya admin tərəfindən göndərilə bilər."));
 
         if (session.Status != LiveSessionStatus.Live)
@@ -813,7 +821,7 @@ public class LiveSessionService : ILiveSessionService
         if (session == null || session.Cohort == null)
             return Result.Failure(Error.NotFound("Canlı dərs tapılmadı."));
 
-        if (!isAdmin && session.Cohort.TeacherId != currentUserId)
+        if (!isAdmin && !await IsCohortHostAsync(session.Cohort, currentUserId, ct))
             return Result.Failure(Error.Forbidden("Dərsi yalnız qrupun müəllimi və ya admin bitirə bilər."));
 
         if (session.Status == LiveSessionStatus.Ended)
@@ -841,7 +849,7 @@ public class LiveSessionService : ILiveSessionService
         if (cohort == null)
             return Result<CohortLiveStatusDto>.Failure(Error.NotFound("Kohort tapılmadı."));
 
-        var isTeacher = cohort.TeacherId == currentUserId;
+        var isTeacher = await IsCohortHostAsync(cohort, currentUserId, ct);
         var isEnrolled = !isAdmin && !isTeacher && await _context.CohortEnrollments
             .AsNoTracking()
             .AnyAsync(ce => ce.CohortId == cohortId && ce.StudentId == currentUserId && ce.Status != CohortEnrollmentStatus.Dropped && !ce.IsDeleted, ct);
