@@ -24,9 +24,6 @@
         saveSession(data) {
             const accessToken = data.accessToken || data.token || '';
             localStorage.setItem('pragma-token', accessToken);
-            if (data.refreshToken) {
-                localStorage.setItem('pragma-refresh-token', data.refreshToken);
-            }
             const user = data.user || data;
             localStorage.setItem('pragma-user-id', user.id || user.userId || '');
             localStorage.setItem('pragma-user-email', user.email || '');

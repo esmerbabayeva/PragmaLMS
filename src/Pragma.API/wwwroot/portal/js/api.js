@@ -21,10 +21,6 @@
         return localStorage.getItem('pragma-token') || '';
     }
 
-    function getRefreshToken() {
-        return localStorage.getItem('pragma-refresh-token') || '';
-    }
-
     function getLang() {
         return localStorage.getItem('pragma-lang') || 'az';
     }
@@ -43,12 +39,9 @@
 
         refreshPromise = (async () => {
             try {
-                const rt = getRefreshToken();
                 const res = await fetch('/api/v1/auth/refresh', {
                     method: 'POST',
-                    credentials: 'include',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ refreshToken: rt || null })
+                    credentials: 'include'
                 });
                 if (!res.ok) return null;
                 const data = await res.json().catch(() => null);
@@ -56,9 +49,6 @@
 
                 localStorage.setItem('pragma-token', data.accessToken);
                 sessionStorage.setItem('pragma_token', data.accessToken);
-                if (data.refreshToken) {
-                    localStorage.setItem('pragma-refresh-token', data.refreshToken);
-                }
                 return data.accessToken;
             } catch {
                 return null;
