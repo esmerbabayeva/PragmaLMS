@@ -316,8 +316,8 @@ Yerli inkişaf və işləyən proseslərlə (`7143`, `5298`, `5089`) port toqqu�
    ```
 
 ### Məlum Məhdudiyyətlər (Docker & CI):
-* Hazırkı yerli Windows maşınında Docker mühərriki (daemon) quraşdırılmadığı üçün Docker komandaları statik konfiqurasiya yoxlanışı və unit/inteqrasiya testləri səviyyəsində təsdiqlənmişdir.
-* `.github/workflows/ci.yml` iş axını GitHub Actions platformasında avtomatik işə düşmək üçün konfiqurasiya edilmişdir, lakin lokalda `dotnet build` və `dotnet test` vasitəsilə simulyasiya edilmişdir.
+* **`docker compose` bu layihənin inkişaf etdirildiyi maşında heç vaxt işə salınmayıb**, çünki orada Docker quraşdırılmayıb. `docker-compose.yml` və Dockerfile-lar yalnız oxunub və bir unit test faylın mövcudluğunu yoxlayır. İlk real `docker compose up` zamanı xəta çıxa bilər (healthcheck, image build, bir sətirlik `JAAS_PRIVATE_KEY`).
+* `.github/workflows/ci.yml` GitHub Actions-da hələ işləməyib. Eyni addımlar (`dotnet build`, `dotnet test`) yalnız lokalda işlədilib.
 
 ---
 
@@ -354,6 +354,24 @@ Yerli inkişaf və işləyən proseslərlə (`7143`, `5298`, `5089`) port toqqu�
 ---
 
 ## 📌 Məlum Məhdudiyyətlər və Texniki Qeydlər
+
+### Təhvil anında açıq qalan məhdudiyyətlər
+Bunlar düzəldilməyib və ya yoxlanmayıb. Hər birinin yanında səbəbi və ya müvəqqəti yolu yazılıb.
+
+| Məhdudiyyət | İzah / workaround |
+| :--- | :--- |
+| Docker yoxlanmayıb | `docker compose` heç vaxt işə salınmayıb (yuxarıdakı *Docker & CI* bölməsinə baxın). Etibarlı yol: Windows-da `dotnet run`. |
+| Quraşdırma yalnız Windows üçündür | `scripts/setup-dev.ps1` PowerShell, baza isə SQL Server LocalDB tələb edir, `dotnet-ef` də lazımdır. macOS/Linux üçün yeganə yol Docker-dir, o da yoxlanmayıb. Workaround: istənilən SQL Server-ə `ConnectionStrings__DefaultConnection` verib `dotnet user-secrets` açarlarını əl ilə yazmaq. |
+| UI CDN-dən yüklənir | Tailwind (`cdn.tailwindcss.com/3.4.17`), Alpine.js (`3.17.5`), Google Fonts və Admin üçün Bootstrap/Font Awesome internetdən gəlir. İnternetsiz mühitdə portal stilsiz və işləməz açılır. Müdafiədən əvvəl internet bağlantısını yoxlayın. |
+| Backend xəta mətnləri yalnız AZ dilindədir | API `detail` mətnləri dilə görə dəyişmir. Portal tanıdığı kodları (`PROBLEM_CODE_KEYS`) tərcümə edir, qalanlarında EN/RU istifadəçi AZ mətn görür. Validasiya (model binding) mesajları AZ dilindədir. |
+| `/api` və `/api/v1` qarışığı | `auth`, `account`, `announcements` və `notifications` `/api/v1/...` ünvanındadır, qalan controller-lər yalnız `/api/...` ünvanındadır. Frontend hər ünvanı düzgün çağırır, amma vahid versiyalama qaydası tam tətbiq olunmayıb. |
+| Admin token yeniləmir | Admin MVC cookie-si şifrə ilə girişdəki JWT ilə eyni ömürdədir (120 dəq). Bu müddətdən sonra ilk API çağırışı login səhifəsinə yönləndirir, doldurulmuş forma itə bilər. Workaround: uzun iş əvvəli yenidən daxil olmaq. |
+| docker-compose `Development` mühitindədir | Demo üçün qəsdəndir: Scalar açıqdır, `AllowDemoUpgrade` işləyir, SMTP verilməyibsə e-poçt mətni (təsdiq linki, OTP kodu) konteyner loguna yazılır. Production üçün `ASPNETCORE_ENVIRONMENT=Production` və real SMTP lazımdır. |
+| Docker-də Google və SMTP | `GOOGLE_CLIENT_ID` və `SMTP_*` dəyişənləri `.env.example`-dədir, defolt boşdur. Boş qalsa Google düyməsi işləmir, şifrəsiz giriş kodu yalnız logda görünür. |
+| Audit jurnalında IP yazılmır | `AuditLog.IpAddress` sahəsi var, amma servislər IP ötürmür, ona görə Admin audit siyahısında IP boşdur. |
+| Quiz-siz dərsdə konsolda 404 | Player hər dərs üçün `GET /api/lessons/{id}/quiz` çağırır. Quiz yoxdursa API 404 qaytarır və brauzer konsolunda görünür. UI-a təsiri yoxdur. |
+| JaaS açarları olmadan canlı dərs | Açıq `meet.jit.si` otağı yeni tabda açılır, səhifəyə daxil edilmir, moderator rolu JWT ilə verilmir. Ətraflı: *JaaS (8x8) konfiqurasiyası → JaaS açarı olmadıqda*. |
+| Canlı səs/görüntü | İki cihazla real zəng heç vaxt sınanmayıb. Yalnız token, embed yüklənməsi və heartbeat yoxlanıb. |
 
 * **Portlar və Xidmətlər (launchSettings.json ilə uyğun):**
   * **Pragma.API:** `https://localhost:7143` (HTTP: `http://localhost:5298`)
