@@ -6186,9 +6186,10 @@
                     return typeof text === 'string' && /failed to fetch|networkerror|load failed|network request failed/i.test(text);
                 },
 
-                errorText(e) {
+                errorText(e, fallbackKey = 'lbl_generic_error') {
                     const message = e && e.message;
-                    if (!message || this.isNetworkErrorText(message)) return this.t(message ? 'err_network' : 'lbl_generic_error');
+                    if (!message) return this.t(fallbackKey);
+                    if (this.isNetworkErrorText(message)) return this.t('err_network');
                     return message;
                 },
 
@@ -9986,7 +9987,7 @@
                             this.showToast(msg, 'error');
                         }
                     } catch (e) {
-                        this.avatarError = e.message || this.t('acc_err_avatar_failed');
+                        this.avatarError = this.errorText(e, 'acc_err_avatar_failed');
                         this.showToast(this.avatarError, 'error');
                     } finally {
                         this.avatarUploading = false;
@@ -10013,7 +10014,7 @@
                             this.showToast(msg, 'error');
                         }
                     } catch (e) {
-                        this.avatarError = e.message || this.t('acc_err_avatar_failed');
+                        this.avatarError = this.errorText(e, 'acc_err_avatar_failed');
                         this.showToast(this.avatarError, 'error');
                     } finally {
                         this.avatarUploading = false;
@@ -10580,7 +10581,7 @@
                             this.publicProfileError = this.extractProblemMessage(err, res.statusText);
                         }
                     } catch (e) {
-                        this.publicProfileError = e.message || this.t('lbl_generic_error');
+                        this.publicProfileError = this.errorText(e);
                     } finally {
                         this.publicProfileLoading = false;
                     }
@@ -10821,7 +10822,7 @@
                             await this.loadEnrolledCourses();
                         }
                     } catch (e) {
-                        const msg = e.message || this.t('err_network') || 'Xəta baş verdi';
+                        const msg = this.errorText(e, 'err_network');
                         this.loginError = msg;
                         this.showToast(msg, 'error');
                     } finally {
@@ -13113,6 +13114,22 @@
                         }
                         this.activeView = 'instructor';
                         this.loadInstructorData();
+                        return true;
+                    }
+
+                    if (hash === '#my-grades' && this.token && !this.isStudent) {
+                        history.replaceState(null, '', window.location.pathname + window.location.search);
+                        if (this.isTeacher) {
+                            this.setTeacherSection('students', true);
+                            return true;
+                        }
+                        if (this.isInstructor) {
+                            history.replaceState(null, '', '#instructor');
+                            this.activeView = 'instructor';
+                            this.loadInstructorData();
+                            return true;
+                        }
+                        this.activeView = 'dashboard';
                         return true;
                     }
 
