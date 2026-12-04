@@ -18928,6 +18928,18 @@
             "type": "string",
             "default": null,
             "nullable": true
+          },
+          "expiresUtc": {
+            "type": "string",
+            "format": "date-time",
+            "default": null,
+            "nullable": true
+          },
+          "refreshTokenExpiresUtc": {
+            "type": "string",
+            "format": "date-time",
+            "default": null,
+            "nullable": true
           }
         }
       },
@@ -19345,6 +19357,12 @@
             "format": "date-time",
             "default": null,
             "nullable": true
+          },
+          "refreshTokenExpiresUtc": {
+            "type": "string",
+            "format": "date-time",
+            "default": null,
+            "nullable": true
           }
         }
       },
@@ -19733,7 +19751,10 @@
           "officialFinalScore",
           "isProvisional",
           "hasAbsenceWarning",
-          "effectiveAbsences"
+          "effectiveAbsences",
+          "enrollmentId",
+          "miniProjectGrade",
+          "finalGrade"
         ],
         "type": "object",
         "properties": {
@@ -19768,6 +19789,20 @@
           "effectiveAbsences": {
             "type": "integer",
             "format": "int32"
+          },
+          "enrollmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "miniProjectGrade": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "finalGrade": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
           }
         }
       },
@@ -21988,6 +22023,32 @@
           },
           "isInstructor": {
             "type": "boolean"
+          },
+          "token": {
+            "type": "string",
+            "default": null,
+            "nullable": true
+          },
+          "provider": {
+            "type": "string",
+            "default": null,
+            "nullable": true
+          },
+          "domain": {
+            "type": "string",
+            "default": null,
+            "nullable": true
+          },
+          "appId": {
+            "type": "string",
+            "default": null,
+            "nullable": true
+          },
+          "validUntilUtc": {
+            "type": "string",
+            "format": "date-time",
+            "default": null,
+            "nullable": true
           }
         }
       },
