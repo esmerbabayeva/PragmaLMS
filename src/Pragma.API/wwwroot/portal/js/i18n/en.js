@@ -1170,6 +1170,10 @@ window.PragmaI18n.en = {
     set_email_requires_pw_hint: "To change your email, please set an account password in the Security tab first.",
     notif_mark_all_read: "Mark all read",
     notif_empty: "No notifications yet.",
+    notif_realtime_toast_prefix: "New notification",
+    notif_realtime_new: "You have a new notification.",
+    notif_realtime_live: "Live notifications active",
+    notif_realtime_fallback: "Live connection unavailable, polling fallback is active",
     dash_resume_label: "Continue learning",
     btn_pause: "Pause",
     btn_activate: "Activate"

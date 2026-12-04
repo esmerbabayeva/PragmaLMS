@@ -1170,6 +1170,10 @@ window.PragmaI18n.ru = {
     set_email_requires_pw_hint: "Чтобы изменить e-mail, сначала установите пароль в разделе «Безопасность».",
     notif_mark_all_read: "Прочитать все",
     notif_empty: "Уведомлений пока нет.",
+    notif_realtime_toast_prefix: "Новое уведомление",
+    notif_realtime_new: "У вас новое уведомление.",
+    notif_realtime_live: "Уведомления в реальном времени активны",
+    notif_realtime_fallback: "Прямое подключение недоступно, работает автообновление",
     dash_resume_label: "Продолжить обучение",
     btn_pause: "Приостановить",
     btn_activate: "Активировать"

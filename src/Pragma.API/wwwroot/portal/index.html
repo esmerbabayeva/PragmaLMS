@@ -59,6 +59,9 @@
     <!-- Canvas Confetti for Achievements & Certificates -->
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
 
+    <!-- SignalR Browser UMD Client (Pinned version, CSP script-src compatible) -->
+    <script src="https://cdn.jsdelivr.net/npm/@microsoft/signalr@8.0.7/dist/browser/signalr.min.js"></script>
+
     <!-- Pragma i18n Localization Modules -->
     <script src="js/i18n/az.js"></script>
     <script src="js/i18n/en.js"></script>
@@ -72,6 +75,7 @@
     <script src="js/modules/course-grades.js"></script>
     <script src="js/modules/lesson-qa.js"></script>
     <script src="js/modules/quiz-history.js"></script>
+    <script src="js/modules/notifications-realtime.js"></script>
 
     <!-- Alpine.js 3 with defer -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.17.5/dist/cdn.min.js"></script>
@@ -590,7 +594,13 @@
                         <div x-show="notificationsOpen" x-cloak
                              class="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#161618] shadow-2xl z-50 overflow-hidden">
                             <div class="px-4 py-3 border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between gap-2">
-                                <span class="text-xs font-bold text-neutral-900 dark:text-white" x-text="t('acc_tab_notifications')">Bildirişlər</span>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-xs font-bold text-neutral-900 dark:text-white" x-text="t('acc_tab_notifications')">Bildirişlər</span>
+                                    <span class="w-1.5 h-1.5 rounded-full"
+                                          :class="signalRConnected ? 'bg-emerald-500' : 'bg-neutral-400'"
+                                          :title="signalRConnected ? t('notif_realtime_live') : t('notif_realtime_fallback')"
+                                          :aria-label="signalRConnected ? t('notif_realtime_live') : t('notif_realtime_fallback')"></span>
+                                </div>
                                 <button x-show="unreadNotificationCount > 0" type="button" @click="markAllNotificationsAsRead()"
                                         class="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
                                         x-text="t('notif_mark_all_read')">Hamısını oxunmuş et</button>
@@ -5978,6 +5988,7 @@
                 ...PragmaCourseGrades(),
                 ...PragmaLessonQa(),
                 ...PragmaQuizHistory(),
+                ...PragmaRealtimeNotifications(),
                 activeView: 'dashboard', // 'dashboard', 'catalog', 'leaderboard', 'player'
                 playerTab: 'notes',      // 'notes', 'ai', 'quiz'
                 theaterMode: false,
@@ -7233,6 +7244,10 @@
                         "set_email_requires_pw_hint": "E-poçtu dəyişmək üçün əvvəlcə Təhlükəsizlik bölməsində hesabınız üçün şifrə təyin edin.",
                         "notif_mark_all_read": "Hamısını oxu",
                         "notif_empty": "Yeni bildiriş yoxdur.",
+                        "notif_realtime_toast_prefix": "Yeni bildiriş",
+                        "notif_realtime_new": "Yeni bildirişiniz var.",
+                        "notif_realtime_live": "Canlı bildirişlər aktivdir",
+                        "notif_realtime_fallback": "Canlı bağlantı əlçatan deyil, avtomatik yeniləmə aktivdir",
                         "dash_resume_label": "Qaldığın yerdən davam et",
                         "btn_pause": "Dayandır",
                         "btn_activate": "Aktivləşdir"
@@ -8089,6 +8104,10 @@
                         "set_email_requires_pw_hint": "To change your email, please set an account password in the Security tab first.",
                         "notif_mark_all_read": "Mark all read",
                         "notif_empty": "No notifications yet.",
+                        "notif_realtime_toast_prefix": "New notification",
+                        "notif_realtime_new": "You have a new notification.",
+                        "notif_realtime_live": "Live notifications active",
+                        "notif_realtime_fallback": "Live connection unavailable, polling fallback is active",
                         "dash_resume_label": "Continue learning",
                         "btn_pause": "Pause",
                         "btn_activate": "Activate"
@@ -8945,6 +8964,10 @@
                         "set_email_requires_pw_hint": "Чтобы изменить e-mail, сначала установите пароль в разделе «Безопасность».",
                         "notif_mark_all_read": "Прочитать все",
                         "notif_empty": "Уведомлений пока нет.",
+                        "notif_realtime_toast_prefix": "Новое уведомление",
+                        "notif_realtime_new": "У вас новое уведомление.",
+                        "notif_realtime_live": "Уведомления в реальном времени активны",
+                        "notif_realtime_fallback": "Прямое подключение недоступно, работает автообновление",
                         "dash_resume_label": "Продолжить обучение",
                         "btn_pause": "Приостановить",
                         "btn_activate": "Активировать"
@@ -10381,6 +10404,7 @@
                 startPortalNotificationPolling() {
                     if (!this.token) return;
                     this.stopPortalNotificationPolling();
+                    this.startNotificationHub();
                     const poll = () => {
                         if (document.visibilityState === 'visible') this.refreshUnreadNotificationCount();
                     };
@@ -10408,6 +10432,7 @@
                         document.removeEventListener('visibilitychange', notificationPoller.visibilityHandler);
                         notificationPoller.visibilityHandler = null;
                     }
+                    this.stopNotificationHub();
                 },
 
                 async refreshUnreadNotificationCount() {
@@ -10645,7 +10670,15 @@
 
                     // Hash dinləyicisi (deep link / bookmark üçün)
                     this.$watch('playerTab', (tab) => { if (tab === 'quiz') this.beginLessonQuizSession(); });
-                    this.$watch('token', () => this.refreshQuizSession());
+                    this.$watch('token', (newToken, oldToken) => {
+                        this.refreshQuizSession();
+                        if (newToken === oldToken) return;
+                        if (!newToken) {
+                            this.stopNotificationHub();
+                            return;
+                        }
+                        this.startNotificationHub();
+                    });
                     window.addEventListener('hashchange', () => {
                         this.handleHashChange();
                     });

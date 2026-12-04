@@ -1170,6 +1170,10 @@ window.PragmaI18n.az = {
     set_email_requires_pw_hint: "E-poçtu dəyişmək üçün əvvəlcə Təhlükəsizlik bölməsində hesabınız üçün şifrə təyin edin.",
     notif_mark_all_read: "Hamısını oxu",
     notif_empty: "Yeni bildiriş yoxdur.",
+    notif_realtime_toast_prefix: "Yeni bildiriş",
+    notif_realtime_new: "Yeni bildirişiniz var.",
+    notif_realtime_live: "Canlı bildirişlər aktivdir",
+    notif_realtime_fallback: "Canlı bağlantı əlçatan deyil, avtomatik yeniləmə aktivdir",
     dash_resume_label: "Qaldığın yerdən davam et",
     btn_pause: "Dayandır",
     btn_activate: "Aktivləşdir"
