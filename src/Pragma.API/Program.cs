@@ -232,7 +232,11 @@ builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, ProblemDeta
 
 var corsSectionOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 var rootAllowedOrigins = builder.Configuration.GetSection("AllowedOrigins").Get<string[]>() ?? [];
-var allowedOrigins = corsSectionOrigins.Length > 0 ? corsSectionOrigins : rootAllowedOrigins;
+var allowedOrigins = (corsSectionOrigins.Length > 0 ? corsSectionOrigins : rootAllowedOrigins)
+    .Where(origin => !string.IsNullOrWhiteSpace(origin))
+    .Select(origin => origin.Trim().TrimEnd('/'))
+    .Distinct(StringComparer.OrdinalIgnoreCase)
+    .ToArray();
 if (allowedOrigins.Length == 0 && (builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing")))
 {
     allowedOrigins = ["http://localhost:5089", "http://localhost:5000", "http://localhost:5298", "https://localhost:5001"];
@@ -423,7 +427,8 @@ app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapControllers();
-app.MapHub<NotificationHub>("/hubs/notifications");
+app.MapHub<NotificationHub>("/hubs/notifications")
+    .RequireRateLimiting(SessionRateLimitPolicy.Name);
 
 using (var scope = app.Services.CreateScope())
 {
