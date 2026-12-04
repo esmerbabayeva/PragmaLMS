@@ -50,6 +50,9 @@ public interface IPragmaApiClient
     Task<(bool Success, string? ErrorMessage)> DeleteCohortAsync(Guid id, CancellationToken ct = default);
     Task<(bool Success, string? ErrorMessage)> EnrollStudentInCohortAsync(Guid cohortId, Guid studentId, CancellationToken ct = default);
     Task<(bool Success, string? ErrorMessage)> ReinstateStudentInCohortAsync(Guid cohortId, Guid studentId, string reason, CancellationToken ct = default);
+    Task<(IReadOnlyCollection<CohortStudentEligibilityDto>? Students, string? ErrorMessage)> GetCohortEligibilityAsync(Guid cohortId, CancellationToken ct = default);
+    Task<(int? Issued, string? ErrorMessage)> IssueCohortCertificatesAsync(Guid cohortId, CancellationToken ct = default);
+    Task<(bool Success, string? ErrorMessage)> FinalizeCohortAsync(Guid cohortId, CancellationToken ct = default);
     Task<(bool Success, string? ErrorMessage)> AdjustAttendanceAsync(Guid cohortId, Guid studentId, DateOnly date, AttendanceStatus status, CancellationToken ct = default);
     Task<IReadOnlyCollection<CohortStudentDto>?> GetCohortStudentsAsync(Guid cohortId, CancellationToken ct = default);
     Task<(bool Success, string? ErrorMessage)> AdjustGradeAsync(AdjustGradeDto dto, CancellationToken ct = default);

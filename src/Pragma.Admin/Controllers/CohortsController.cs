@@ -269,6 +269,55 @@ public class CohortsController : Controller
         return RedirectToAction(nameof(Details), new { id = vm.Id });
     }
 
+    [HttpGet]
+    public async Task<IActionResult> Certificates(Guid id, bool check = false)
+    {
+        var cohort = await _apiClient.GetCohortByIdAsync(id);
+        if (cohort == null)
+        {
+            if (TempData != null) TempData["Error"] = "Kohort tapılmadı.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var vm = new CohortCertificatesViewModel { Cohort = cohort };
+        if (check)
+        {
+            var (students, error) = await _apiClient.GetCohortEligibilityAsync(id);
+            vm.Eligibility = students;
+            vm.EligibilityError = error;
+        }
+
+        return View(vm);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> IssueCertificates(Guid id)
+    {
+        var (issued, error) = await _apiClient.IssueCohortCertificatesAsync(id);
+        if (TempData != null)
+        {
+            if (issued.HasValue) TempData["Success"] = $"Yeni verilən sertifikat sayı: {issued.Value}.";
+            else TempData["Error"] = error ?? "Sertifikatlar verilə bilmədi.";
+        }
+
+        return RedirectToAction(nameof(Certificates), new { id, check = true });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> FinalizeCohort(Guid id)
+    {
+        var (ok, error) = await _apiClient.FinalizeCohortAsync(id);
+        if (TempData != null)
+        {
+            if (ok) TempData["Success"] = "Kohort bitirildi, ballar rəsmiləşdi.";
+            else TempData["Error"] = error ?? "Kohort bitirilə bilmədi.";
+        }
+
+        return RedirectToAction(nameof(Certificates), new { id, check = true });
+    }
+
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ReinstateStudent(ReinstateStudentViewModel vm)

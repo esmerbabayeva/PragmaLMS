@@ -190,6 +190,13 @@ public class CohortDetailViewModel
     public AdjustGradeViewModel AdjustGrade { get; set; } = new();
 }
 
+public class CohortCertificatesViewModel
+{
+    public CohortDetailDto Cohort { get; set; } = null!;
+    public IReadOnlyCollection<CohortStudentEligibilityDto>? Eligibility { get; set; }
+    public string? EligibilityError { get; set; }
+}
+
 public class EnrollStudentViewModel
 {
     [Required(ErrorMessage = "Tələbə ID-si mütləqdir")]

@@ -392,6 +392,35 @@ public class PragmaApiClient : IPragmaApiClient
         return await ToOutcomeAsync(response, "Tələbəni bərpa etmək mümkün olmadı.", ct);
     }
 
+    public async Task<(IReadOnlyCollection<CohortStudentEligibilityDto>? Students, string? ErrorMessage)> GetCohortEligibilityAsync(Guid cohortId, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var response = await _httpClient.GetAsync($"certificates/cohorts/{cohortId}/eligibility", ct);
+        if (!response.IsSuccessStatusCode)
+            return (null, await ExtractProblemMessageAsync(response, "Sertifikat uyğunluğu yoxlanıla bilmədi.", ct));
+
+        var json = await response.Content.ReadAsStringAsync(ct);
+        return (JsonSerializer.Deserialize<List<CohortStudentEligibilityDto>>(json, JsonOptions) ?? [], null);
+    }
+
+    public async Task<(int? Issued, string? ErrorMessage)> IssueCohortCertificatesAsync(Guid cohortId, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var response = await _httpClient.PostAsync($"certificates/cohorts/{cohortId}/issue", null, ct);
+        if (!response.IsSuccessStatusCode)
+            return (null, await ExtractProblemMessageAsync(response, "Sertifikatlar verilə bilmədi.", ct));
+
+        var json = await response.Content.ReadAsStringAsync(ct);
+        return (JsonSerializer.Deserialize<int>(json, JsonOptions), null);
+    }
+
+    public async Task<(bool Success, string? ErrorMessage)> FinalizeCohortAsync(Guid cohortId, CancellationToken ct = default)
+    {
+        AttachBearerToken();
+        var response = await _httpClient.PostAsync($"cohorts/{cohortId}/finalize", null, ct);
+        return await ToOutcomeAsync(response, "Kohort bitirilə bilmədi.", ct);
+    }
+
     public async Task<(bool Success, string? ErrorMessage)> AdjustAttendanceAsync(Guid cohortId, Guid studentId, DateOnly date, AttendanceStatus status, CancellationToken ct = default)
     {
         AttachBearerToken();

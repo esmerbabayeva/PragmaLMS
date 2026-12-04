@@ -1,0 +1,115 @@
+@model Pragma.Admin.Models.CohortCertificatesViewModel
+@using Pragma.Domain.Enums
+@{
+    ViewData["Title"] = $"{Model.Cohort.Name} - Sertifikat qərarı";
+    var isFinished = Model.Cohort.Status == CohortStatus.Finished;
+    var statusText = Model.Cohort.Status switch
+    {
+        CohortStatus.Active => "Aktiv",
+        CohortStatus.Upcoming => "Planlaşdırılır",
+        CohortStatus.Finished => "Bitib",
+        _ => "Ləğv edilib"
+    };
+}
+
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <div>
+        <h4 class="fw-bold mb-1">Sertifikat qərarı: @Model.Cohort.Name</h4>
+        <p class="text-muted small mb-0">
+            Kurs: <strong>@Model.Cohort.CourseTitle</strong> |
+            Status: <strong id="cohortStatus">@statusText</strong> |
+            Qayıb limiti: <strong>@Model.Cohort.MaxAbsenceLimit</strong>
+        </p>
+    </div>
+    <a asp-action="Details" asp-route-id="@Model.Cohort.Id" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-arrow-left me-1"></i> Kohorta qayıt
+    </a>
+</div>
+
+<div class="card border-0 shadow-sm rounded-4 mb-4">
+    <div class="card-body d-flex flex-wrap gap-2 align-items-center">
+        <a asp-action="Certificates" asp-route-id="@Model.Cohort.Id" asp-route-check="true" id="checkEligibility" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+            <i class="fa-solid fa-magnifying-glass me-1"></i> Uyğunluğu yoxla
+        </a>
+        <form asp-action="IssueCertificates" asp-route-id="@Model.Cohort.Id" method="post" class="d-inline"
+              onsubmit="return confirm('Uyğun tələbələrə sertifikat verilsin?');">
+            <button type="submit" id="issueCertificates" class="btn btn-success btn-sm rounded-pill px-3">
+                <i class="fa-solid fa-award me-1"></i> Sertifikatları ver
+            </button>
+        </form>
+        <form asp-action="FinalizeCohort" asp-route-id="@Model.Cohort.Id" method="post" class="d-inline"
+              onsubmit="return confirm('Kohort bitirilsin? Ballar rəsmiləşəcək.');">
+            <button type="submit" id="finalizeCohort" class="btn btn-outline-danger btn-sm rounded-pill px-3" @(isFinished ? "disabled" : "")>
+                <i class="fa-solid fa-flag-checkered me-1"></i> Kohortu bitir
+            </button>
+        </form>
+        <span class="text-muted small ms-2">Qərar API-dəki <code>ICertificateEligibilityPolicy</code> ilə verilir. Bal müvəqqətidirsə və ya kohort bitməyibsə, tələbə «Gözləmədə» qalır.</span>
+    </div>
+</div>
+
+@if (Model.EligibilityError != null)
+{
+    <div class="alert alert-danger" id="eligibilityError">@Model.EligibilityError</div>
+}
+else if (Model.Eligibility != null)
+{
+    <div class="card border-0 shadow-sm rounded-4">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 no-sticky-actions" id="eligibilityTable">
+                <thead class="table-light small text-muted">
+                    <tr>
+                        <th>Tələbə</th>
+                        <th>Status</th>
+                        <th class="text-end">Yekun bal</th>
+                        <th class="text-end">Qayıb</th>
+                        <th class="text-nowrap">Qərar</th>
+                        <th>Səbəb</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Eligibility.Count == 0)
+                    {
+                        <tr><td colspan="6" class="text-center text-muted py-4">Kohortda tələbə yoxdur.</td></tr>
+                    }
+                    @foreach (var st in Model.Eligibility)
+                    {
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">@st.FullName</div>
+                                <div class="text-muted small">@st.Email</div>
+                            </td>
+                            <td class="small">@st.Status</td>
+                            <td class="text-end font-monospace">
+                                @st.OfficialScore.ToString("0.0")
+                                @if (st.IsProvisional)
+                                {
+                                    <span class="badge bg-warning bg-opacity-25 text-warning-emphasis ms-1">müvəqqəti</span>
+                                }
+                            </td>
+                            <td class="text-end font-monospace text-nowrap">@st.EffectiveAbsences / @Model.Cohort.MaxAbsenceLimit</td>
+                            <td class="text-nowrap">
+                                @if (st.RecommendedType == CertificateType.Diploma)
+                                {
+                                    <span class="badge bg-success">Diplom</span>
+                                }
+                                else if (st.RecommendedType == CertificateType.Attendance)
+                                {
+                                    <span class="badge bg-primary">İştirak sertifikatı</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary">Sertifikat yoxdur / gözləmədə</span>
+                                }
+                            </td>
+                            <td class="small text-muted cell-wrap">@st.Reason</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+else
+{
+    <p class="text-muted small">Nəticələri görmək üçün «Uyğunluğu yoxla» düyməsini basın.</p>
+}
