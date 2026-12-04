@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Pragma.Application.Contracts;
 using Pragma.Application.DTOs.Announcements;
 using Pragma.Application.DTOs.Auth;
+using Pragma.Application.DTOs.Courses;
 using Pragma.Application.DTOs.Groups;
 using Pragma.Application.DTOs.LiveSession;
 using Pragma.Domain.Entities;
@@ -169,6 +170,75 @@ public class InstructorGroupAccessIntegrationTests : IClassFixture<CustomWebAppl
         var pendingCreate = await pending.PostAsJsonAsync("/api/live-sessions", Schedule(pendingCohortId));
         pendingCreate.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await pendingCreate.Content.ReadAsStringAsync()).Should().Contain("InstructorPendingApproval");
+    }
+
+    private async Task<(HttpClient Client, Guid UserId)> RegisterModeratorAsync()
+    {
+        var anonymous = _factory.CreateClient();
+        var email = $"mod_{Guid.NewGuid():N}@pragma.edu.az";
+        var password = $"Md!{Guid.NewGuid():N}1aA";
+        var reg = await anonymous.PostAsJsonAsync("/api/v1/auth/register", new RegisterRequestDto("Mod", "Test", email, password));
+        reg.StatusCode.Should().Be(HttpStatusCode.OK);
+        var userId = (await reg.Content.ReadFromJsonAsync<AuthResponseDto>())!.User.Id;
+
+        var admin = await AdminClientAsync();
+        var roles = await admin.PutAsJsonAsync($"/api/admin/users/{userId}/roles", new { Roles = new[] { UserRoles.Moderator } });
+        roles.StatusCode.Should().Be(HttpStatusCode.OK, await roles.Content.ReadAsStringAsync());
+
+        var client = _factory.CreateClient();
+        var login = await client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto(email, password));
+        var auth = (await login.Content.ReadFromJsonAsync<AuthResponseDto>())!;
+        auth.User.Roles.Should().Contain(UserRoles.Moderator);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
+        return (client, userId);
+    }
+
+    private async Task<Guid> CourseIdOfCohortAsync(Guid cohortId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<IAppDbContext>();
+        return await db.Cohorts.AsNoTracking().Where(c => c.Id == cohortId).Select(c => c.CourseId).SingleAsync();
+    }
+
+    private async Task<HttpResponseMessage> UpdateCourseAsync(HttpClient client, Guid courseId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<IAppDbContext>();
+        var course = await db.Courses.AsNoTracking().SingleAsync(c => c.Id == courseId);
+        return await client.PutAsJsonAsync($"/api/courses/{courseId}", new UpdateCourseDto(
+            course.Title + " (yeniləndi)", "Qısa", "Təsvir", null, 0m, true, CourseLevel.Beginner, course.CategoryId, course.Status));
+    }
+
+    [Fact]
+    public async Task CourseManagementPolicy_AllowsApprovedOwnerAndModeratorOwner_ForbidsOthers()
+    {
+        var (owner, ownerId) = await RegisterInstructorAsync(approve: true);
+        var (other, _) = await RegisterInstructorAsync(approve: true);
+        var (pending, pendingId) = await RegisterInstructorAsync(approve: false);
+        var (moderator, moderatorId) = await RegisterModeratorAsync();
+        var ownerCourseId = await CourseIdOfCohortAsync(await CreateCohortForCourseOwnedByAsync(ownerId));
+        var pendingCourseId = await CourseIdOfCohortAsync(await CreateCohortForCourseOwnedByAsync(pendingId));
+        var moderatorCourseId = await CourseIdOfCohortAsync(await CreateCohortForCourseOwnedByAsync(moderatorId));
+
+        (await UpdateCourseAsync(owner, ownerCourseId)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await UpdateCourseAsync(moderator, moderatorCourseId)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        (await UpdateCourseAsync(other, ownerCourseId)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await UpdateCourseAsync(moderator, ownerCourseId)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        var pendingResponse = await UpdateCourseAsync(pending, pendingCourseId);
+        pendingResponse.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await pendingResponse.Content.ReadAsStringAsync()).Should().Contain("InstructorPendingApproval");
+    }
+
+    [Fact]
+    public async Task Moderator_CannotOpenOrStartCohortOfOwnCourse()
+    {
+        var (moderator, moderatorId) = await RegisterModeratorAsync();
+        var cohortId = await CreateCohortForCourseOwnedByAsync(moderatorId);
+
+        (await moderator.GetAsync($"/api/groups/{cohortId}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await moderator.PostAsync($"/api/live-sessions/groups/{cohortId}/start-now", null)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]
