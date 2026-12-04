@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Pragma.Application.Common;
 using Pragma.Application.Contracts;
+using Pragma.Application.DTOs.Notifications;
 using Pragma.Application.DTOs.Teacher;
 using Pragma.Domain.Entities;
 using Pragma.Domain.Enums;
@@ -11,13 +13,19 @@ public class TeacherService : ITeacherService
 {
     private readonly IAppDbContext _context;
     private readonly IUserLookupService _userLookup;
+    private readonly INotificationService? _notificationService;
+    private readonly ILogger<TeacherService>? _logger;
 
     public TeacherService(
         IAppDbContext context,
-        IUserLookupService userLookup)
+        IUserLookupService userLookup,
+        INotificationService? notificationService = null,
+        ILogger<TeacherService>? logger = null)
     {
         _context = context;
         _userLookup = userLookup;
+        _notificationService = notificationService;
+        _logger = logger;
     }
 
     public async Task<Result<IReadOnlyCollection<AssignedGroupSummaryDto>>> GetAssignedGroupsAsync(
@@ -496,6 +504,7 @@ public class TeacherService : ITeacherService
             }
 
             await _context.SaveChangesAsync(ct);
+            await NotifyStudentGradeAsync(dto.StudentId, cohort.Name, dto.MiniProjectGrade, dto.FinalGrade, ct);
             return Result<bool>.Success(true);
         }
 
@@ -557,8 +566,40 @@ public class TeacherService : ITeacherService
 
         enrollment.GradedAtUtc = DateTime.UtcNow;
         await _context.SaveChangesAsync(ct);
+        await NotifyStudentGradeAsync(dto.StudentId, course.Title, dto.MiniProjectGrade, dto.FinalGrade, ct);
 
         return Result<bool>.Success(true);
+    }
+
+    private async Task NotifyStudentGradeAsync(
+        Guid studentId,
+        string scopeName,
+        decimal? miniProjectGrade,
+        decimal? finalGrade,
+        CancellationToken ct)
+    {
+        if (_notificationService == null || (!miniProjectGrade.HasValue && !finalGrade.HasValue))
+            return;
+
+        var parts = new List<string>(2);
+        if (miniProjectGrade.HasValue)
+            parts.Add($"Mini layihə: {Math.Round(miniProjectGrade.Value, 1, MidpointRounding.AwayFromZero):0.#}");
+        if (finalGrade.HasValue)
+            parts.Add($"Final: {Math.Round(finalGrade.Value, 1, MidpointRounding.AwayFromZero):0.#}");
+
+        try
+        {
+            await _notificationService.CreateNotificationAsync(new CreateNotificationDto(
+                UserId: studentId,
+                Title: "Yeni Qiymət Daxil Edildi",
+                Message: $"{scopeName} üzrə yeni bal qeyd edildi ({string.Join(", ", parts)}).",
+                Type: NotificationType.GradePosted,
+                TargetUrl: "/portal/index.html#my-grades"), ct);
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogWarning(ex, "Qiymət bildirişi yaradılarkən xəta baş verdi. StudentId: {StudentId}", studentId);
+        }
     }
 
     public async Task<Result<IReadOnlyCollection<TeacherQuizSummaryDto>>> GetGroupQuizzesAsync(

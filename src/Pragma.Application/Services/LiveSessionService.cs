@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Pragma.Application.Common;
 using Pragma.Application.Contracts;
 using Pragma.Application.DTOs.LiveSession;
+using Pragma.Application.DTOs.Notifications;
 using Pragma.Application.Validators.LiveSessions;
 using Pragma.Domain.Entities;
 using Pragma.Domain.Enums;
@@ -20,6 +21,7 @@ public class LiveSessionService : ILiveSessionService
     private readonly IUserLookupService? _userLookupService;
     private readonly IValidator<CreateLiveSessionDto> _createValidator;
     private readonly IValidator<UpdateLiveSessionDto> _updateValidator;
+    private readonly INotificationService? _notificationService;
 
     public LiveSessionService(
         IAppDbContext context,
@@ -29,7 +31,8 @@ public class LiveSessionService : ILiveSessionService
         ILogger<LiveSessionService> logger,
         IUserLookupService? userLookupService = null,
         IValidator<CreateLiveSessionDto>? createValidator = null,
-        IValidator<UpdateLiveSessionDto>? updateValidator = null)
+        IValidator<UpdateLiveSessionDto>? updateValidator = null,
+        INotificationService? notificationService = null)
     {
         _context = context;
         _currentUserService = currentUserService;
@@ -39,6 +42,7 @@ public class LiveSessionService : ILiveSessionService
         _userLookupService = userLookupService;
         _createValidator = createValidator ?? new CreateLiveSessionValidator();
         _updateValidator = updateValidator ?? new UpdateLiveSessionValidator();
+        _notificationService = notificationService;
     }
 
     public async Task<Result<LiveSessionDto>> GetLessonLiveSessionAsync(Guid lessonId, CancellationToken cancellationToken = default)
@@ -395,18 +399,26 @@ public class LiveSessionService : ILiveSessionService
             .Select(ce => ce.StudentId)
             .ToListAsync(ct);
 
-        foreach (var studentId in studentIds)
+        var title = "Yeni canlı dərs planlaşdırıldı";
+        var message = $"{cohort.Name} qrupunda \"{session.Title}\" adlı canlı dərs planlaşdırıldı.";
+        var targetUrl = $"/portal/index.html#groups/{cohort.Id}";
+
+        if (_notificationService == null)
         {
-            _context.Notifications.Add(new Notification
+            foreach (var studentId in studentIds)
             {
-                UserId = studentId,
-                Title = "Yeni canlı dərs planlaşdırıldı",
-                Message = $"{cohort.Name} qrupunda \"{session.Title}\" adlı canlı dərs planlaşdırıldı.",
-                TargetUrl = $"/portal/index.html#groups/{cohort.Id}"
-            });
+                _context.Notifications.Add(new Notification
+                {
+                    UserId = studentId,
+                    Title = title,
+                    Message = message,
+                    TargetUrl = targetUrl
+                });
+            }
         }
 
         await _context.SaveChangesAsync(ct);
+        await DispatchLiveNotificationsAsync(studentIds, title, message, targetUrl, ct);
         return Result<Guid>.Success(session.Id);
     }
 
@@ -902,18 +914,26 @@ public class LiveSessionService : ILiveSessionService
                     .Select(ce => ce.StudentId)
                     .ToListAsync(ct);
 
-                foreach (var studentId in studentIds)
+                var title = "Dərs qeydi hazırdır";
+                var message = $"\"{session.Title}\" canlı dərsinin video qeydi artıq izlənilə bilər.";
+                var targetUrl = $"/portal/index.html#groups/{session.CohortId}";
+
+                if (_notificationService == null)
                 {
-                    _context.Notifications.Add(new Notification
+                    foreach (var studentId in studentIds)
                     {
-                        UserId = studentId,
-                        Title = "Dərs qeydi hazırdır",
-                        Message = $"\"{session.Title}\" canlı dərsinin video qeydi artıq izlənilə bilər.",
-                        TargetUrl = $"/portal/index.html#groups/{session.CohortId}"
-                    });
+                        _context.Notifications.Add(new Notification
+                        {
+                            UserId = studentId,
+                            Title = title,
+                            Message = message,
+                            TargetUrl = targetUrl
+                        });
+                    }
                 }
 
                 await _context.SaveChangesAsync(ct);
+                await DispatchLiveNotificationsAsync(studentIds, title, message, targetUrl, ct);
                 return Result.Success();
             }
         }
@@ -975,5 +995,32 @@ public class LiveSessionService : ILiveSessionService
 
         return Result<LiveSessionPlaybackDto>.Failure(Error.NotFound("LiveSession.NoPlaybackUrl",
             "Bu dərs üçün video qeyd linki mövcud deyil."));
+    }
+
+    private async Task DispatchLiveNotificationsAsync(
+        IReadOnlyCollection<Guid> studentIds,
+        string title,
+        string message,
+        string targetUrl,
+        CancellationToken ct)
+    {
+        if (_notificationService == null || studentIds.Count == 0)
+            return;
+
+        var dtos = studentIds.Select(studentId => new CreateNotificationDto(
+            UserId: studentId,
+            Title: title,
+            Message: message,
+            Type: NotificationType.System,
+            TargetUrl: targetUrl));
+
+        try
+        {
+            await _notificationService.CreateNotificationsAsync(dtos, ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Canlı dərs bildirişləri yaradılarkən xəta baş verdi.");
+        }
     }
 }

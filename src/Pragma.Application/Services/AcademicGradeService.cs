@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Pragma.Application.Common;
 using Pragma.Application.Contracts;
 using Pragma.Application.DTOs.Notifications;
@@ -12,15 +13,18 @@ public class AcademicGradeService : IAcademicGradeService
     private readonly IAppDbContext _context;
     private readonly IUserLookupService _userLookup;
     private readonly INotificationService? _notificationService;
+    private readonly ILogger<AcademicGradeService>? _logger;
 
     public AcademicGradeService(
         IAppDbContext context,
         IUserLookupService userLookup,
-        INotificationService? notificationService = null)
+        INotificationService? notificationService = null,
+        ILogger<AcademicGradeService>? logger = null)
     {
         _context = context;
         _userLookup = userLookup;
         _notificationService = notificationService;
+        _logger = logger;
     }
 
     public async Task<Result<StudentAcademicGradeSummary>> CalculateStudentGradeAsync(
@@ -337,6 +341,7 @@ public class AcademicGradeService : IAcademicGradeService
             .ToListAsync(ct);
 
         var utcNow = DateTime.UtcNow;
+        var notifiedChanges = new Dictionary<Guid, List<string>>();
 
         foreach (var item in dto.Grades)
         {
@@ -355,6 +360,15 @@ public class AcademicGradeService : IAcademicGradeService
                     return Result<bool>.Failure(Error.Validation("Grade.InvalidScore", $"Mini layihə balı 0 ilə 100 arasında olmalıdır ({score})."));
                 }
                 var rounded = Math.Round(score, 1, MidpointRounding.AwayFromZero);
+                if (existingMini == null || existingMini.Score != rounded)
+                {
+                    if (!notifiedChanges.TryGetValue(item.StudentId, out var parts))
+                    {
+                        parts = new List<string>(2);
+                        notifiedChanges[item.StudentId] = parts;
+                    }
+                    parts.Add($"Mini layihə: {rounded:0.#}");
+                }
                 if (existingMini != null)
                 {
                     existingMini.Score = rounded;
@@ -401,6 +415,15 @@ public class AcademicGradeService : IAcademicGradeService
                     return Result<bool>.Failure(Error.Validation("Grade.InvalidScore", $"Final balı 0 ilə 100 arasında olmalıdır ({score})."));
                 }
                 var rounded = Math.Round(score, 1, MidpointRounding.AwayFromZero);
+                if (existingFinal == null || existingFinal.Score != rounded)
+                {
+                    if (!notifiedChanges.TryGetValue(item.StudentId, out var parts))
+                    {
+                        parts = new List<string>(2);
+                        notifiedChanges[item.StudentId] = parts;
+                    }
+                    parts.Add($"Final: {rounded:0.#}");
+                }
                 if (existingFinal != null)
                 {
                     existingFinal.Score = rounded;
@@ -491,6 +514,26 @@ public class AcademicGradeService : IAcademicGradeService
         }
 
         await _context.SaveChangesAsync(ct);
+
+        if (_notificationService != null && notifiedChanges.Count > 0)
+        {
+            var notificationDtos = notifiedChanges.Select(kvp => new CreateNotificationDto(
+                UserId: kvp.Key,
+                Title: "Yeni Qiymət Daxil Edildi",
+                Message: $"{cohort.Name} qrupunda yeni bal qeyd edildi ({string.Join(", ", kvp.Value)}).",
+                Type: NotificationType.GradePosted,
+                TargetUrl: "/portal/index.html#my-grades")).ToList();
+
+            try
+            {
+                await _notificationService.CreateNotificationsAsync(notificationDtos, ct);
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogWarning(ex, "Toplu qiymət bildirişləri yaradılarkən xəta baş verdi. CohortId: {CohortId}", cohortId);
+            }
+        }
+
         return Result<bool>.Success(true);
     }
 
