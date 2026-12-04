@@ -45,3 +45,10 @@ avatars/
 
 
 
+
+# Local databases, keys and packages
+node_modules/
+*.mdf
+*.ldf
+*.pem
+*.pfx
