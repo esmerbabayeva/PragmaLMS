@@ -9,12 +9,23 @@ public record UserDto(
     string? ProfilePictureUrl,
     IEnumerable<string> Roles,
     bool IsPro = false,
-    bool IsPendingInstructorApproval = false
+    bool IsPendingInstructorApproval = false,
+    DateTime? ProExpiresAtUtc = null,
+    bool AutoRenew = false
 );
 
 public record AuthResponseDto(
     string AccessToken,
     int ExpiresInMinutes,
     UserDto User,
-    string? RefreshToken = null
-);
+    DateTime? ExpiresUtc = null,
+    DateTime? RefreshTokenExpiresUtc = null
+)
+{
+    public static AuthResponseDto From(TokenResultDto tokens) => new(
+        tokens.AccessToken,
+        tokens.ExpiresInMinutes,
+        tokens.User,
+        tokens.ExpiresUtc,
+        tokens.RefreshTokenExpiresUtc);
+}

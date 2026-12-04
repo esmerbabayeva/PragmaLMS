@@ -25,7 +25,7 @@ public class UserLookupService : IUserLookupService
                 u.Id,
                 u.FullName,
                 u.Email ?? string.Empty,
-                u.IsPro && (u.ProExpiresAtUtc == null || u.ProExpiresAtUtc > now),
+                u.ProExpiresAtUtc != null && u.ProExpiresAtUtc > now,
                 u.AvatarPath == null ? null : AvatarUrlPrefix + u.AvatarPath,
                 u.PreferredLanguage))
             .FirstOrDefaultAsync(ct);
@@ -35,6 +35,16 @@ public class UserLookupService : IUserLookupService
 
     public Task<bool> IsPendingInstructorAsync(Guid userId, CancellationToken ct = default) =>
         _context.Users.AsNoTracking().AnyAsync(u => u.Id == userId && u.IsPendingInstructorApproval, ct);
+
+    public Task<bool> IsActiveUserInAnyRoleAsync(Guid userId, IReadOnlyCollection<string> roleNames, CancellationToken ct = default)
+    {
+        var normalizedRoles = roleNames.Select(r => r.ToUpperInvariant()).ToList();
+        return _context.Users
+            .AsNoTracking()
+            .Where(u => u.Id == userId && u.IsActive && !u.IsDeleted)
+            .AnyAsync(u => _context.UserRoles.Any(ur => ur.UserId == u.Id &&
+                _context.Roles.Any(r => r.Id == ur.RoleId && normalizedRoles.Contains(r.NormalizedName!))), ct);
+    }
 
     public async Task<IReadOnlyDictionary<Guid, UserBasicInfoDto>> GetUsersByIdsAsync(IEnumerable<Guid> userIds, CancellationToken ct = default)
     {
@@ -50,7 +60,7 @@ public class UserLookupService : IUserLookupService
                 u.Id,
                 u.FullName,
                 u.Email ?? string.Empty,
-                u.IsPro && (u.ProExpiresAtUtc == null || u.ProExpiresAtUtc > now),
+                u.ProExpiresAtUtc != null && u.ProExpiresAtUtc > now,
                 u.AvatarPath == null ? null : AvatarUrlPrefix + u.AvatarPath,
                 u.PreferredLanguage))
             .ToDictionaryAsync(u => u.Id, u => u, ct);

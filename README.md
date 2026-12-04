@@ -66,11 +66,15 @@ Sistem `Development` mühitində işə düşdükdə zəngin və real ssenarilər
 | **Admin** | Pragma SuperAdmin | `admin@pragma.edu.az` | `Seed:AdminPassword` ilə təyin olunur | MVC Admin Panel (Port 5089) tam idarəetmə |
 | **Müəllim** | Rəşad Əliyev | `teacher@pragma.edu.az` | `Seed:DefaultPassword` ilə təyin olunur | Kohort jurnalı, davamiyyət və qiymətləndirmə |
 | **Instructor** | Kənan Məmmədov | `instructor@pragma.edu.az` | `Seed:DefaultPassword` ilə təyin olunur | Kurs, modul və dərs kurrikulum idarəsi |
-| **Tələbə 1** | Əsmər Babayeva | `student@pragma.edu.az` | `Seed:DefaultPassword` ilə təyin olunur | 100% bitirilmiş kurs, Fəxri Diplom sahibi |
+| **Tələbə 1** | Aytac Fətəliyeva | `aytac@pragma.edu.az` | `Seed:DefaultPassword` ilə təyin olunur | 100% bitirilmiş kurs, Fəxri Diplom sahibi |
 | **Tələbə 2** | Leyla Qasımova | `leyla@pragma.edu.az` | `Seed:DefaultPassword` ilə təyin olunur | 7 günlük Streak, 210 XP, Liderlər Cədvəli #1 |
 | **Tələbə 3** | Əli Məmmədov | `ali@pragma.edu.az` | `Seed:DefaultPassword` ilə təyin olunur | 3 günlük Streak, 75 XP, Aktiv tələbə |
+| **Tələbə 4** | Rüstəm Babayev | `rustem@pragma.edu.az` | `Seed:DefaultPassword` ilə təyin olunur | Backend kursu 60%, AI kursu 30% |
+| **Tələbə 5** | Sabina Salmanova | `sabina@pragma.edu.az` | `Seed:DefaultPassword` ilə təyin olunur | Frontend kursu bitirilib, 9 günlük streak, 260 XP |
+| **Tələbə 6** | Xumar Osmanova | `xumar@pragma.edu.az` | `Seed:DefaultPassword` ilə təyin olunur | Frontend kursu 70%, Backend kursu 20% |
+| **Tələbə 7** | Fuad Ələkbərli | `fuad@pragma.edu.az` | `Seed:DefaultPassword` ilə təyin olunur | AI kursu bitirilib, Backend kursu 40% |
 | **Canlı dərs müəllimi** | Müəllim | `live.teacher@pragma.edu.az` | `Seed:DefaultPassword` ilə təyin olunur | «LIVE-DEMO: Canlı dərs yoxlaması» qrupunun müəllimi. Hər tətbiq başlanğıcında qrupa *indi + 10 dəqiqə* vaxtına planlanmış Jitsi canlı dərsi yenidən qurulur |
-| **Canlı dərs tələbəsi** | Tələbə | `live.student@pragma.edu.az` | `Seed:DefaultPassword` ilə təyin olunur | Eyni qrupun tələbəsi: qrup səhifəsindən canlı dərsə qoşulur |
+| **Canlı dərs tələbəsi** | Xanımana Babayeva | `xanimana@pragma.edu.az` | `Seed:DefaultPassword` ilə təyin olunur | Eyni qrupun tələbəsi: qrup səhifəsindən canlı dərsə qoşulur |
 
 > [!NOTE]
 > Təhlükəsizlik qaydalarına əsasən layihə mənbə kodunda heç bir sabit şifrə saxlanılmır. Demo istifadəçi şifrələri `dotnet user-secrets` və ya mühit dəyişənləri (`SEED_ADMIN_PASSWORD`, `SEED_DEFAULT_PASSWORD`) vasitəsilə təyin edilir.
@@ -136,6 +140,83 @@ Təhlükəsizlik baxımından sirlər koda yazılmır, `dotnet user-secrets` və
 
 ### Qruplarım (Canlı Dərs Otağı)
 Portalın `#groups` və `#groups/<id>` bölməsi Google Classroom üslubunda qrup mərkəzi təqdim edir (Lent/elanlar, gələcək və keçmiş dərslər, iştirakçılar və daxili JaaS video otağı). Tələbələr yalnız aktiv üzv olduqları qrupları, Müəllim/Instructor öz tədris etdiyi qrupları, Admin isə bütün qrupları görür. Müəllim istənilən vaxt «Dərsi indi başlat» və ya planlı dərs üzərindən canlı dərsi başlada bilər (`start-now` idempotentdir); tələbə üçün qoşulma düyməsi yalnız müəllim otağa girdikdən sonra polling ilə aktivləşir. Müəllim zəngdə olduqda sistem hər 40 saniyədən bir heartbeat göndərir; müəllim otaqdan ayrılıb 120 saniyə ərzində qayıtmazsa dərs avtomatik `Ended` statusuna keçir.
+
+**Qrup hüquqları (server tərəfində `CohortHostAccess`):**
+
+| Rol | Qrupları görür | Dərsi başladır / cədvəl yaradır, dəyişir, ləğv edir, silir |
+| :--- | :--- | :--- |
+| Teacher | Müəllimi olduğu qruplar | Bəli, yalnız öz qrupunda |
+| Instructor (təsdiqlənmiş) | Kursunun müəllimi olduğu qruplar | Bəli, yalnız öz kursunun qruplarında |
+| Instructor (təsdiq gözləyir) | Heç biri | Xeyr, `403 InstructorPendingApproval` |
+| Admin | Bütün qruplar (yalnız baxış) | Xeyr, `403 LiveSession.AdminCannotManage` |
+| Moderator | Müəllimi olmadığı üçün heç biri | Xeyr, `403 LiveSession.NotCohortHost` |
+| Student | Aktiv üzv olduğu qruplar | Xeyr, yalnız müəllim otaqdadırsa qoşulur |
+
+Başqa kursun Instructor-u həmin qrupa daxil olduqda `403 Group.AccessDenied` alır, portal bunu «Bu qrupa giriş icazəniz yoxdur» mesajı ilə göstərir. Heartbeat göndərməyən (məs. brauzer bağlanıb) `Live` sessiya planlı başlanğıc + müddət + 30 dəqiqə keçdikdən sonra avtomatik `Ended` olur. Seed heç vaxt `Live` statuslu sessiya yaratmır.
+
+### Vaxt qaydası (UTC / Asia/Baku)
+* Bazada bütün vaxtlar UTC saxlanılır (`*Utc` sahələri), UI-da `Asia/Baku` vaxtı ilə göstərilir.
+* «Gün» anlayışı olan hər qayda Bakı gününə görə hesablanır: streak günləri, «bu gün» öyrənmə dəqiqələri, final layihə son tarixi. Məsələn, Bakı vaxtı 03:59 və 04:01 eyni gündür (UTC-də isə fərqli günlərdir).
+* Server kodu `TimeProvider` (`GetBakuNow()` / `GetBakuToday()`) istifadə edir. Testlər sabit saatla gün sərhədlərini yoxlayır.
+
+### Rate limit qaydaları
+Limit aşıldıqda `429` + `ProblemDetails` (`code: RateLimit.TooManyRequests`, `retryAfterSeconds`, `Retry-After` başlığı) qayıdır. Pəncərə 1 dəqiqəlik fixed window-dur.
+
+| Siyasət | Limit / dəq | Açar | Endpoint-lər |
+| :--- | :---: | :--- | :--- |
+| `auth` | 10 | Müştəri IP | `auth/register`, `auth/login`, `auth/google`, `auth/passwordless/request`, `auth/passwordless/verify`, `account/email`, `account/email/resend`, `account/password`, `account/set-password` |
+| `session` | 60 | İstifadəçi, yoxdursa IP | `auth/refresh`, `account/avatar` (POST/DELETE), `/hubs/notifications` |
+| `verify` | 20 | Müştəri IP | `certificates/verify/{code}` |
+| `payments` | 20 | İstifadəçi, yoxdursa IP | `subscription/checkout*` |
+| AI Mentor | 15 | İstifadəçi | `ai/ask`, `lessons/{id}/ai-ask` (controller daxilində `IMemoryCache`, `title: RateLimit.Exceeded`) |
+| `ai` | 30 | İstifadəçi, yoxdursa IP | Program.cs-də təyin olunub, lakin heç bir endpoint-ə bağlanmayıb. Faktiki AI limiti yuxarıdakı 15/dəq-dir |
+
+`Testing` mühitində limitlər 10 000-dir. Reverse proxy (nginx/Caddy) arxasında müştəri IP-sini düzgün görmək üçün `ForwardedHeaders:Enabled=true` və proxy ünvanı `ForwardedHeaders:KnownProxies` / `KnownNetworks` (Docker: `FORWARDED_HEADERS_ENABLED=true`, `FORWARDED_KNOWN_NETWORK=172.18.0.0/16`) yazılmalıdır. Əks halda yalnız loopback proxy-yə etibar edilir, bütün istifadəçilər proxy-nin IP-si ilə bir limit səbətinə düşür, startup-da xəbərdarlıq loqlanır. `ForwardLimit=1` saxta `X-Forwarded-For` zəncirinin yalnız etibarlı proxy-nin əlavə etdiyi son ünvanını qəbul edir.
+
+### JaaS (8x8) konfiqurasiyası
+| user-secrets açarı | Mühit dəyişəni (Docker) | Təsvir |
+| :--- | :--- | :--- |
+| `JaaS:AppId` | `JAAS_APP_ID` | JaaS App ID (`vpaas-magic-cookie-...`) |
+| `JaaS:KeyId` | `JAAS_KEY_ID` | API Key ID (`<AppId>/<kid>`) |
+| `JaaS:PrivateKey` | `JAAS_PRIVATE_KEY` | RSA private key (PEM; env-də sətir sonları `
+` ilə) |
+| `JaaS:Domain` | – | İxtiyari, default `8x8.vc` |
+
+Konfiqurasiya dəyəri mühit dəyişənindən üstündür. Açarlar heç vaxt koda və ya `appsettings.json`-a yazılmır.
+
+**JaaS açarı olmadıqda (fallback):**
+* `JaaS:AppId` və ya `JaaS:PrivateKey` boşdursa (və `Daily:ApiKey` yoxdursa), API startup-da xəbərdarlıq loqlayır və açıq `https://meet.jit.si/<otaq>` linkini tokensiz qaytarır.
+* Portal otağı səhifəyə daxil etmir: «Canlı dərs bu səhifəyə daxil edilə bilmədi (JaaS konfiqurasiya olunmayıb). Otağı yeni tabda açın.» mesajı və «Yeni tabda aç» düyməsi göstərilir.
+* Müəllim səhifədə «otaqdadır» vəziyyətində qalır və heartbeat göndərməyə davam edir, ona görə tələbənin «Qoşul» düyməsi aktiv olur və dərs davamiyyəti işləyir.
+* Məhdudiyyətlər: meet.jit.si-də moderator rolu JWT ilə verilmir (otağı ilk açan, adətən meet.jit.si hesabı ilə daxil olan şəxs moderator olur). Bulud qeydi yoxdur, qeyd linki müəllim tərəfindən `RecordingUrl` kimi əl ilə əlavə olunur.
+* «Qeydi İzlə» pəncərəsi YouTube linklərini daxili pleyerdə, birbaşa video fayllarını (`.mp4`, `.webm`) `<video>` ilə oynadır. Digər platformalar üçün «Yeni tabda aç» düyməsi göstərilir.
+
+### Real vaxt bildirişləri (SignalR)
+Bildirişlər verilənlər bazasına (`Notifications`) mövcud `INotificationService` vasitəsilə yazıldıqdan dərhal sonra `INotificationPublisher` (`SignalRNotificationPublisher`) ilə yalnız hədəf istifadəçiyə (`Clients.User(userId)`) push olunur:
+
+* **Hub ünvanı və hadisə:** `/hubs/notifications` (`NotificationHub`, `[Authorize]`). Serverdən müştəriyə `notificationReceived` hadisəsi göndərilir (`id`, `type`, `title`, `message`, `createdAtUtc`, `link`). Hub yalnız read-only bildiriş kanalıdır; müştəridən serverə çağırılan metod yoxdur və ilk qoşulmada köhnə bildirişlər göndərilmir (portal mövcud `/api/v1/notifications` endpoint-indən çəkir).
+* **Auth (JWT, CORS, CSP, Rate Limit):** Brauzer WebSocket bağlantısında `Authorization` başlığı göndərə bilmədiyi üçün `JwtBearerEvents.OnMessageReceived` yalnız `/hubs` yolu üçün `access_token` query parametrini oxuyur (digər API yollarına tətbiq olunmur) və `NameIdentifierUserIdProvider` istifadəçi ID-sini normallaşdırır. CORS `"AllowAll"` policy-si `AllowedOrigins` / `Cors:AllowedOrigins` siyahısı ilə `AllowCredentials()` istifadə edir (`AllowAnyOrigin` yoxdur). `SecurityHeadersMiddleware` `connect-src`-ə yalnız cari `Host` üçün eyni origin `ws:` / `wss:` icazəsini əlavə edir (`*` yoxdur). Hub endpoint-i `session` rate limit siyasəti altındadır.
+* **Reverse proxy tələbi (Nginx WebSocket / Upgrade):** Docker və ya istehsal mühitində API reverse proxy arxasında işlədikdə proxy WebSocket `Upgrade` və `Connection` başlıqlarını ötürməlidir (`docker-compose.yml`-də hazırda ayrı nginx konteyneri yoxdur; xarici nginx üçün nümunə):
+  ```nginx
+  location /hubs/ {
+      proxy_pass http://pragma-api:8080;
+      proxy_http_version 1.1;
+      proxy_set_header Upgrade $http_upgrade;
+      proxy_set_header Connection "Upgrade";
+      proxy_set_header Host $host;
+      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      proxy_set_header X-Forwarded-Proto $scheme;
+      proxy_read_timeout 3600s;
+  }
+  ```
+* **Fallback davranışı:**
+  * **Server tərəfi:** Hub göndərişi xəta versə belə (`try/catch` + warning loq), bildirişin DB-yə yazılması və əsas biznes əməliyyatı (qiymət yazmaq, elan paylaşmaq və s.) uğurla tamamlanır.
+  * **Portal tərəfi (`wwwroot/portal`):** Login olduqda `@microsoft/signalr` (`8.0.7`) `withAutomaticReconnect()` ilə qoşulur, token yenilənəndə yenidən qoşulur, logout-da dayanır. WebSocket bloklandıqda və ya hub `401`/`404` qaytardıqda konsola yalnız qısa xəbərdarlıq yazılır, sessiya qırılmır və mövcud 60 saniyəlik `/api/v1/notifications/unread-count` HTTP polling-i işləməyə davam edir.
+
+#### Məlum məhdudiyyətlər
+* **JWT yoxlaması yalnız qoşulma zamanı aparılır:** `JwtBearerEvents` (`OnMessageReceived` / `OnTokenValidated`) hub əl sıxması / bağlantısı qurularkən yoxlanır. Açıq qalan WebSocket bağlantısı tokenin vaxtı bitdikdən və ya istifadəçi hesabı deaktiv edildikdən sonra da dərhal kəsilməyə bilər (növbəti yenidən qoşulmada rədd olunur); brauzerdə logout zamanı client tərəfi hub bağlantısını dərhal dayandırır.
+* **Backplane yoxdur (tək nüsxə):** SignalR yalnız prosesdaxili (in-memory) hub konteksti ilə işləyir (Redis və ya SQL/Azure SignalR backplane qoşulmayıb). API bir neçə paralel nüsxə (instance) ilə işlədilərsə, bir nüsxədə yaranan bildiriş başqa nüsxəyə qoşulmuş istifadəçiyə real vaxtda çatmaya bilər.
+* **CDN asılılığı və SRI olmaması:** Portal `@microsoft/signalr@8.0.7` UMD faylını `cdn.jsdelivr.net`-dən SRI (`integrity` atributu) olmadan yükləyir. CDN əlçatmaz olduqda və ya bloklandıqda portal qırılmır və mövcud 60 saniyəlik HTTP polling fallback-i ilə işləməyə davam edir.
 
 ---
 
@@ -263,8 +344,8 @@ Yerli inkişaf və işləyən proseslərlə (`7143`, `5298`, `5089`) port toqqu�
    ```
 
 ### Məlum Məhdudiyyətlər (Docker & CI):
-* Hazırkı yerli Windows maşınında Docker mühərriki (daemon) quraşdırılmadığı üçün Docker komandaları statik konfiqurasiya yoxlanışı və unit/inteqrasiya testləri səviyyəsində təsdiqlənmişdir.
-* `.github/workflows/ci.yml` iş axını GitHub Actions platformasında avtomatik işə düşmək üçün konfiqurasiya edilmişdir, lakin lokalda `dotnet build` və `dotnet test` vasitəsilə simulyasiya edilmişdir.
+* **`docker compose` bu layihənin inkişaf etdirildiyi maşında heç vaxt işə salınmayıb**, çünki orada Docker quraşdırılmayıb. `docker-compose.yml` və Dockerfile-lar yalnız oxunub və bir unit test faylın mövcudluğunu yoxlayır. İlk real `docker compose up` zamanı xəta çıxa bilər (healthcheck, image build, bir sətirlik `JAAS_PRIVATE_KEY`).
+* `.github/workflows/ci.yml` GitHub Actions-da hələ işləməyib. Eyni addımlar (`dotnet build`, `dotnet test`) yalnız lokalda işlədilib.
 
 ---
 
@@ -281,7 +362,7 @@ Yerli inkişaf və işləyən proseslərlə (`7143`, `5298`, `5089`) port toqqu�
    * Quiz sual bankı və fərdi imtahan təyinatı (Assignment) nümayiş etdirilir.
 
 3. **Dəqiqə 2–3: Tələbə Tədris Təcrübəsi və Sokratik AI Köməkçi**
-   * Tələbə `student@pragma.edu.az` ilə daxil olunur.
+   * Tələbə `aytac@pragma.edu.az` ilə daxil olunur.
    * Sinema video pleyer, 90% baxış tərəqqisi, videonun saniyəsinə bağlanan ağıllı qeydlər göstərilir.
    * Google Gemini AI Mentor ilə dərs və kvizlər üzrə Sokratik metodla dialoq nümayiş etdirilir.
 
@@ -302,6 +383,24 @@ Yerli inkişaf və işləyən proseslərlə (`7143`, `5298`, `5089`) port toqqu�
 
 ## 📌 Məlum Məhdudiyyətlər və Texniki Qeydlər
 
+### Təhvil anında açıq qalan məhdudiyyətlər
+Bunlar düzəldilməyib və ya yoxlanmayıb. Hər birinin yanında səbəbi və ya müvəqqəti yolu yazılıb.
+
+| Məhdudiyyət | İzah / workaround |
+| :--- | :--- |
+| Docker yoxlanmayıb | `docker compose` heç vaxt işə salınmayıb (yuxarıdakı *Docker & CI* bölməsinə baxın). Etibarlı yol: Windows-da `dotnet run`. |
+| Quraşdırma yalnız Windows üçündür | `scripts/setup-dev.ps1` PowerShell, baza isə SQL Server LocalDB tələb edir, `dotnet-ef` də lazımdır. macOS/Linux üçün yeganə yol Docker-dir, o da yoxlanmayıb. Workaround: istənilən SQL Server-ə `ConnectionStrings__DefaultConnection` verib `dotnet user-secrets` açarlarını əl ilə yazmaq. |
+| UI CDN-dən yüklənir | Tailwind (`cdn.tailwindcss.com/3.4.17`), Alpine.js (`3.17.5`), Google Fonts və Admin üçün Bootstrap/Font Awesome internetdən gəlir. İnternetsiz mühitdə portal stilsiz və işləməz açılır. Müdafiədən əvvəl internet bağlantısını yoxlayın. |
+| Backend xəta mətnləri yalnız AZ dilindədir | API `detail` mətnləri dilə görə dəyişmir. Portal tanıdığı kodları (`PROBLEM_CODE_KEYS`) tərcümə edir, qalanlarında EN/RU istifadəçi AZ mətn görür. Validasiya (model binding) mesajları AZ dilindədir. |
+| `/api` və `/api/v1` qarışığı | `auth`, `account`, `announcements` və `notifications` `/api/v1/...` ünvanındadır, qalan controller-lər yalnız `/api/...` ünvanındadır. Frontend hər ünvanı düzgün çağırır, amma vahid versiyalama qaydası tam tətbiq olunmayıb. |
+| Admin token yeniləmir | Admin MVC cookie-si şifrə ilə girişdəki JWT ilə eyni ömürdədir (120 dəq). Bu müddətdən sonra ilk API çağırışı login səhifəsinə yönləndirir, doldurulmuş forma itə bilər. Workaround: uzun iş əvvəli yenidən daxil olmaq. |
+| docker-compose `Development` mühitindədir | Demo üçün qəsdəndir: Scalar açıqdır, `AllowDemoUpgrade` işləyir, SMTP verilməyibsə e-poçt mətni (təsdiq linki, OTP kodu) konteyner loguna yazılır. Production üçün `ASPNETCORE_ENVIRONMENT=Production` və real SMTP lazımdır. |
+| Docker-də Google və SMTP | `GOOGLE_CLIENT_ID` və `SMTP_*` dəyişənləri `.env.example`-dədir, defolt boşdur. Boş qalsa Google düyməsi işləmir, şifrəsiz giriş kodu yalnız logda görünür. |
+| Audit jurnalında IP yazılmır | `AuditLog.IpAddress` sahəsi var, amma servislər IP ötürmür, ona görə Admin audit siyahısında IP boşdur. |
+| Quiz-siz dərsdə konsolda 404 | Player hər dərs üçün `GET /api/lessons/{id}/quiz` çağırır. Quiz yoxdursa API 404 qaytarır və brauzer konsolunda görünür. UI-a təsiri yoxdur. |
+| JaaS açarları olmadan canlı dərs | Açıq `meet.jit.si` otağı yeni tabda açılır, səhifəyə daxil edilmir, moderator rolu JWT ilə verilmir. Ətraflı: *JaaS (8x8) konfiqurasiyası → JaaS açarı olmadıqda*. |
+| Canlı səs/görüntü | İki cihazla real zəng heç vaxt sınanmayıb. Yalnız token, embed yüklənməsi və heartbeat yoxlanıb. |
+
 * **Portlar və Xidmətlər (launchSettings.json ilə uyğun):**
   * **Pragma.API:** `https://localhost:7143` (HTTP: `http://localhost:5298`)
   * **Tələbə & Müəllim Portalı (SPA):** `https://localhost:7143/portal/index.html` (HTTP: `http://localhost:5298/portal/index.html`)
@@ -321,7 +420,7 @@ Yerli inkişaf və işləyən proseslərlə (`7143`, `5298`, `5089`) port toqqu�
 * **Süni İntellekt (AI Mentoru) və Rate Limiting:**
   * Provider seçimi (`Gemini`, `Local7B`, `Fallback`). Gemini açarı və ya Local7B əlçatmaz olduqda və ya `Provider = "Fallback"` olduqda akademik fallback cavabı qaytarır, çökmür, 15 saniyəlik timeout tətbiq olunur.
   * Prompt injection qorunması: istifadəçi sualı sistem təlimatından təcrid edilir və sistem qaydaları dəyişdirilə bilməz.
-  * AI endpoint-i (`/api/ai/ask`) autentifikasiya tələb edir və dəqiqədə maksimum 15 sorğu rate limit (IMemoryCache) ilə qorunur.
+  * AI endpoint-i (`/api/ai/ask`) autentifikasiya tələb edir və dəqiqədə maksimum 15 sorğu rate limit (controller daxilində IMemoryCache) ilə qorunur. Program.cs-dəki `ai` siyasəti (30/dəq) hazırda heç bir endpoint-ə tətbiq olunmur.
 
 * **Konfiqurasiya Açarları (Yalnız adlar, sirlər heç vaxt repozitoriyada saxlanılmır):**
   * `Subscription:AllowDemoUpgrade`
@@ -361,7 +460,7 @@ Production mühitində e-poçt təsdiq linklərinin (o cümlədən e-poçt dəyi
 * **Demo Pro upgrade qapalıdır:** `Subscription:AllowDemoUpgrade` Production-da `false`-dur (tələbə özü Pro aktivləşdirə bilməz; Pro abunəliyi Admin MVC paneldə **İstifadəçilər > Pro Ver** ilə təyin olunur).
 * **Scalar / OpenAPI qapalıdır:** `/scalar` və `/openapi/v1.json` `404 Not Found` qaytarır.
 * **Exception gizliliyi:** Gözlənilməz xətalar RFC 7807 `ProblemDetails` (`traceId`) qaytarır; stack trace gizlədilir.
-* **HTTPS, HSTS və Reverse Proxy:** `ForwardedHeaders:Enabled=true` (`appsettings.Production.json`), `UseHsts()` və `UseHttpsRedirection()` aktivdir.
+* **HTTPS, HSTS və Reverse Proxy:** `ForwardedHeaders:Enabled=true` (`appsettings.Production.json`), `UseHsts()` və `UseHttpsRedirection()` aktivdir. Proxy-nin IP/şəbəkəsini `ForwardedHeaders__KnownProxies__0` və ya `ForwardedHeaders__KnownNetworks__0` ilə mütləq yazın (bax: «Rate limit qaydaları»).
 * **Sağlamlıq yoxlanışı:** API `/health` (DB yoxlaması ilə) və Admin `/health` `200 OK` qaytarır.
 
 ### 1. Məcburi Mühit Dəyişənləri (`Environment Variables`)
@@ -440,14 +539,14 @@ Müdafiə zamanı münsiflər heyətinə layihənin bütün güclü tərəfləri
 | **SuperAdmin** | `admin@pragma.edu.az` | `setup-dev.ps1` ilə təyin etdiyiniz Admin parol | İnzibatçı idarə paneli, istifadəçi və rol təyini, sistem auditi, bal düzəlişi |
 | **Müəllim** | `teacher@pragma.edu.az` | `setup-dev.ps1` ilə təyin etdiyiniz Default parol | Kohort jurnalı, davamiyyət qeydi, canlı dərslərin planlaşdırılması |
 | **Təlimçi** | `instructor@pragma.edu.az` | `setup-dev.ps1` ilə təyin etdiyiniz Default parol | Kurs və tədris modullarının, video dərslərin və kvizlərin idarəsi |
-| **Tələbə 1 (Pro)** | `student@pragma.edu.az` | `setup-dev.ps1` ilə təyin etdiyiniz Default parol | Pro kurslar, Sokratik AI köməkçi, Diplom sertifikatı sahibi (Əsmər) |
+| **Tələbə 1 (Pro)** | `aytac@pragma.edu.az` | `setup-dev.ps1` ilə təyin etdiyiniz Default parol | Pro kurslar, Sokratik AI köməkçi, Diplom sertifikatı sahibi (Aytac) |
 | **Tələbə 2** | `leyla@pragma.edu.az` | `setup-dev.ps1` ilə təyin etdiyiniz Default parol | Standart tələbə, Dərsdə iştirak sertifikatı (Leyla) |
 | **Tələbə 3** | `ali@pragma.edu.az` | `setup-dev.ps1` ilə təyin etdiyiniz Default parol | Davamiyyət limiti aşılmış tələbə (Dropped statusu nümayişi üçün) |
 | **Canlı dərs müəllimi** | `live.teacher@pragma.edu.az` | `setup-dev.ps1` ilə təyin etdiyiniz Default parol (`Seed:DefaultPassword`) | «LIVE-DEMO» qrupunda indi + 10 dəqiqəyə planlanmış canlı dərsi başladır, davamiyyət yazır |
-| **Canlı dərs tələbəsi** | `live.student@pragma.edu.az` | `setup-dev.ps1` ilə təyin etdiyiniz Default parol (`Seed:DefaultPassword`) | Qrup səhifəsindən canlı dərsə qoşulur |
+| **Canlı dərs tələbəsi** | `xanimana@pragma.edu.az` | `setup-dev.ps1` ilə təyin etdiyiniz Default parol (`Seed:DefaultPassword`) | Qrup səhifəsindən canlı dərsə qoşulur |
 
 > [!TIP]
-> **Canlı dərsin yoxlanışı:** (1) `live.teacher@pragma.edu.az` ilə daxil olun, «LIVE-DEMO: Canlı dərs yoxlaması» qrupunda planlanmış dərsi başladın. (2) Başqa brauzerdə `live.student@pragma.edu.az` ilə daxil olub qrup səhifəsindən dərsə qoşulun. (3) Müəllim davamiyyəti yazır. Dərs vaxtı hər seed işə düşəndə (tətbiq yenidən başladılanda) *indi + 10 dəqiqə* olaraq yenilənir, dublikat yaranmır.
+> **Canlı dərsin yoxlanışı:** (1) `live.teacher@pragma.edu.az` ilə daxil olun, «LIVE-DEMO: Canlı dərs yoxlaması» qrupunda planlanmış dərsi başladın. (2) Başqa brauzerdə `xanimana@pragma.edu.az` ilə daxil olub qrup səhifəsindən dərsə qoşulun. (3) Müəllim davamiyyəti yazır. Dərs vaxtı hər seed işə düşəndə (tətbiq yenidən başladılanda) *indi + 10 dəqiqə* olaraq yenilənir, dublikat yaranmır.
 
 ### 2. Canlı Nümayiş Addımları (Münsiflər Heyəti Üçün)
 

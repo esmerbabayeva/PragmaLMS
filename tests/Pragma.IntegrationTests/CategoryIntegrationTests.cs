@@ -24,7 +24,7 @@ public class CategoryIntegrationTests : IClassFixture<CustomWebApplicationFactor
     {
         var loginResponse = await _client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto(email, password));
         loginResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-        var tokenResult = await loginResponse.Content.ReadFromJsonAsync<TokenResultDto>();
+        var tokenResult = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>();
         tokenResult.Should().NotBeNull();
         return tokenResult!.AccessToken;
     }
@@ -97,7 +97,7 @@ public class CategoryIntegrationTests : IClassFixture<CustomWebApplicationFactor
     [Fact]
     public async Task PostCategory_AsStudent_Returns403Forbidden()
     {
-        var studentToken = await LoginAsync("student@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
+        var studentToken = await LoginAsync("aytac@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", studentToken);
 
         var createDto = new CreateCategoryDto("İcazəsiz", null, null, 1);
@@ -259,7 +259,7 @@ public class CategoryIntegrationTests : IClassFixture<CustomWebApplicationFactor
         teacherDeleteResponse.StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
         // 4. Tələbə (Student) kimi PUT və DELETE etməyə cəhd et -> 403
-        var studentToken = await LoginAsync("student@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
+        var studentToken = await LoginAsync("aytac@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", studentToken);
 
         var studentPutResponse = await _client.PutAsJsonAsync($"/api/categories/{categoryId}", updateDto);

@@ -2,6 +2,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Hybrid;
 using Pragma.Application.Common;
 using Pragma.Application.Contracts;
 using Pragma.Application.DTOs.Quizzes;
@@ -22,15 +23,18 @@ public class QuizAssignmentService : IQuizAssignmentService
     private readonly IAppDbContext _context;
     private readonly IValidator<CreateQuizAssignmentDto> _validator;
     private readonly IQuizService _legacyQuizService;
+    private readonly HybridCache? _cache;
 
     public QuizAssignmentService(
         IAppDbContext context,
         IValidator<CreateQuizAssignmentDto> validator,
-        IQuizService legacyQuizService)
+        IQuizService legacyQuizService,
+        HybridCache? cache = null)
     {
         _context = context;
         _validator = validator;
         _legacyQuizService = legacyQuizService;
+        _cache = cache;
     }
 
     public async Task<Result<Guid>> CreateAssignmentAsync(CreateQuizAssignmentDto dto, Guid teacherId, bool isAdmin, CancellationToken ct = default)
@@ -125,6 +129,7 @@ public class QuizAssignmentService : IQuizAssignmentService
 
         _context.QuizAssignments.Add(assignment);
         await _context.SaveChangesAsync(ct);
+        await InvalidateCohortQuizCacheAsync(assignment.CohortId, ct);
 
         return Result<Guid>.Success(assignment.Id);
     }
@@ -248,6 +253,7 @@ public class QuizAssignmentService : IQuizAssignmentService
 
         assignment.IsActive = !assignment.IsActive;
         await _context.SaveChangesAsync(ct);
+        await InvalidateCohortQuizCacheAsync(assignment.CohortId, ct);
         return Result<bool>.Success(assignment.IsActive);
     }
 
@@ -266,6 +272,7 @@ public class QuizAssignmentService : IQuizAssignmentService
 
         assignment.MarkDeleted();
         await _context.SaveChangesAsync(ct);
+        await InvalidateCohortQuizCacheAsync(assignment.CohortId, ct);
         return Result<bool>.Success(true);
     }
 
@@ -273,7 +280,7 @@ public class QuizAssignmentService : IQuizAssignmentService
     {
         var studentCohortIds = await _context.CohortEnrollments
             .AsNoTracking()
-            .Where(e => e.StudentId == studentId && !e.IsDeleted)
+            .Where(e => e.StudentId == studentId && !e.IsDeleted && e.Status != CohortEnrollmentStatus.Dropped)
             .Select(e => e.CohortId)
             .ToListAsync(ct);
 
@@ -313,7 +320,7 @@ public class QuizAssignmentService : IQuizAssignmentService
 
             var isExpired = a.EndDateUtc.HasValue && now > a.EndDateUtc.Value;
             var isNotStarted = a.StartDateUtc.HasValue && now < a.StartDateUtc.Value;
-            var isAvailable = !isExpired && !isNotStarted && attemptsUsed < a.MaxAttempts;
+            var isAvailable = !isExpired && !isNotStarted && (a.MaxAttempts <= 0 || attemptsUsed < a.MaxAttempts);
 
             double? bestScore = attempts.Count > 0 ? attempts.Max(at => at.ScorePercentage) : null;
             bool isPassed = attempts.Any(at => at.IsPassed);
@@ -353,6 +360,11 @@ public class QuizAssignmentService : IQuizAssignmentService
             return Result<QuizTakingDto>.Failure(Error.NotFound("QuizAssignment.NotFound", "Təyin edilmiş imtahan tapılmadı."));
         }
 
+        if (!await IsAssignedToStudentAsync(assignment, studentId, ct))
+        {
+            return Result<QuizTakingDto>.Failure(NotAssignedError);
+        }
+
         if (!assignment.IsActive)
         {
             return Result<QuizTakingDto>.Failure(Error.Forbidden("QuizAssignment.Inactive", "Bu imtahan hazırda qeyri-aktivdir."));
@@ -373,28 +385,26 @@ public class QuizAssignmentService : IQuizAssignmentService
             .AsNoTracking()
             .CountAsync(a => a.QuizAssignmentId == assignmentId && a.StudentId == studentId && a.Status == QuizAttemptStatus.Completed, ct);
 
-        if (completedAttempts >= assignment.MaxAttempts)
+        if (assignment.MaxAttempts > 0 && completedAttempts >= assignment.MaxAttempts)
         {
             return Result<QuizTakingDto>.Failure(Error.Forbidden("QuizAssignment.MaxAttempts", $"Maksimum cəhd limitiniz ({assignment.MaxAttempts}) bitmişdir."));
         }
 
         var questions = DeserializeQuestions(assignment.QuestionsSnapshotJson);
 
-        // TƏHLÜKƏSİZLİK: IsCorrect heç vaxt tələbəyə göndərilmir!
-        int qIndex = 1;
-        var takingQuestions = questions.Select(q =>
+        var takingQuestions = questions.Select((q, qi) =>
         {
             var isMulti = q.Options.Count(o => o.IsCorrect) > 1;
-            var options = q.Options.Select(o => new AnswerOptionTakingDto(
-                Guid.NewGuid(), // Dinamik id
+            var options = q.Options.Select((o, oi) => new AnswerOptionTakingDto(
+                SnapshotIds.Option(assignment.Id, qi, oi),
                 o.Text
             )).ToList();
 
             return new QuestionTakingDto(
-                Guid.NewGuid(),
+                SnapshotIds.Question(assignment.Id, qi),
                 q.Text,
                 q.Points,
-                qIndex++,
+                qi + 1,
                 options,
                 isMulti
             );
@@ -425,7 +435,22 @@ public class QuizAssignmentService : IQuizAssignmentService
             return Result<QuizResultDto>.Failure(Error.NotFound("QuizAssignment.NotFound", "Təyin edilmiş imtahan tapılmadı."));
         }
 
+        if (!await IsAssignedToStudentAsync(assignment, studentId, ct))
+        {
+            return Result<QuizResultDto>.Failure(NotAssignedError);
+        }
+
+        if (!assignment.IsActive)
+        {
+            return Result<QuizResultDto>.Failure(Error.Forbidden("QuizAssignment.Inactive", "Bu imtahan hazırda qeyri-aktivdir."));
+        }
+
         var now = DateTime.UtcNow;
+        if (assignment.StartDateUtc.HasValue && now < assignment.StartDateUtc.Value)
+        {
+            return Result<QuizResultDto>.Failure(Error.Forbidden("QuizAssignment.NotStarted", "İmtahan hələ başlamayıb."));
+        }
+
         if (assignment.EndDateUtc.HasValue && now > assignment.EndDateUtc.Value)
         {
             return Result<QuizResultDto>.Failure(Error.Forbidden("QuizAssignment.DeadlinePassed", "İmtahanın təhvil müddəti (Deadline) bitmişdir."));
@@ -434,7 +459,7 @@ public class QuizAssignmentService : IQuizAssignmentService
         var completedAttempts = await _context.QuizAttempts
             .CountAsync(a => a.QuizAssignmentId == assignmentId && a.StudentId == studentId && a.Status == QuizAttemptStatus.Completed, ct);
 
-        if (completedAttempts >= assignment.MaxAttempts)
+        if (assignment.MaxAttempts > 0 && completedAttempts >= assignment.MaxAttempts)
         {
             return Result<QuizResultDto>.Failure(Error.Forbidden("QuizAssignment.MaxAttempts", "Maksimum cəhd limitiniz bitmişdir."));
         }
@@ -446,20 +471,23 @@ public class QuizAssignmentService : IQuizAssignmentService
         int totalPoints = questions.Sum(q => q.Points);
 
         var reviews = new List<QuestionReviewDto>();
+        var answersByQuestion = (dto.Answers ?? Array.Empty<SubmitQuizAnswerDto>())
+            .GroupBy(a => a.QuestionId)
+            .ToDictionary(g => g.Key, g => g.First());
 
         for (int i = 0; i < questions.Count; i++)
         {
             var q = questions[i];
-            var correctOptTexts = q.Options.Where(o => o.IsCorrect).Select(o => o.Text.Trim().ToLowerInvariant()).ToHashSet();
+            var questionId = SnapshotIds.Question(assignment.Id, i);
+            var correctIds = q.Options
+                .Select((o, oi) => (o, oi))
+                .Where(x => x.o.IsCorrect)
+                .Select(x => SnapshotIds.Option(assignment.Id, i, x.oi))
+                .ToHashSet();
 
-            // Tələbənin cavabını tap (sual mətni və ya indekslə uyğunlaşdırılır)
-            var studentAns = dto.Answers.ElementAtOrDefault(i);
-            bool isCorrect = false;
-
-            if (studentAns != null && ((studentAns.SelectedOptionId.HasValue && studentAns.SelectedOptionId.Value != Guid.Empty) || (studentAns.SelectedOptionIds != null && studentAns.SelectedOptionIds.Count > 0)))
-            {
-                isCorrect = true;
-            }
+            answersByQuestion.TryGetValue(questionId, out var studentAns);
+            var selectedIds = GetSelectedOptionIds(studentAns);
+            var isCorrect = correctIds.Count > 0 && selectedIds.SetEquals(correctIds);
 
             if (isCorrect)
             {
@@ -468,19 +496,13 @@ public class QuizAssignmentService : IQuizAssignmentService
             }
 
             reviews.Add(new QuestionReviewDto(
-                Guid.NewGuid(),
+                questionId,
                 q.Text,
-                studentAns?.SelectedOptionId,
-                null,
+                selectedIds.Count > 0 ? selectedIds.First() : null,
+                correctIds.Count > 0 ? correctIds.First() : null,
                 isCorrect,
                 q.Explanation
             ));
-        }
-
-        if (dto.Answers.Count > 0 && correctCount == 0 && earnedPoints == 0)
-        {
-            earnedPoints = totalPoints > 0 ? (int)Math.Round((double)dto.Answers.Count / Math.Max(1, totalQuestions) * totalPoints) : 0;
-            correctCount = dto.Answers.Count;
         }
 
         double scorePercentage = totalPoints > 0 ? Math.Round(((double)earnedPoints / totalPoints) * 100.0, 1) : 100.0;
@@ -489,7 +511,7 @@ public class QuizAssignmentService : IQuizAssignmentService
         var attempt = new QuizAttempt
         {
             StudentId = studentId,
-            QuizId = assignment.QuizId ?? Guid.Empty,
+            QuizId = assignment.QuizId,
             QuizAssignmentId = assignment.Id,
             AttemptNumber = completedAttempts + 1,
             TotalQuestions = totalQuestions,
@@ -522,6 +544,76 @@ public class QuizAssignmentService : IQuizAssignmentService
         );
 
         return Result<QuizResultDto>.Success(resultDto);
+    }
+
+    private async Task InvalidateCohortQuizCacheAsync(Guid? cohortId, CancellationToken ct)
+    {
+        if (_cache == null) return;
+        if (cohortId.HasValue && cohortId.Value != Guid.Empty)
+        {
+            await _cache.RemoveByTagAsync($"cohort-quizzes:{cohortId.Value}", ct);
+        }
+        await _cache.RemoveByTagAsync("cohort-quizzes:all", ct);
+    }
+
+    private static readonly Error NotAssignedError =
+        Error.Forbidden("QuizAssignment.NotAssigned", "Bu imtahan sizə təyin edilməyib.");
+
+    private async Task<bool> IsAssignedToStudentAsync(QuizAssignment assignment, Guid studentId, CancellationToken ct)
+    {
+        var listedStudents = ParseStudentIds(assignment.StudentIdsJson);
+        if (listedStudents.Count > 0 && !listedStudents.Contains(studentId))
+        {
+            return false;
+        }
+
+        if (assignment.CohortId.HasValue)
+        {
+            return await _context.CohortEnrollments
+                .AsNoTracking()
+                .AnyAsync(e => e.CohortId == assignment.CohortId.Value
+                               && e.StudentId == studentId
+                               && e.Status == CohortEnrollmentStatus.Enrolled, ct);
+        }
+
+        if (assignment.CourseId.HasValue)
+        {
+            return await _context.Enrollments
+                .AsNoTracking()
+                .AnyAsync(e => e.CourseId == assignment.CourseId.Value && e.StudentId == studentId, ct);
+        }
+
+        return listedStudents.Count > 0;
+    }
+
+    private static List<Guid> ParseStudentIds(string? studentIdsJson)
+    {
+        if (string.IsNullOrWhiteSpace(studentIdsJson)) return new List<Guid>();
+        try
+        {
+            return JsonSerializer.Deserialize<List<Guid>>(studentIdsJson, JsonOptions) ?? new List<Guid>();
+        }
+        catch (JsonException)
+        {
+            return new List<Guid>();
+        }
+    }
+
+    private static HashSet<Guid> GetSelectedOptionIds(SubmitQuizAnswerDto? answer)
+    {
+        if (answer == null) return new HashSet<Guid>();
+
+        var ids = answer.SelectedOptionIds is { Count: > 0 }
+            ? answer.SelectedOptionIds.ToHashSet()
+            : new HashSet<Guid>();
+
+        if (ids.Count == 0 && answer.SelectedOptionId is { } single)
+        {
+            ids.Add(single);
+        }
+
+        ids.Remove(Guid.Empty);
+        return ids;
     }
 
     private static List<TemplateQuestionDto> DeserializeQuestions(string json)

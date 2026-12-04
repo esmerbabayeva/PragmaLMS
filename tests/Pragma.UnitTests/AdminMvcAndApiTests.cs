@@ -24,6 +24,14 @@ namespace Pragma.UnitTests;
 
 public class AdminMvcAndApiTests
 {
+    private static string FindRepoRoot()
+    {
+        var current = new DirectoryInfo(AppContext.BaseDirectory);
+        while (current != null && !File.Exists(Path.Combine(current.FullName, "PragmaLMS.slnx")))
+            current = current.Parent;
+        return current?.FullName ?? throw new InvalidOperationException("Repository root (PragmaLMS.slnx) not found.");
+    }
+
     [Fact]
     public async Task AdminCohorts_CreateWithInvalidWeightSum_ReturnsModelError()
     {
@@ -59,7 +67,7 @@ public class AdminMvcAndApiTests
         var apiClientMock = new Mock<IPragmaApiClient>();
         var newCohortId = Guid.NewGuid();
         apiClientMock.Setup(a => a.CreateCohortAsync(It.IsAny<CreateCohortDto>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(newCohortId);
+            .ReturnsAsync((newCohortId, (string?)null));
 
         var controller = new CohortsController(apiClientMock.Object);
         controller.TempData = new Microsoft.AspNetCore.Mvc.ViewFeatures.TempDataDictionary(
@@ -91,7 +99,7 @@ public class AdminMvcAndApiTests
     {
         var apiClientMock = new Mock<IPragmaApiClient>();
         apiClientMock.Setup(a => a.RevokeCertificateAsync("PRAGMA-2026-TEST", "Akademik pozuntu", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(true);
+            .ReturnsAsync((true, (string?)null));
 
         var controller = new CertificatesController(apiClientMock.Object);
         controller.TempData = new Microsoft.AspNetCore.Mvc.ViewFeatures.TempDataDictionary(
@@ -334,7 +342,7 @@ public class AdminMvcAndApiTests
     [Fact]
     public void AdminForms_ValidationSummary_ShowsAllErrorsIncludingHiddenFields()
     {
-        var repoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
+        var repoRoot = FindRepoRoot();
         var views = new[]
         {
             Path.Combine(repoRoot, "src", "Pragma.Admin", "Views", "Courses", "Edit.cshtml"),

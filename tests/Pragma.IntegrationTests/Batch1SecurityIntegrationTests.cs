@@ -53,7 +53,7 @@ public class Batch1SecurityIntegrationTests : IClassFixture<CustomWebApplication
     [Fact]
     public async Task F07_FinalizeCohortGrades_StudentIsForbidden403()
     {
-        var studentToken = await LoginAsync("student@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
+        var studentToken = await LoginAsync("aytac@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<IAppDbContext>();

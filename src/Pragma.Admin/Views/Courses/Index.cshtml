@@ -10,16 +10,16 @@
         <p class="text-muted small mb-0">Platformadakı bütün kursların dərci, statusu və qiymətləndirmə jurnalları.</p>
     </div>
 
-    <div class="d-flex align-items-center gap-2">
+    <div class="d-flex flex-wrap align-items-center gap-2 w-100 w-sm-auto">
         <!-- Axtarış Qutusu -->
-        <form method="get" class="d-flex gap-2">
-            <input type="text" name="search" value="@ViewData["Search"]" placeholder="Kurs adı ilə axtar..." class="form-control form-control-sm rounded-pill px-3" style="width: 220px;" />
+        <form method="get" class="d-flex gap-2 flex-grow-1">
+            <input type="text" name="search" value="@ViewData["Search"]" placeholder="Kurs adı ilə axtar..." class="form-control form-control-sm rounded-pill px-3" style="min-width: 0; max-width: 260px;" />
             <button type="submit" class="btn btn-outline-primary btn-sm rounded-pill px-3">
                 <i class="fa-solid fa-magnifying-glass"></i>
             </button>
         </form>
 
-        <button type="button" class="btn btn-primary btn-sm rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#createCourseModal">
+        <button type="button" class="btn btn-primary btn-sm rounded-pill px-3 text-nowrap" data-bs-toggle="modal" data-bs-target="#createCourseModal">
             <i class="fa-solid fa-plus me-1"></i> Yeni Kurs
         </button>
     </div>
@@ -40,12 +40,12 @@
                 <thead class="table-light text-secondary small">
                     <tr>
                         <th style="width: 44px;">#</th>
-                        <th style="min-width: 240px;">Kurs Başlığı</th>
-                        <th class="text-nowrap" style="min-width: 170px;">Kateqoriya</th>
-                        <th class="text-nowrap" style="min-width: 130px;">Təlimçi</th>
-                        <th class="text-nowrap" style="min-width: 150px;">Dərslər / Müddət</th>
-                        <th class="text-nowrap" style="min-width: 130px;">Status</th>
-                        <th class="text-end text-nowrap" style="min-width: 185px;">Əməliyyatlar</th>
+                        <th>Kurs Başlığı</th>
+                        <th class="d-none d-xl-table-cell">Kateqoriya</th>
+                        <th>Təlimçi</th>
+                        <th>Dərslər</th>
+                        <th>Status</th>
+                        <th class="text-end">Əməliyyatlar</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -54,19 +54,19 @@
                     {
                         <tr>
                             <td class="text-muted small">@index</td>
-                            <td>
+                            <td class="cell-wrap">
                                 <div class="fw-bold text-dark">@c.Title</div>
                                 <small class="text-muted font-monospace" style="font-size: 11px;">/@c.Slug</small>
                             </td>
-                            <td class="text-nowrap">
+                            <td class="text-nowrap d-none d-xl-table-cell">
                                 <span class="badge bg-light text-dark border px-2 py-1 text-nowrap">@c.CategoryName</span>
                             </td>
                             <td class="text-nowrap">
                                 <span class="small">@c.InstructorName</span>
                             </td>
-                            <td class="small text-muted text-nowrap">
+                            <td class="small text-muted text-nowrap lh-lg">
                                 <span><i class="fa-regular fa-file-video me-1"></i> @c.TotalLessons dərs</span>
-                                <span class="mx-1">•</span>
+                                <br />
                                 <span><i class="fa-regular fa-clock me-1"></i> @c.TotalDurationMinutes dəq</span>
                             </td>
                             <td class="text-nowrap">

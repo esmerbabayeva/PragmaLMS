@@ -21,13 +21,13 @@ public class GoogleAuthService : IGoogleAuthService
     {
         try
         {
-            var clientId = _configuration["Google:ClientId"];
-
-            var settings = new GoogleJsonWebSignature.ValidationSettings();
-            if (!string.IsNullOrWhiteSpace(clientId))
+            var clientId = GoogleClientId.Get(_configuration);
+            if (clientId is null)
             {
-                settings.Audience = new[] { clientId };
+                return Result<GoogleUserInfo>.Failure(Error.Unauthorized("Auth.GoogleNotConfigured", "Google ilə giriş konfiqurasiya edilməyib."));
             }
+
+            var settings = new GoogleJsonWebSignature.ValidationSettings { Audience = new[] { clientId } };
 
             var payload = await GoogleJsonWebSignature.ValidateAsync(idToken, settings);
             if (payload == null)

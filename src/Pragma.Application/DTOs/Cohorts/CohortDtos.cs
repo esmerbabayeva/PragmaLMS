@@ -145,7 +145,10 @@ public record CohortStudentDto(
     decimal? OfficialFinalScore,
     bool IsProvisional,
     bool HasAbsenceWarning,
-    int EffectiveAbsences
+    int EffectiveAbsences,
+    Guid EnrollmentId,
+    decimal? MiniProjectGrade,
+    decimal? FinalGrade
 );
 
 public record FinishCohortResultDto(

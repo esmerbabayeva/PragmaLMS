@@ -350,6 +350,7 @@ public class AccountService : IAccountService
         string? newRefreshToken = null;
         int? expiresInMinutes = null;
         DateTime? expiresUtc = null;
+        DateTime? refreshTokenExpiresUtc = null;
 
         var effectiveRefreshToken = !string.IsNullOrWhiteSpace(currentRefreshToken)
             ? currentRefreshToken
@@ -365,6 +366,7 @@ public class AccountService : IAccountService
                 newRefreshToken = rotateResult.Value.RefreshToken;
                 expiresInMinutes = rotateResult.Value.ExpiresInMinutes;
                 expiresUtc = rotateResult.Value.ExpiresUtc;
+                refreshTokenExpiresUtc = rotateResult.Value.RefreshTokenExpiresUtc;
             }
             else
             {
@@ -382,7 +384,8 @@ public class AccountService : IAccountService
             AccessToken: newAccessToken,
             RefreshToken: newRefreshToken,
             ExpiresInMinutes: expiresInMinutes,
-            ExpiresUtc: expiresUtc));
+            ExpiresUtc: expiresUtc,
+            RefreshTokenExpiresUtc: refreshTokenExpiresUtc));
     }
 
     public async Task<Result<ChangePasswordResultDto>> SetInitialPasswordAsync(
@@ -450,7 +453,8 @@ public class AccountService : IAccountService
             AccessToken: issuedTokens?.AccessToken,
             RefreshToken: issuedTokens?.RefreshToken,
             ExpiresInMinutes: issuedTokens?.ExpiresInMinutes,
-            ExpiresUtc: issuedTokens?.ExpiresUtc));
+            ExpiresUtc: issuedTokens?.ExpiresUtc,
+            RefreshTokenExpiresUtc: issuedTokens?.RefreshTokenExpiresUtc));
     }
 
     public async Task<Result<AccountPreferencesDto>> GetPreferencesAsync(
@@ -567,6 +571,7 @@ public class AccountService : IAccountService
         string? newRefreshToken = null;
         int? expiresInMinutes = null;
         DateTime? expiresUtc = null;
+        DateTime? refreshTokenExpiresUtc = null;
 
         if (!string.IsNullOrWhiteSpace(currentRefreshToken))
         {
@@ -578,6 +583,7 @@ public class AccountService : IAccountService
                 newRefreshToken = rotateResult.Value.RefreshToken;
                 expiresInMinutes = rotateResult.Value.ExpiresInMinutes;
                 expiresUtc = rotateResult.Value.ExpiresUtc;
+                refreshTokenExpiresUtc = rotateResult.Value.RefreshTokenExpiresUtc;
             }
             else
             {
@@ -588,6 +594,7 @@ public class AccountService : IAccountService
                 newRefreshToken = generated.RefreshToken;
                 expiresInMinutes = generated.ExpiresInMinutes;
                 expiresUtc = generated.ExpiresUtc;
+                refreshTokenExpiresUtc = generated.RefreshTokenExpiresUtc;
             }
         }
         else
@@ -599,6 +606,7 @@ public class AccountService : IAccountService
             newRefreshToken = generated.RefreshToken;
             expiresInMinutes = generated.ExpiresInMinutes;
             expiresUtc = generated.ExpiresUtc;
+            refreshTokenExpiresUtc = generated.RefreshTokenExpiresUtc;
         }
 
         await _auditLogService.LogAsync(userId, user.Email, "LogoutOtherDevices", "ApplicationUser", userId.ToString(), $"Bütün digər cihazlardan çıxış: {user.Email}", cancellationToken: ct);
@@ -607,7 +615,8 @@ public class AccountService : IAccountService
             AccessToken: newAccessToken,
             RefreshToken: newRefreshToken,
             ExpiresInMinutes: expiresInMinutes,
-            ExpiresUtc: expiresUtc));
+            ExpiresUtc: expiresUtc,
+            RefreshTokenExpiresUtc: refreshTokenExpiresUtc));
     }
 
     public async Task<Result<PublicProfileDto>> GetPublicProfileAsync(
@@ -774,6 +783,7 @@ public class AccountService : IAccountService
             IsProfilePublic: user.IsProfilePublic,
             ShowProgressOnProfile: user.ShowProgressOnProfile,
             IsPendingInstructorApproval: user.IsPendingInstructorApproval,
-            HasPassword: hasPassword);
+            HasPassword: hasPassword,
+            AutoRenew: user.IsProActive && user.AutoRenew);
     }
 }

@@ -67,7 +67,7 @@ window.PragmaLessonQa = function () {
                 this.showToast(this.t('qa_err_required'), 'error');
                 return;
             }
-            const position = this.qaForm.attachTime && this.activeLesson.videoUrl ? this.currentVideoSecond() : null;
+            const position = this.qaForm.attachTime && this.activeLesson.videoUrl && this.videoPlayerReady ? this.currentVideoSecond() : null;
             this.qaSubmitting = true;
             try {
                 const res = await this.apiFetch('/api/v1/lessons/' + encodeURIComponent(lessonId) + '/questions', {

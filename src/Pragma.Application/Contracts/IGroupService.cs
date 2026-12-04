@@ -16,5 +16,6 @@ public interface IGroupService
         Guid cohortId,
         Guid currentUserId,
         bool isAdmin,
+        bool isInstructor = false,
         CancellationToken ct = default);
 }

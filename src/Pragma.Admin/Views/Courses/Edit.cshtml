@@ -31,7 +31,6 @@
         @Html.AntiForgeryToken()
         <input type="hidden" asp-for="Id" />
         <input type="hidden" asp-for="Status" />
-        <input type="hidden" asp-for="DeliveryMode" />
         <input type="hidden" asp-for="IsPro" />
         <input type="hidden" asp-for="IsPublishedOrHasActiveCohorts" />
         <input type="hidden" asp-for="EditWarningMessage" />
@@ -43,6 +42,15 @@
                 <label asp-for="Title" class="form-label small fw-semibold">Kurs Başlığı (AZ) *</label>
                 <input asp-for="Title" class="form-control rounded-3" />
                 <span asp-validation-for="Title" class="text-danger small"></span>
+            </div>
+
+            <div class="col-12 col-md-4">
+                <label asp-for="DeliveryMode" class="form-label small fw-semibold">Tədris Modeli *</label>
+                <select asp-for="DeliveryMode" class="form-select rounded-3">
+                    <option value="@DeliveryMode.SelfPaced">Fərdi tempdə (SelfPaced)</option>
+                    <option value="@DeliveryMode.Cohort">Qrup əsaslı (Cohort)</option>
+                </select>
+                <div class="form-text small">Kohort yalnız «Cohort» modelli kursa açıla bilər.</div>
             </div>
 
             <div class="col-12 col-md-4">

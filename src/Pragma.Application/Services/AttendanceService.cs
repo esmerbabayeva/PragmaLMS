@@ -47,6 +47,14 @@ public class AttendanceService : IAttendanceService
             return Result<bool>.Failure(Error.NotFound("Cohort.NotFound", "Kohort tapılmadı."));
         }
 
+        var enrolledStudentIds = cohort.Enrollments.Where(e => !e.IsDeleted).Select(e => e.StudentId).ToHashSet();
+        var unknownStudentIds = dto.Entries.Select(e => e.StudentId).Where(id => !enrolledStudentIds.Contains(id)).Distinct().ToList();
+        if (unknownStudentIds.Count > 0)
+        {
+            return Result<bool>.Failure(Error.Validation("Attendance.StudentNotInCohort",
+                $"Bu tələbələr kohorta qeydiyyatda deyil: {string.Join(", ", unknownStudentIds)}."));
+        }
+
         // 1. Dərs günü yoxlanışı (Date validation: Tarix cədvəldəki dərs günlərinə uyğun olmalıdır)
         var scheduledDays = cohort.Schedules.Where(s => !s.IsDeleted).Select(s => s.DayOfWeek).Distinct().ToList();
         if (scheduledDays.Count > 0 && !scheduledDays.Contains(dto.Date.DayOfWeek))
@@ -59,6 +67,10 @@ public class AttendanceService : IAttendanceService
         var bakuNow = _timeProvider.GetBakuNow();
         var lessonDateTimeBaku = dto.Date.ToDateTime(TimeOnly.MinValue);
         var dateAge = bakuNow.Date - lessonDateTimeBaku.Date;
+        if (dateAge.TotalDays < 0)
+        {
+            return Result<bool>.Failure(Error.Validation("Attendance.FutureDate", "Gələcək tarix üçün davamiyyət yazmaq olmaz."));
+        }
 
         if (!isAdmin)
         {
@@ -82,7 +94,7 @@ public class AttendanceService : IAttendanceService
             {
                 await _auditLog.LogAsync(
                     userId: currentUserId,
-                    userEmail: "Admin",
+                    userEmail: await GetActorEmailAsync(currentUserId, ct),
                     action: "AdminAttendanceOverride",
                     entityName: nameof(Cohort),
                     entityId: cohortId.ToString(),
@@ -173,6 +185,16 @@ public class AttendanceService : IAttendanceService
                     enrollment.DroppedAtUtc = utcNow;
                     enrollment.DroppedReason = $"Qayıb limiti aşıldı ({effectiveAbsences}/{cohort.MaxAbsenceLimit}).";
 
+                    await _auditLog.LogAsync(
+                        userId: currentUserId,
+                        userEmail: await GetActorEmailAsync(currentUserId, ct),
+                        action: "StudentAutoDropped",
+                        entityName: nameof(CohortEnrollment),
+                        entityId: enrollment.Id.ToString(),
+                        details: $"Qayıb sayı ({effectiveAbsences}) limiti ({cohort.MaxAbsenceLimit}) aşdığı üçün tələbə {studentId} avtomatik Dropped oldu.",
+                        cancellationToken: ct
+                    );
+
                     if (_notificationService != null)
                     {
                         await _notificationService.CreateNotificationAsync(new CreateNotificationDto(
@@ -196,7 +218,7 @@ public class AttendanceService : IAttendanceService
 
                     await _auditLog.LogAsync(
                         userId: currentUserId,
-                        userEmail: "Admin",
+                        userEmail: await GetActorEmailAsync(currentUserId, ct),
                         action: "StudentRestoredFromDropped",
                         entityName: nameof(CohortEnrollment),
                         entityId: enrollment.Id.ToString(),
@@ -210,6 +232,9 @@ public class AttendanceService : IAttendanceService
         await _context.SaveChangesAsync(ct);
         return Result<bool>.Success(true);
     }
+
+    private async Task<string?> GetActorEmailAsync(Guid userId, CancellationToken ct) =>
+        (await _userLookup.GetUserByIdAsync(userId, ct))?.Email;
 
     public async Task<Result<IReadOnlyCollection<StudentAttendanceSummary>>> GetCohortAttendanceSummaryAsync(
         Guid cohortId,

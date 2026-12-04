@@ -98,7 +98,7 @@ public class Stage9ScalarDocsAndDefenseIntegrationTests : IClassFixture<CustomWe
     [InlineData("admin@pragma.edu.az", true, UserRoles.Admin)]
     [InlineData("teacher@pragma.edu.az", false, UserRoles.Teacher)]
     [InlineData("instructor@pragma.edu.az", false, UserRoles.Instructor)]
-    [InlineData("student@pragma.edu.az", false, UserRoles.Student)]
+    [InlineData("aytac@pragma.edu.az", false, UserRoles.Student)]
     [InlineData("leyla@pragma.edu.az", false, UserRoles.Student)]
     [InlineData("ali@pragma.edu.az", false, UserRoles.Student)]
     public async Task DemoAccounts_AllSixAccounts_CanLogin_AndHaveExpectedRoles(string email, bool isAdmin, string expectedRole)
@@ -115,9 +115,9 @@ public class Stage9ScalarDocsAndDefenseIntegrationTests : IClassFixture<CustomWe
         authResult.User.Email.Should().Be(email);
         authResult.User.Roles.Should().Contain(expectedRole);
 
-        if (email == "student@pragma.edu.az")
+        if (email == "aytac@pragma.edu.az")
         {
-            authResult.User.IsPro.Should().BeTrue("student@pragma.edu.az Pro statusuna malik olmalıdır.");
+            authResult.User.IsPro.Should().BeTrue("aytac@pragma.edu.az Pro statusuna malik olmalıdır.");
         }
     }
 
@@ -160,9 +160,9 @@ public class Stage9ScalarDocsAndDefenseIntegrationTests : IClassFixture<CustomWe
         gradesResult.Should().NotBeNull();
         var students = gradesResult!;
 
-        // (a) Əsmər (student@pragma.edu.az): Bal >= 70.0 (93.5), Diplom statusu
-        var esmer = students.FirstOrDefault(s => s.StudentEmail == "student@pragma.edu.az");
-        esmer.Should().NotBeNull("Əsmər CS-2026-FINAL kohortunda olmalıdır.");
+        // (a) Aytac (aytac@pragma.edu.az): Bal >= 70.0 (93.5), Diplom statusu
+        var esmer = students.FirstOrDefault(s => s.StudentEmail == "aytac@pragma.edu.az");
+        esmer.Should().NotBeNull("Aytac CS-2026-FINAL kohortunda olmalıdır.");
         esmer!.OfficialScore.Should().BeGreaterThanOrEqualTo(70.0m);
         esmer.OfficialScore.Should().Be(93.5m);
 
@@ -188,7 +188,7 @@ public class Stage9ScalarDocsAndDefenseIntegrationTests : IClassFixture<CustomWe
         var diplomaResult = await diplomaResponse.Content.ReadFromJsonAsync<CertificateVerificationDto>();
         diplomaResult.Should().NotBeNull();
         diplomaResult!.Type.Should().Be(CertificateType.Diploma);
-        diplomaResult.StudentFullName.Should().Be("Əsmər Babayeva");
+        diplomaResult.StudentFullName.Should().Be("Aytac Fətəliyeva");
 
         // 2. İştirak sertifikatı yoxlanışı
         var attendResponse = await _client.GetAsync("/api/certificates/verify/PRAGMA-ATTEND-2026");
@@ -215,7 +215,7 @@ public class Stage9ScalarDocsAndDefenseIntegrationTests : IClassFixture<CustomWe
     public async Task ProductionEnvironment_DoesNotSeedDemoAccounts_LoginFails()
     {
         // P0-3: Production mühitində demo hesabların mövcud OLMAMASI yoxlanılır
-        var loginDto = new LoginRequestDto("student@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
+        var loginDto = new LoginRequestDto("aytac@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
 
         var response = await _prodClient.PostAsJsonAsync("/api/auth/login", loginDto);
 

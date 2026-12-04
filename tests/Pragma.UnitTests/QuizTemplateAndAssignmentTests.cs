@@ -4,7 +4,9 @@ using Pragma.Application.Contracts;
 using Pragma.Application.DTOs.Quizzes;
 using Pragma.Application.Services;
 using Pragma.Application.Validators.Quizzes;
+using Pragma.Application.Common;
 using Pragma.Domain.Entities;
+using Pragma.Domain.Enums;
 using Pragma.Infrastructure.Persistence;
 using Xunit;
 
@@ -233,6 +235,7 @@ public class QuizTemplateAndAssignmentTests
             IsActive = true,
             StartDateUtc = DateTime.UtcNow.AddDays(-10),
             EndDateUtc = DateTime.UtcNow.AddMinutes(-5), // 5 dəqiqə əvvəl bitib!
+            StudentIdsJson = System.Text.Json.JsonSerializer.Serialize(new[] { studentId }),
             QuestionsSnapshotJson = "[{\"text\":\"Sual 1\",\"points\":10,\"orderIndex\":1,\"options\":[{\"text\":\"A\",\"isCorrect\":true},{\"text\":\"B\",\"isCorrect\":false}]}]"
         };
 
@@ -248,14 +251,118 @@ public class QuizTemplateAndAssignmentTests
     }
 
     [Fact]
-    public async Task SubmitAssignment_CalculatesScoreAndPassStatus()
+    public async Task SubmitAssignment_CorrectOption_ScoresFullPoints()
     {
-        // Arrange
         using var context = CreateInMemoryContext();
-        var assignmentValidator = new CreateQuizAssignmentValidator();
-        var legacyQuizMock = new Mock<IQuizService>();
-        var assignmentService = new QuizAssignmentService(context, assignmentValidator, legacyQuizMock.Object);
+        var (service, assignment, studentId) = await ArrangeAssignmentAsync(context);
 
+        var taking = (await service.GetAssignmentForTakingAsync(assignment.Id, studentId)).Value;
+        var question = taking.Questions.Single();
+        var correct = question.Options.First(o => o.Text == "A");
+
+        var result = await service.SubmitAssignmentAsync(assignment.Id, studentId,
+            new SubmitQuizRequestDto(new List<SubmitQuizAnswerDto> { new(question.Id, correct.Id, new List<Guid> { correct.Id }) }));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(100.0, result.Value.ScorePercentage);
+        Assert.Equal(1, result.Value.CorrectAnswers);
+        Assert.True(result.Value.IsPassed);
+
+        var savedAttempt = await context.QuizAttempts.SingleAsync(a => a.QuizAssignmentId == assignment.Id);
+        Assert.Equal(studentId, savedAttempt.StudentId);
+        Assert.Null(savedAttempt.QuizId);
+    }
+
+    [Fact]
+    public async Task SubmitAssignment_WrongOrUnknownOption_ScoresZero()
+    {
+        using var context = CreateInMemoryContext();
+        var (service, assignment, studentId) = await ArrangeAssignmentAsync(context, maxAttempts: 3);
+
+        var taking = (await service.GetAssignmentForTakingAsync(assignment.Id, studentId)).Value;
+        var question = taking.Questions.Single();
+        var wrong = question.Options.First(o => o.Text == "B");
+
+        var wrongResult = await service.SubmitAssignmentAsync(assignment.Id, studentId,
+            new SubmitQuizRequestDto(new List<SubmitQuizAnswerDto> { new(question.Id, wrong.Id) }));
+        var randomResult = await service.SubmitAssignmentAsync(assignment.Id, studentId,
+            new SubmitQuizRequestDto(new List<SubmitQuizAnswerDto> { new(Guid.NewGuid(), Guid.NewGuid()) }));
+
+        Assert.Equal(0.0, wrongResult.Value.ScorePercentage);
+        Assert.False(wrongResult.Value.IsPassed);
+        Assert.Equal(0.0, randomResult.Value.ScorePercentage);
+    }
+
+    [Fact]
+    public async Task GetAssignmentForTaking_ReturnsStableIds()
+    {
+        using var context = CreateInMemoryContext();
+        var (service, assignment, studentId) = await ArrangeAssignmentAsync(context);
+
+        var first = (await service.GetAssignmentForTakingAsync(assignment.Id, studentId)).Value;
+        var second = (await service.GetAssignmentForTakingAsync(assignment.Id, studentId)).Value;
+
+        Assert.Equal(first.Questions.Single().Id, second.Questions.Single().Id);
+        Assert.Equal(first.Questions.Single().Options.Select(o => o.Id), second.Questions.Single().Options.Select(o => o.Id));
+    }
+
+    [Fact]
+    public async Task TakeAndSubmit_StudentNotAssigned_ReturnsForbidden()
+    {
+        using var context = CreateInMemoryContext();
+        var (service, assignment, _) = await ArrangeAssignmentAsync(context);
+        var outsider = Guid.NewGuid();
+
+        var take = await service.GetAssignmentForTakingAsync(assignment.Id, outsider);
+        var submit = await service.SubmitAssignmentAsync(assignment.Id, outsider, new SubmitQuizRequestDto(new List<SubmitQuizAnswerDto>()));
+
+        Assert.Equal(ErrorType.Forbidden, take.Error.Type);
+        Assert.Equal(ErrorType.Forbidden, submit.Error.Type);
+        Assert.Empty(context.QuizAttempts);
+    }
+
+    [Theory]
+    [InlineData(CohortEnrollmentStatus.Dropped, false)]
+    [InlineData(CohortEnrollmentStatus.Enrolled, true)]
+    public async Task Take_CohortAssignment_RequiresActiveCohortEnrollment(CohortEnrollmentStatus status, bool allowed)
+    {
+        using var context = CreateInMemoryContext();
+        var (service, assignment, studentId) = await ArrangeAssignmentAsync(context);
+        var cohortId = Guid.NewGuid();
+        assignment.CohortId = cohortId;
+        assignment.StudentIdsJson = null;
+        context.CohortEnrollments.Add(new CohortEnrollment { CohortId = cohortId, StudentId = studentId, Status = status });
+        await context.SaveChangesAsync();
+
+        var take = await service.GetAssignmentForTakingAsync(assignment.Id, studentId);
+
+        Assert.Equal(allowed, take.IsSuccess);
+    }
+
+    [Fact]
+    public async Task Submit_InactiveOrNotStartedAssignment_ReturnsForbidden()
+    {
+        using var context = CreateInMemoryContext();
+        var (service, assignment, studentId) = await ArrangeAssignmentAsync(context);
+        var empty = new SubmitQuizRequestDto(new List<SubmitQuizAnswerDto>());
+
+        assignment.IsActive = false;
+        await context.SaveChangesAsync();
+        var inactive = await service.SubmitAssignmentAsync(assignment.Id, studentId, empty);
+
+        assignment.IsActive = true;
+        assignment.StartDateUtc = DateTime.UtcNow.AddDays(1);
+        await context.SaveChangesAsync();
+        var notStarted = await service.SubmitAssignmentAsync(assignment.Id, studentId, empty);
+
+        Assert.Equal("QuizAssignment.Inactive", inactive.Error.Code);
+        Assert.Equal("QuizAssignment.NotStarted", notStarted.Error.Code);
+    }
+
+    private static async Task<(QuizAssignmentService Service, QuizAssignment Assignment, Guid StudentId)> ArrangeAssignmentAsync(
+        AppDbContext context, int maxAttempts = 1)
+    {
+        var service = new QuizAssignmentService(context, new CreateQuizAssignmentValidator(), new Mock<IQuizService>().Object);
         var studentId = Guid.NewGuid();
         var assignment = new QuizAssignment
         {
@@ -264,28 +371,13 @@ public class QuizTemplateAndAssignmentTests
             Title = "Canlı Sınaq",
             IsActive = true,
             PassingScorePercentage = 70,
+            MaxAttempts = maxAttempts,
+            StudentIdsJson = System.Text.Json.JsonSerializer.Serialize(new[] { studentId }),
             QuestionsSnapshotJson = "[{\"text\":\"Sual 1\",\"points\":10,\"orderIndex\":1,\"options\":[{\"text\":\"A\",\"isCorrect\":true},{\"text\":\"B\",\"isCorrect\":false}]}]"
         };
 
         context.QuizAssignments.Add(assignment);
         await context.SaveChangesAsync();
-
-        var submitDto = new SubmitQuizRequestDto(new List<SubmitQuizAnswerDto>
-        {
-            new(Guid.NewGuid(), Guid.NewGuid(), new List<Guid> { Guid.NewGuid() })
-        });
-
-        // Act
-        var result = await assignmentService.SubmitAssignmentAsync(assignment.Id, studentId, submitDto);
-
-        // Assert
-        Assert.True(result.IsSuccess);
-        Assert.Equal(100.0, result.Value.ScorePercentage);
-        Assert.True(result.Value.IsPassed);
-
-        var savedAttempt = await context.QuizAttempts.FirstOrDefaultAsync(a => a.QuizAssignmentId == assignment.Id);
-        Assert.NotNull(savedAttempt);
-        Assert.Equal(studentId, savedAttempt.StudentId);
-        Assert.Equal(assignment.Id, savedAttempt.QuizAssignmentId);
+        return (service, assignment, studentId);
     }
 }

@@ -30,8 +30,8 @@ POST {{baseUrl}}/api/auth/register
 Content-Type: application/json
 
 {
-  "fullName": "Əsmər Babayeva",
-  "email": "student@pragma.edu.az",
+  "fullName": "Aytac Fətəliyeva",
+  "email": "aytac@pragma.edu.az",
   "password": "{{$dotenv TEST_USER_PASSWORD}}",
   "role": "Student"
 }

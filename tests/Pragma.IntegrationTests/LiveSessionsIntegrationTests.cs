@@ -32,18 +32,31 @@ public class LiveSessionsIntegrationTests : IClassFixture<CustomWebApplicationFa
     {
         var loginResponse = await _client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto(email, password));
         loginResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-        var tokenResult = await loginResponse.Content.ReadFromJsonAsync<TokenResultDto>();
+        var tokenResult = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>();
         tokenResult.Should().NotBeNull();
         return tokenResult!.AccessToken;
     }
 
-    private async Task<(Guid CohortId, Guid SessionId)> SeedCohortAndLiveSessionAsync(DateTime? scheduledStartUtc = null)
+    private async Task<(Guid CohortId, Guid SessionId)> SeedCohortAndLiveSessionAsync(DateTime? scheduledStartUtc = null, Guid? courseInstructorId = null)
     {
         using var scope = _factory.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<IAppDbContext>();
 
         var teacher = await context.Cohorts.Select(c => c.TeacherId).FirstOrDefaultAsync();
         var course = await context.Courses.FirstOrDefaultAsync();
+        if (courseInstructorId is { } instructorId && course != null)
+        {
+            var suffix = Guid.NewGuid().ToString("N")[..8];
+            course = new Course
+            {
+                Title = $"Foreign course {suffix}",
+                Slug = $"foreign-course-{suffix}",
+                CategoryId = course.CategoryId,
+                InstructorId = instructorId,
+                Status = CourseStatus.Published
+            };
+            context.Courses.Add(course);
+        }
 
         var cohort = new Cohort
         {
@@ -74,7 +87,7 @@ public class LiveSessionsIntegrationTests : IClassFixture<CustomWebApplicationFa
     public async Task Student_AttemptingToCreateLiveSession_Returns403Forbidden()
     {
         // 1. Tələbə kimi daxil ol
-        var studentToken = await LoginAsync("student@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
+        var studentToken = await LoginAsync("aytac@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
 
         // 2. Canlı dərs yaratmağa cəhd et
         var request = new HttpRequestMessage(HttpMethod.Post, "/api/live-sessions")
@@ -132,7 +145,7 @@ public class LiveSessionsIntegrationTests : IClassFixture<CustomWebApplicationFa
         {
             var context = scope.ServiceProvider.GetRequiredService<IAppDbContext>();
             var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-            var student = await userManager.FindByEmailAsync("student@pragma.edu.az");
+            var student = await userManager.FindByEmailAsync("aytac@pragma.edu.az");
 
             if (student != null)
             {
@@ -151,7 +164,7 @@ public class LiveSessionsIntegrationTests : IClassFixture<CustomWebApplicationFa
         }
 
         // 2. Tələbə kimi daxil ol
-        var studentToken = await LoginAsync("student@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
+        var studentToken = await LoginAsync("aytac@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
 
         // 3. Dərsə vaxtından tez qoşulmağa cəhd et
         var request = new HttpRequestMessage(HttpMethod.Post, $"/api/live-sessions/{sessionId}/join");
@@ -188,9 +201,9 @@ public class LiveSessionsIntegrationTests : IClassFixture<CustomWebApplicationFa
     }
 
     [Fact]
-    public async Task Instructor_AttemptingToCreateUpdateCancelLiveSession_Returns403Forbidden()
+    public async Task InstructorOfAnotherCourse_AttemptingToCreateUpdateCancelLiveSession_Returns403Forbidden()
     {
-        var (cohortId, sessionId) = await SeedCohortAndLiveSessionAsync();
+        var (cohortId, sessionId) = await SeedCohortAndLiveSessionAsync(courseInstructorId: Guid.NewGuid());
         var instructorToken = await LoginAsync("instructor@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", instructorToken);
 
@@ -317,7 +330,7 @@ public class LiveSessionsIntegrationTests : IClassFixture<CustomWebApplicationFa
             liveSessionId = liveSession.Id;
         }
 
-        var studentToken = await LoginAsync("student@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
+        var studentToken = await LoginAsync("aytac@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
         var studentDel = new HttpRequestMessage(HttpMethod.Delete, $"/api/live-sessions/{scheduledSessionId}");
         studentDel.Headers.Authorization = new AuthenticationHeaderValue("Bearer", studentToken);
         (await _client.SendAsync(studentDel)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
@@ -352,7 +365,7 @@ public class LiveSessionsIntegrationTests : IClassFixture<CustomWebApplicationFa
         {
             var context = scope.ServiceProvider.GetRequiredService<IAppDbContext>();
             var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-            var student = await userManager.FindByEmailAsync("student@pragma.edu.az");
+            var student = await userManager.FindByEmailAsync("aytac@pragma.edu.az");
             student.Should().NotBeNull();
 
             var activeCohort = await context.Cohorts.FirstAsync(c => c.Id == activeCohortId);
@@ -392,7 +405,7 @@ public class LiveSessionsIntegrationTests : IClassFixture<CustomWebApplicationFa
             endedSessionId = endedSession.Id;
         }
 
-        var studentToken = await LoginAsync("student@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
+        var studentToken = await LoginAsync("aytac@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
         var request = new HttpRequestMessage(HttpMethod.Get, $"/api/live-sessions/my?courseId={courseId}");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", studentToken);
 
@@ -415,7 +428,7 @@ public class LiveSessionsIntegrationTests : IClassFixture<CustomWebApplicationFa
         {
             var context = scope.ServiceProvider.GetRequiredService<IAppDbContext>();
             var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-            var student = await userManager.FindByEmailAsync("student@pragma.edu.az");
+            var student = await userManager.FindByEmailAsync("aytac@pragma.edu.az");
             student.Should().NotBeNull();
             if (!await context.CohortEnrollments.AnyAsync(ce => ce.CohortId == cohortId && ce.StudentId == student!.Id))
             {
@@ -430,7 +443,7 @@ public class LiveSessionsIntegrationTests : IClassFixture<CustomWebApplicationFa
         }
 
         var teacherToken = await LoginAsync("teacher@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
-        var studentToken = await LoginAsync("student@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
+        var studentToken = await LoginAsync("aytac@pragma.edu.az", CustomWebApplicationFactory.TestDefaultPassword);
 
         // 1. Teacher start-now (idempotent)
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", teacherToken);
@@ -479,5 +492,39 @@ public class LiveSessionsIntegrationTests : IClassFixture<CustomWebApplicationFa
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", studentToken);
         var joinAfterEnd = await _client.PostAsync($"/api/live-sessions/{join1.SessionId}/join", null);
         joinAfterEnd.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task LiveStatus_ClosesLiveSessionThatNeverSentHeartbeat()
+    {
+        var (cohortId, _) = await SeedCohortAndLiveSessionAsync();
+        Guid staleId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<IAppDbContext>();
+            var stale = new LiveSession
+            {
+                CohortId = cohortId,
+                Title = "Köhnə canlı dərs",
+                ScheduledStartUtc = DateTime.UtcNow.AddDays(-5),
+                StartedAtUtc = DateTime.UtcNow.AddDays(-5),
+                DurationMinutes = 90,
+                Status = LiveSessionStatus.Live,
+                MeetingUrl = "https://meet.jit.si/stale-no-heartbeat"
+            };
+            context.LiveSessions.Add(stale);
+            await context.SaveChangesAsync();
+            staleId = stale.Id;
+        }
+
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
+            await LoginAsync("admin@pragma.edu.az", CustomWebApplicationFactory.TestAdminPassword));
+        var res = await _client.GetAsync($"/api/live-sessions/groups/{cohortId}/live-status");
+
+        res.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await res.Content.ReadAsStringAsync()).Should().Contain("\"isLive\":false");
+        using var verify = _factory.Services.CreateScope();
+        var db = verify.ServiceProvider.GetRequiredService<IAppDbContext>();
+        (await db.LiveSessions.AsNoTracking().SingleAsync(s => s.Id == staleId)).Status.Should().Be(LiveSessionStatus.Ended);
     }
 }

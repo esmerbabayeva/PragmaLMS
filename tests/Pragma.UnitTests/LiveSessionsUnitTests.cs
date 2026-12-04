@@ -143,13 +143,19 @@ public class LiveSessionsUnitTests
         var providerMock = new Mock<ILiveRoomProvider>();
         providerMock.Setup(p => p.IsEnabled).Returns(false);
         var loggerMock = new Mock<ILogger<LiveSessionService>>();
+        var notifService = new NotificationService(
+            context,
+            Mock.Of<IEmailSender>(),
+            Mock.Of<IUserLookupService>(),
+            Mock.Of<ILogger<NotificationService>>());
 
         var service = new LiveSessionService(
             context,
             currentUserServiceMock.Object,
             accessServiceMock.Object,
             providerMock.Object,
-            loggerMock.Object);
+            loggerMock.Object,
+            notificationService: notifService);
 
         // Act
         var result = await service.JoinLiveSessionAsync(session.Id, studentId, isAdmin: false);
@@ -204,13 +210,19 @@ public class LiveSessionsUnitTests
         var providerMock = new Mock<ILiveRoomProvider>();
         providerMock.Setup(p => p.IsEnabled).Returns(false);
         var loggerMock = new Mock<ILogger<LiveSessionService>>();
+        var notifService = new NotificationService(
+            context,
+            Mock.Of<IEmailSender>(),
+            Mock.Of<IUserLookupService>(),
+            Mock.Of<ILogger<NotificationService>>());
 
         var service = new LiveSessionService(
             context,
             currentUserServiceMock.Object,
             accessServiceMock.Object,
             providerMock.Object,
-            loggerMock.Object);
+            loggerMock.Object,
+            notificationService: notifService);
 
         // Act
         var result = await service.JoinLiveSessionAsync(session.Id, studentId, isAdmin: false);
@@ -257,13 +269,19 @@ public class LiveSessionsUnitTests
         var providerMock = new Mock<ILiveRoomProvider>();
         providerMock.Setup(p => p.IsEnabled).Returns(false);
         var loggerMock = new Mock<ILogger<LiveSessionService>>();
+        var notifService = new NotificationService(
+            context,
+            Mock.Of<IEmailSender>(),
+            Mock.Of<IUserLookupService>(),
+            Mock.Of<ILogger<NotificationService>>());
 
         var service = new LiveSessionService(
             context,
             currentUserServiceMock.Object,
             accessServiceMock.Object,
             providerMock.Object,
-            loggerMock.Object);
+            loggerMock.Object,
+            notificationService: notifService);
 
         // Act
         var result = await service.JoinLiveSessionAsync(session.Id, teacherId, isAdmin: false);
@@ -315,13 +333,19 @@ public class LiveSessionsUnitTests
         var providerMock = new Mock<ILiveRoomProvider>();
         providerMock.Setup(p => p.IsEnabled).Returns(false); // Daily disabled
         var loggerMock = new Mock<ILogger<LiveSessionService>>();
+        var notifService = new NotificationService(
+            context,
+            Mock.Of<IEmailSender>(),
+            Mock.Of<IUserLookupService>(),
+            Mock.Of<ILogger<NotificationService>>());
 
         var service = new LiveSessionService(
             context,
             currentUserServiceMock.Object,
             accessServiceMock.Object,
             providerMock.Object,
-            loggerMock.Object);
+            loggerMock.Object,
+            notificationService: notifService);
 
         var dto = new CreateLiveSessionDto(
             CohortId: cohort.Id,
@@ -369,13 +393,19 @@ public class LiveSessionsUnitTests
             .ReturnsAsync(Result<LiveRoomResult>.Success(new LiveRoomResult("pragma-room-123", "https://pragma.daily.co/pragma-room-123", DateTime.UtcNow.AddHours(3))));
 
         var loggerMock = new Mock<ILogger<LiveSessionService>>();
+        var notifService = new NotificationService(
+            context,
+            Mock.Of<IEmailSender>(),
+            Mock.Of<IUserLookupService>(),
+            Mock.Of<ILogger<NotificationService>>());
 
         var service = new LiveSessionService(
             context,
             currentUserServiceMock.Object,
             accessServiceMock.Object,
             providerMock.Object,
-            loggerMock.Object);
+            loggerMock.Object,
+            notificationService: notifService);
 
         var dto = new CreateLiveSessionDto(
             CohortId: cohort.Id,
@@ -524,7 +554,7 @@ public class LiveSessionsUnitTests
     }
 
     [Fact]
-    public async Task CreateLiveSession_WithEmptyCohortId_ReturnsValidationFailure_AndEnforcesTeacherOwnership()
+    public async Task CreateLiveSession_WithEmptyCohortId_ReturnsValidationFailure_AndOnlyCohortHostMaySchedule()
     {
         using var context = CreateInMemoryContext();
         var teacherId = Guid.NewGuid();
@@ -562,7 +592,8 @@ public class LiveSessionsUnitTests
             new CreateLiveSessionDto(cohort.Id, "Admin Created", DateTime.UtcNow.AddHours(1), 60, "https://meet.jit.si/admin-created"),
             adminId,
             isAdmin: true);
-        Assert.True(adminRes.IsSuccess);
+        Assert.Equal(ErrorType.Forbidden, adminRes.Error.Type);
+        Assert.Equal("LiveSession.AdminCannotManage", adminRes.Error.Code);
     }
 
     [Fact]
@@ -858,7 +889,7 @@ public class LiveSessionsUnitTests
             .ReturnsAsync(new Dictionary<Guid, UserBasicInfoDto>
             {
                 [teacherId] = new UserBasicInfoDto(teacherId, "Teacher Name", "secret-teacher@pragma.edu.az", false, "/avatars/t.png"),
-                [studentId] = new UserBasicInfoDto(studentId, "Student Name", "secret-student@pragma.edu.az", false, "/avatars/s.png")
+                [studentId] = new UserBasicInfoDto(studentId, "Student Name", "secret-aytac@pragma.edu.az", false, "/avatars/s.png")
             });
 
         var groupService = new GroupService(context, lookupMock.Object);
@@ -873,12 +904,41 @@ public class LiveSessionsUnitTests
 
         var detailJson = System.Text.Json.JsonSerializer.Serialize(adminDetail.Value);
         Assert.DoesNotContain("secret-teacher@pragma.edu.az", detailJson);
-        Assert.DoesNotContain("secret-student@pragma.edu.az", detailJson);
+        Assert.DoesNotContain("secret-aytac@pragma.edu.az", detailJson);
 
         var myGroups = await groupService.GetMyGroupsAsync(studentId, isAdmin: false, isTeacher: false, isInstructor: false);
         Assert.True(myGroups.IsSuccess);
         var myJson = System.Text.Json.JsonSerializer.Serialize(myGroups.Value);
         Assert.DoesNotContain("secret-teacher@pragma.edu.az", myJson);
-        Assert.DoesNotContain("secret-student@pragma.edu.az", myJson);
+        Assert.DoesNotContain("secret-aytac@pragma.edu.az", myJson);
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task JoinLiveSession_CohortTeacher_ModeratorOnlyWhenInstructorApproved(bool isPendingInstructor, bool expectedModerator)
+    {
+        using var context = CreateInMemoryContext();
+        var teacherId = Guid.NewGuid();
+        var cohort = new Cohort { Name = "Mod", CourseId = Guid.NewGuid(), TeacherId = teacherId, Status = CohortStatus.Active };
+        var session = new LiveSession { Cohort = cohort, Title = "Canlı", RoomName = "pragma-mod", ScheduledStartUtc = DateTime.UtcNow, DurationMinutes = 60, Status = LiveSessionStatus.Live, LastHeartbeatUtc = DateTime.UtcNow };
+        context.Cohorts.Add(cohort);
+        context.LiveSessions.Add(session);
+        await context.SaveChangesAsync();
+
+        var providerMock = new Mock<ILiveRoomProvider>();
+        providerMock.Setup(p => p.IsEnabled).Returns(true);
+        providerMock.Setup(p => p.SupportsPrebuiltEmbed).Returns(true);
+        providerMock.Setup(p => p.CreateMeetingTokenAsync(It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>(), It.IsAny<LiveMeetingParticipant?>()))
+            .ReturnsAsync(Result<LiveMeetingTokenResult>.Success(new LiveMeetingTokenResult("jwt", "https://8x8.vc/app/pragma-mod", "JaaS", "8x8.vc", "pragma-mod", "app")));
+        var userLookup = new Mock<IUserLookupService>();
+        userLookup.Setup(u => u.IsPendingInstructorAsync(teacherId, It.IsAny<CancellationToken>())).ReturnsAsync(isPendingInstructor);
+        var service = new LiveSessionService(context, Mock.Of<ICurrentUserService>(), Mock.Of<ICourseAccessService>(),
+            providerMock.Object, Mock.Of<ILogger<LiveSessionService>>(), userLookup.Object);
+
+        var result = await service.JoinLiveSessionAsync(session.Id, teacherId, isAdmin: false);
+
+        Assert.True(result.IsSuccess);
+        providerMock.Verify(p => p.CreateMeetingTokenAsync("pragma-mod", expectedModerator, It.IsAny<DateTime>(), It.IsAny<CancellationToken>(), It.IsAny<LiveMeetingParticipant?>()), Times.Once);
     }
 }

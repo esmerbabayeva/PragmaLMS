@@ -113,7 +113,7 @@ jobs:
         run: dotnet test tests/Pragma.UnitTests/Pragma.UnitTests.csproj --no-build --configuration Release --verbosity normal --logger "trx;LogFileName=unit-tests.trx"
 
       - name: Run Integration Tests
-        run: dotnet test tests/Pragma.IntegrationTests/Pragma.IntegrationTests.csproj --no-build --configuration Release --verbosity normal --logger "trx;LogFileName=integration-tests.trx"
+        run: dotnet test tests/Pragma.IntegrationTests/Pragma.IntegrationTests.csproj --no-build --configuration Release --verbosity normal --filter "FullyQualifiedName!~LocalDbRealSqlTests" --logger "trx;LogFileName=integration-tests.trx"
 
       - name: Upload Test Results
         if: always()

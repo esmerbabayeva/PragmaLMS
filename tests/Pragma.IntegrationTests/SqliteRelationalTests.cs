@@ -415,7 +415,7 @@ public class SqliteRelationalTests : IDisposable
     }
 
     [Fact]
-    public async Task TeacherService_AssignGrade_CohortAttendance_InSqlite()
+    public async Task TeacherService_AssignGrade_CohortAttendanceCounts_AreRejected_InSqlite()
     {
         using var context = CreateContext();
         var teacherId = Guid.NewGuid();
@@ -461,28 +461,14 @@ public class SqliteRelationalTests : IDisposable
         );
 
         var result = await service.AssignGradeAsync(dto, teacherId, isAdmin: false);
-        Assert.True(result.IsSuccess);
+        Assert.False(result.IsSuccess);
+        Assert.Equal("Attendance.UseAttendanceEndpoint", result.Error.Code);
 
-        // Update again: reduce absents to 1, increase lates to 2
-        var dto2 = new Pragma.Application.DTOs.Teacher.AssignGradeDto(
-            GroupId: cohortId,
-            StudentId: studentId,
-            MiniProjectGrade: null,
-            FinalGrade: null,
-            AbsentCount: 1,
-            LateCount: 2,
-            TeacherFeedback: "Yaxşı iştirak"
-        );
-        var result2 = await service.AssignGradeAsync(dto2, teacherId, isAdmin: false);
-        Assert.True(result2.IsSuccess);
-
-        // Verify count of records in DB
         using var verifyContext = CreateContext();
-        var records = await verifyContext.AttendanceRecords.Where(a => a.CohortId == cohortId && a.StudentId == studentId && !a.IsDeleted).ToListAsync();
-        Assert.Equal(1, records.Count(a => a.Status == AttendanceStatus.Absent));
-        Assert.Equal(2, records.Count(a => a.Status == AttendanceStatus.Late));
-        Assert.Equal(3, records.Count);
-        Assert.Equal(3, records.Select(r => r.Date).Distinct().Count());
+        var records = await verifyContext.AttendanceRecords.Where(a => a.CohortId == cohortId && a.StudentId == studentId).ToListAsync();
+        var record = Assert.Single(records);
+        Assert.Equal(AttendanceStatus.Present, record.Status);
+        Assert.Equal(pastDate, record.Date);
     }
 
     private class DummyUserLookup : Pragma.Application.Contracts.IUserLookupService
@@ -491,5 +477,6 @@ public class SqliteRelationalTests : IDisposable
         public Task<IReadOnlyDictionary<Guid, Pragma.Application.Contracts.UserBasicInfoDto>> GetUsersByIdsAsync(IEnumerable<Guid> userIds, CancellationToken ct = default) => Task.FromResult<IReadOnlyDictionary<Guid, Pragma.Application.Contracts.UserBasicInfoDto>>(new Dictionary<Guid, Pragma.Application.Contracts.UserBasicInfoDto>());
         public Task<IReadOnlySet<Guid>> GetUserIdsInRoleAsync(string roleName, CancellationToken ct = default) => Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid>());
         public Task<bool> IsPendingInstructorAsync(Guid userId, CancellationToken ct = default) => Task.FromResult(false);
+        public Task<bool> IsActiveUserInAnyRoleAsync(Guid userId, IReadOnlyCollection<string> roleNames, CancellationToken ct = default) => Task.FromResult(true);
     }
 }

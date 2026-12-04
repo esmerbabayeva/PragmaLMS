@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Pragma.Application.Common;
 using Pragma.Application.Contracts;
 using Pragma.Application.DTOs.Notifications;
@@ -12,15 +13,18 @@ public class AcademicGradeService : IAcademicGradeService
     private readonly IAppDbContext _context;
     private readonly IUserLookupService _userLookup;
     private readonly INotificationService? _notificationService;
+    private readonly ILogger<AcademicGradeService>? _logger;
 
     public AcademicGradeService(
         IAppDbContext context,
         IUserLookupService userLookup,
-        INotificationService? notificationService = null)
+        INotificationService? notificationService = null,
+        ILogger<AcademicGradeService>? logger = null)
     {
         _context = context;
         _userLookup = userLookup;
         _notificationService = notificationService;
+        _logger = logger;
     }
 
     public async Task<Result<StudentAcademicGradeSummary>> CalculateStudentGradeAsync(
@@ -57,7 +61,7 @@ public class AcademicGradeService : IAcademicGradeService
         var attempts = totalQuizzes > 0
             ? await _context.QuizAttempts
                 .AsNoTracking()
-                .Where(qa => qa.StudentId == studentId && quizIds.Contains(qa.QuizId) && !qa.IsDeleted && qa.Status == QuizAttemptStatus.Completed)
+                .Where(qa => qa.StudentId == studentId && qa.QuizId.HasValue && quizIds.Contains(qa.QuizId.Value) && !qa.IsDeleted && qa.Status == QuizAttemptStatus.Completed)
                 .ToListAsync(ct)
             : new List<QuizAttempt>();
 
@@ -83,28 +87,16 @@ public class AcademicGradeService : IAcademicGradeService
         IEnumerable<CohortGradeEntry> studentGrades,
         Cohort cohort)
     {
-        decimal? quizAverage = null;
-        int quizzesCompleted = 0;
-
-        if (totalQuizzes > 0)
-        {
-            var bestAttemptsByQuiz = studentAttempts
-                .GroupBy(a => a.QuizId)
-                .Select(g => g.Max(a => (decimal)a.ScorePercentage))
-                .ToList();
-
-            quizzesCompleted = bestAttemptsByQuiz.Count;
-            if (quizzesCompleted > 0)
-            {
-                quizAverage = Math.Round(bestAttemptsByQuiz.Average(), 1, MidpointRounding.AwayFromZero);
-            }
-        }
-
         var gradesList = studentGrades as IList<CohortGradeEntry> ?? studentGrades.ToList();
         decimal? miniScore = gradesList.FirstOrDefault(g => g.ComponentType == GradeComponentType.MiniProject)?.Score;
         string? miniNotes = gradesList.FirstOrDefault(g => g.ComponentType == GradeComponentType.MiniProject)?.Notes;
         decimal? finalScore = gradesList.FirstOrDefault(g => g.ComponentType == GradeComponentType.Final)?.Score;
         string? finalNotes = gradesList.FirstOrDefault(g => g.ComponentType == GradeComponentType.Final)?.Notes;
+
+        var attemptsList = studentAttempts as IList<QuizAttempt> ?? studentAttempts.ToList();
+        var quizzesCompleted = CountAttemptedQuizzes(attemptsList);
+        var isOfficial = cohort.Status == CohortStatus.Finished || finalScore.HasValue;
+        var quizAverage = CalculateQuizAverage(attemptsList, totalQuizzes, isOfficial);
 
         var (officialScore, isProvisional) = CalculateFinalScore(
             quizAvg: quizAverage,
@@ -121,7 +113,7 @@ public class AcademicGradeService : IAcademicGradeService
             StudentId: studentId,
             StudentFullName: fullName,
             StudentEmail: email,
-            QuizAverage: quizAverage,
+            QuizAverage: RoundScore(quizAverage),
             QuizzesCompleted: quizzesCompleted,
             TotalQuizzes: totalQuizzes,
             MiniProjectScore: miniScore,
@@ -191,7 +183,7 @@ public class AcademicGradeService : IAcademicGradeService
         var allAttempts = totalQuizzes > 0
             ? await _context.QuizAttempts
                 .AsNoTracking()
-                .Where(qa => studentIds.Contains(qa.StudentId) && quizIds.Contains(qa.QuizId) && !qa.IsDeleted && qa.Status == QuizAttemptStatus.Completed)
+                .Where(qa => studentIds.Contains(qa.StudentId) && qa.QuizId.HasValue && quizIds.Contains(qa.QuizId.Value) && !qa.IsDeleted && qa.Status == QuizAttemptStatus.Completed)
                 .ToListAsync(ct)
             : new List<QuizAttempt>();
 
@@ -349,6 +341,7 @@ public class AcademicGradeService : IAcademicGradeService
             .ToListAsync(ct);
 
         var utcNow = DateTime.UtcNow;
+        var notifiedChanges = new Dictionary<Guid, List<string>>();
 
         foreach (var item in dto.Grades)
         {
@@ -367,6 +360,15 @@ public class AcademicGradeService : IAcademicGradeService
                     return Result<bool>.Failure(Error.Validation("Grade.InvalidScore", $"Mini layihə balı 0 ilə 100 arasında olmalıdır ({score})."));
                 }
                 var rounded = Math.Round(score, 1, MidpointRounding.AwayFromZero);
+                if (existingMini == null || existingMini.Score != rounded)
+                {
+                    if (!notifiedChanges.TryGetValue(item.StudentId, out var parts))
+                    {
+                        parts = new List<string>(2);
+                        notifiedChanges[item.StudentId] = parts;
+                    }
+                    parts.Add($"Mini layihə: {rounded:0.#}");
+                }
                 if (existingMini != null)
                 {
                     existingMini.Score = rounded;
@@ -413,6 +415,15 @@ public class AcademicGradeService : IAcademicGradeService
                     return Result<bool>.Failure(Error.Validation("Grade.InvalidScore", $"Final balı 0 ilə 100 arasında olmalıdır ({score})."));
                 }
                 var rounded = Math.Round(score, 1, MidpointRounding.AwayFromZero);
+                if (existingFinal == null || existingFinal.Score != rounded)
+                {
+                    if (!notifiedChanges.TryGetValue(item.StudentId, out var parts))
+                    {
+                        parts = new List<string>(2);
+                        notifiedChanges[item.StudentId] = parts;
+                    }
+                    parts.Add($"Final: {rounded:0.#}");
+                }
                 if (existingFinal != null)
                 {
                     existingFinal.Score = rounded;
@@ -465,7 +476,7 @@ public class AcademicGradeService : IAcademicGradeService
             var attempts = totalQuizzes > 0
                 ? await _context.QuizAttempts
                     .AsNoTracking()
-                    .Where(qa => studentIdsToUpdate.Contains(qa.StudentId) && quizIds.Contains(qa.QuizId) && !qa.IsDeleted && qa.Status == QuizAttemptStatus.Completed)
+                    .Where(qa => studentIdsToUpdate.Contains(qa.StudentId) && qa.QuizId.HasValue && quizIds.Contains(qa.QuizId.Value) && !qa.IsDeleted && qa.Status == QuizAttemptStatus.Completed)
                     .ToListAsync(ct)
                 : new List<QuizAttempt>();
 
@@ -479,24 +490,11 @@ public class AcademicGradeService : IAcademicGradeService
                 var enrollment = cohort.Enrollments.FirstOrDefault(e => e.StudentId == studentId && !e.IsDeleted);
                 if (enrollment != null)
                 {
-                    decimal? quizAverage = null;
-                    if (totalQuizzes > 0)
-                    {
-                        var studentAttempts = attemptsByStudent[studentId];
-                        var bestAttemptsByQuiz = studentAttempts
-                            .GroupBy(a => a.QuizId)
-                            .Select(g => g.Max(a => (decimal)a.ScorePercentage))
-                            .ToList();
-
-                        if (bestAttemptsByQuiz.Count > 0)
-                        {
-                            quizAverage = Math.Round(bestAttemptsByQuiz.Average(), 1, MidpointRounding.AwayFromZero);
-                        }
-                    }
-
                     var studentGrades = activeGradesByStudent[studentId];
                     decimal? miniScore = studentGrades.FirstOrDefault(g => g.ComponentType == GradeComponentType.MiniProject)?.Score;
                     decimal? finalScore = studentGrades.FirstOrDefault(g => g.ComponentType == GradeComponentType.Final)?.Score;
+                    var isOfficial = cohort.Status == CohortStatus.Finished || finalScore.HasValue;
+                    var quizAverage = CalculateQuizAverage(attemptsByStudent[studentId], totalQuizzes, isOfficial);
 
                     var (officialScore, isProvisional) = CalculateFinalScore(
                         quizAvg: quizAverage,
@@ -516,6 +514,26 @@ public class AcademicGradeService : IAcademicGradeService
         }
 
         await _context.SaveChangesAsync(ct);
+
+        if (_notificationService != null && notifiedChanges.Count > 0)
+        {
+            var notificationDtos = notifiedChanges.Select(kvp => new CreateNotificationDto(
+                UserId: kvp.Key,
+                Title: "Yeni Qiymət Daxil Edildi",
+                Message: $"{cohort.Name} qrupunda yeni bal qeyd edildi ({string.Join(", ", kvp.Value)}).",
+                Type: NotificationType.GradePosted,
+                TargetUrl: "/portal/index.html#my-grades")).ToList();
+
+            try
+            {
+                await _notificationService.CreateNotificationsAsync(notificationDtos, ct);
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogWarning(ex, "Toplu qiymət bildirişləri yaradılarkən xəta baş verdi. CohortId: {CohortId}", cohortId);
+            }
+        }
+
         return Result<bool>.Success(true);
     }
 
@@ -562,7 +580,7 @@ public class AcademicGradeService : IAcademicGradeService
             var attempts = totalQuizzes > 0
                 ? await _context.QuizAttempts
                     .AsNoTracking()
-                    .Where(qa => studentIds.Contains(qa.StudentId) && quizIds.Contains(qa.QuizId) && !qa.IsDeleted && qa.Status == QuizAttemptStatus.Completed)
+                    .Where(qa => studentIds.Contains(qa.StudentId) && qa.QuizId.HasValue && quizIds.Contains(qa.QuizId.Value) && !qa.IsDeleted && qa.Status == QuizAttemptStatus.Completed)
                     .ToListAsync(ct)
                 : new List<QuizAttempt>();
 
@@ -595,20 +613,7 @@ public class AcademicGradeService : IAcademicGradeService
 
             foreach (var enr in enrollments)
             {
-                decimal? quizAverage = null;
-                if (totalQuizzes > 0)
-                {
-                    var studentAttempts = attemptsByStudent[enr.StudentId];
-                    var bestAttemptsByQuiz = studentAttempts
-                        .GroupBy(a => a.QuizId)
-                        .Select(g => g.Max(a => (decimal)a.ScorePercentage))
-                        .ToList();
-
-                    if (bestAttemptsByQuiz.Count > 0)
-                    {
-                        quizAverage = Math.Round(bestAttemptsByQuiz.Average(), 1, MidpointRounding.AwayFromZero);
-                    }
-                }
+                var quizAverage = CalculateQuizAverage(attemptsByStudent[enr.StudentId], totalQuizzes, isOfficial: true);
 
                 var studentGrades = gradesByStudent[enr.StudentId];
                 decimal? miniScore = studentGrades.FirstOrDefault(g => g.ComponentType == GradeComponentType.MiniProject)?.Score;
@@ -650,10 +655,10 @@ public class AcademicGradeService : IAcademicGradeService
     }
 
     /// <summary>
-    /// Qiymətləndirmə düsturu:
-    /// Yekun bal = Quiz ortalaması * QuizWeight% + Mini layihə * MiniWeight% + Final * FinalWeight%.
-    /// Qiymətləndirilməmiş komponent varsa çəkilər mütənasib bölünür və IsProvisional=true olur.
-    /// Yuvarlaqlaşdırma: 1 onluq, MidpointRounding.AwayFromZero.
+    /// Yekun bal = Quiz ortalaması * QuizWeight% + Mini layihə * MiniWeight% + Final * FinalWeight% (AGENTS.md 3.1).
+    /// Rəsmi bal (Cohort Finished və ya Final qiymətləndirilib): çatışmayan komponent 0 sayılır, çəki bölüşdürülmür.
+    /// Müvəqqəti bal: çatışmayan komponentin çəkisi mövcud komponentlərə mütənasib bölünür.
+    /// Yuvarlaqlaşdırma yalnız sonda: 1 onluq, MidpointRounding.AwayFromZero.
     /// </summary>
     public static (decimal Score, bool IsProvisional) CalculateFinalScore(
         decimal? quizAvg,
@@ -665,59 +670,74 @@ public class AcademicGradeService : IAcademicGradeService
         bool isCohortFinished,
         bool hasCourseQuizzes = true)
     {
-        var hasQuiz = quizAvg.HasValue;
-        var hasMini = miniScore.HasValue;
-        var hasFinal = finalScore.HasValue;
+        var isOfficial = isCohortFinished || finalScore.HasValue;
+        var effectiveQuizWeight = hasCourseQuizzes ? quizWeight : 0m;
 
-        // Bütün 3 komponent də mövcuddursa
-        if (hasQuiz && hasMini && hasFinal)
+        if (isOfficial)
         {
-            var total = (quizAvg!.Value * (quizWeight / 100m)) +
-                        (miniScore!.Value * (miniWeight / 100m)) +
-                        (finalScore!.Value * (finalWeight / 100m));
+            var officialWeight = effectiveQuizWeight + miniWeight + finalWeight;
+            if (officialWeight == 0m)
+            {
+                return (0.0m, false);
+            }
 
-            var rounded = Math.Round(total, 1, MidpointRounding.AwayFromZero);
-            // Dəmir Qayda (AGENTS.md 3.1): Cohort Finished olduqda və ya Final qiymətləndikdə bal rəsmi olur (IsProvisional=false)
-            return (rounded, !isCohortFinished && !hasFinal);
+            var officialSum = (quizAvg ?? 0m) * effectiveQuizWeight +
+                              (miniScore ?? 0m) * miniWeight +
+                              (finalScore ?? 0m) * finalWeight;
+            return (RoundScore(officialSum / officialWeight)!.Value, false);
         }
 
-        // Çatışmayan komponent varsa: mövcud komponentlər arasında mütənasib bölünmə
         decimal weightedSum = 0m;
-        decimal totalPresentWeight = 0m;
+        decimal presentWeight = 0m;
+        AddComponent(quizAvg, effectiveQuizWeight, ref weightedSum, ref presentWeight);
+        AddComponent(miniScore, miniWeight, ref weightedSum, ref presentWeight);
 
-        if (hasQuiz)
-        {
-            weightedSum += quizAvg!.Value * (quizWeight / 100m);
-            totalPresentWeight += quizWeight;
-        }
-
-        if (hasMini)
-        {
-            weightedSum += miniScore!.Value * (miniWeight / 100m);
-            totalPresentWeight += miniWeight;
-        }
-
-        if (hasFinal)
-        {
-            weightedSum += finalScore!.Value * (finalWeight / 100m);
-            totalPresentWeight += finalWeight;
-        }
-
-        if (totalPresentWeight == 0m)
+        if (presentWeight == 0m)
         {
             return (0.0m, true);
         }
 
-        var proportionalScore = (weightedSum / (totalPresentWeight / 100m));
-        var resultScore = Math.Round(proportionalScore, 1, MidpointRounding.AwayFromZero);
-
-        var requiresQuiz = hasCourseQuizzes && quizWeight > 0m;
-        var hasAllWeightedComponents = (!requiresQuiz || hasQuiz) &&
-                                       (miniWeight <= 0m || hasMini) &&
-                                       (finalWeight <= 0m || hasFinal);
-
-        return (resultScore, !hasAllWeightedComponents);
+        return (RoundScore(weightedSum / presentWeight)!.Value, true);
     }
+
+    private static void AddComponent(decimal? score, decimal weight, ref decimal weightedSum, ref decimal presentWeight)
+    {
+        if (!score.HasValue || weight <= 0m)
+        {
+            return;
+        }
+
+        weightedSum += score.Value * weight;
+        presentWeight += weight;
+    }
+
+    public static decimal? CalculateQuizAverage(IEnumerable<QuizAttempt> attempts, int totalQuizzes, bool isOfficial)
+    {
+        if (totalQuizzes <= 0)
+        {
+            return null;
+        }
+
+        var bestScores = BestScoresByQuiz(attempts);
+        if (isOfficial)
+        {
+            return bestScores.Sum() / totalQuizzes;
+        }
+
+        return bestScores.Count > 0 ? bestScores.Average() : null;
+    }
+
+    private static int CountAttemptedQuizzes(IEnumerable<QuizAttempt> attempts) => BestScoresByQuiz(attempts).Count;
+
+    private static List<decimal> BestScoresByQuiz(IEnumerable<QuizAttempt> attempts) =>
+        attempts
+            .Where(a => a.QuizId.HasValue)
+            .GroupBy(a => a.QuizId!.Value)
+            .Select(g => g.Max(a => (decimal)a.ScorePercentage))
+            .ToList();
+
+    private static decimal? RoundScore(decimal? value) =>
+        value.HasValue ? Math.Round(value.Value, 1, MidpointRounding.AwayFromZero) : null;
 
     private async Task<List<Guid>> GetCourseQuizIdsAsync(Guid courseId, CancellationToken ct)
     {

@@ -16,6 +16,8 @@ namespace Pragma.Infrastructure.Services;
 
 public class TokenService : ITokenService
 {
+    public static readonly TimeSpan RefreshTokenLifetime = TimeSpan.FromDays(14);
+
     private readonly IAppDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IConfiguration _configuration;
@@ -108,7 +110,7 @@ public class TokenService : ITokenService
             UserId = userId,
             TokenHash = tokenHash,
             FamilyId = familyId,
-            ExpiresUtc = DateTime.UtcNow.AddDays(14),
+            ExpiresUtc = DateTime.UtcNow.Add(RefreshTokenLifetime),
             CreatedByIp = ipAddress,
             UserAgent = userAgent
         };
@@ -116,7 +118,7 @@ public class TokenService : ITokenService
         _context.RefreshTokens.Add(refreshTokenEntity);
         await _context.SaveChangesAsync(cancellationToken);
 
-        var isPro = user != null && user.IsPro && (user.ProExpiresAtUtc == null || user.ProExpiresAtUtc > DateTime.UtcNow);
+        var isPro = user != null && user.IsProActive;
 
         var nameParts = fullName.Split(' ', 2);
         var userDto = new UserDto(
@@ -127,14 +129,18 @@ public class TokenService : ITokenService
             FullName: fullName,
             ProfilePictureUrl: user?.ProfilePictureUrl,
             Roles: roles,
-            IsPro: isPro);
+            IsPro: isPro,
+            IsPendingInstructorApproval: user?.IsPendingInstructorApproval ?? false,
+            ProExpiresAtUtc: user?.ProExpiresAtUtc,
+            AutoRenew: isPro && (user?.AutoRenew ?? false));
 
         return new TokenResultDto(
             AccessToken: accessToken,
             RefreshToken: rawRefreshToken,
             ExpiresInMinutes: expiryMinutes,
             ExpiresUtc: expiresUtc,
-            User: userDto);
+            User: userDto,
+            RefreshTokenExpiresUtc: refreshTokenEntity.ExpiresUtc);
     }
 
     public async Task<Result<TokenResultDto>> RotateRefreshTokenAsync(
@@ -197,13 +203,20 @@ public class TokenService : ITokenService
             UserId = user.Id,
             TokenHash = newHash,
             FamilyId = storedToken.FamilyId,
-            ExpiresUtc = DateTime.UtcNow.AddDays(14),
+            ExpiresUtc = DateTime.UtcNow.Add(RefreshTokenLifetime),
             CreatedByIp = ipAddress,
             UserAgent = userAgent
         };
 
         _context.RefreshTokens.Add(newRefreshTokenEntity);
-        await _context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Result<TokenResultDto>.Failure(Error.Unauthorized("Auth.RefreshTokenAlreadyUsed", "Refresh token was already used by a concurrent request."));
+        }
 
         var roles = await _userManager.GetRolesAsync(user);
 
@@ -242,7 +255,7 @@ public class TokenService : ITokenService
 
         var newAccessToken = new JwtSecurityTokenHandler().WriteToken(jwt);
 
-        var isPro = user.IsPro && (user.ProExpiresAtUtc == null || user.ProExpiresAtUtc > DateTime.UtcNow);
+        var isPro = user.IsProActive;
         var userDto = new UserDto(
             Id: user.Id,
             Email: user.Email ?? string.Empty,
@@ -251,14 +264,18 @@ public class TokenService : ITokenService
             FullName: user.FullName,
             ProfilePictureUrl: user.ProfilePictureUrl,
             Roles: roles,
-            IsPro: isPro);
+            IsPro: isPro,
+            IsPendingInstructorApproval: user.IsPendingInstructorApproval,
+            ProExpiresAtUtc: user.ProExpiresAtUtc,
+            AutoRenew: isPro && user.AutoRenew);
 
         return Result<TokenResultDto>.Success(new TokenResultDto(
             AccessToken: newAccessToken,
             RefreshToken: newRawRefreshToken,
             ExpiresInMinutes: expiryMinutes,
             ExpiresUtc: expiresUtc,
-            User: userDto));
+            User: userDto,
+            RefreshTokenExpiresUtc: newRefreshTokenEntity.ExpiresUtc));
     }
 
     public async Task<Result<bool>> RevokeRefreshTokenAsync(

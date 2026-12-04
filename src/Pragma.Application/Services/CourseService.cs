@@ -492,6 +492,12 @@ public class CourseService : ICourseService
             }
         }
 
+        if (course.DeliveryMode == DeliveryMode.Cohort && dto.DeliveryMode != DeliveryMode.Cohort
+            && await _context.Cohorts.AnyAsync(c => c.CourseId == id && !c.IsDeleted, cancellationToken))
+        {
+            return Result.Failure(Error.Conflict("Course.DeliveryModeLocked", "Kohortu olan kursun tədris modeli 'Cohort'dan dəyişdirilə bilməz."));
+        }
+
         course.Title = dto.Title.Trim();
         course.ShortDescription = dto.ShortDescription;
         course.Description = dto.Description;

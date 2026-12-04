@@ -72,6 +72,11 @@ public class CohortService : ICohortService
             return Result<Guid>.Failure(Error.Forbidden("Cohort.Forbidden", "Bu kurs üçün kohort yaratmaq səlahiyyətiniz yoxdur."));
         }
 
+        if (!await IsValidTeacherAsync(dto.TeacherId, ct))
+        {
+            return Result<Guid>.Failure(InvalidTeacherError());
+        }
+
         var cohort = new Cohort
         {
             Name = dto.Name.Trim(),
@@ -94,6 +99,14 @@ public class CohortService : ICohortService
 
         return Result<Guid>.Success(cohort.Id);
     }
+
+    private static readonly string[] CohortTeacherRoles = [UserRoles.Teacher, UserRoles.Instructor];
+
+    private Task<bool> IsValidTeacherAsync(Guid teacherId, CancellationToken ct) =>
+        _userLookup.IsActiveUserInAnyRoleAsync(teacherId, CohortTeacherRoles, ct);
+
+    private static Error InvalidTeacherError() =>
+        Error.Validation("Cohort.InvalidTeacher", "Göstərilən müəllim tapılmadı və ya Teacher/Instructor rolunda aktiv istifadəçi deyil.");
 
     public async Task<Result<CohortDetailDto>> GetCohortByIdAsync(
         Guid id,
@@ -279,6 +292,11 @@ public class CohortService : ICohortService
             return Result<bool>.Failure(Error.Conflict("Cohort.WeightsLocked", "Kohort başladıqdan sonra qiymətləndirmə çəkiləri (Quiz, Mini layihə, Final) dəyişdirilə bilməz."));
         }
 
+        if (cohort.TeacherId != dto.TeacherId && !await IsValidTeacherAsync(dto.TeacherId, ct))
+        {
+            return Result<bool>.Failure(InvalidTeacherError());
+        }
+
         cohort.Name = dto.Name.Trim();
         cohort.TeacherId = dto.TeacherId;
         cohort.StartDate = dto.StartDate;
@@ -422,11 +440,8 @@ public class CohortService : ICohortService
         {
             if (existingEnrollment.Status == CohortEnrollmentStatus.Dropped)
             {
-                existingEnrollment.Status = CohortEnrollmentStatus.Enrolled;
-                existingEnrollment.DroppedAtUtc = null;
-                existingEnrollment.DroppedReason = null;
-                await _context.SaveChangesAsync(ct);
-                return Result<bool>.Success(true);
+                return Result<bool>.Failure(Error.Conflict("Cohort.StudentDropped",
+                    "Tələbə bu kohortdan xaric edilib. Bərpa üçün səbəb göstərməklə «Bərpa et» əməliyyatından istifadə edin."));
             }
             return Result<bool>.Failure(Error.Conflict("Cohort.AlreadyEnrolled", "Tələbə artıq bu kohortda qeydiyyatdadır."));
         }
@@ -458,6 +473,8 @@ public class CohortService : ICohortService
         }
 
         await _context.SaveChangesAsync(ct);
+        await WriteEnrollmentAuditAsync(currentUserId, "CohortStudentEnrolled", enrollment.Id,
+            $"Tələbə (ID: {studentId}) kohorta (ID: {cohortId}) qeydiyyatdan keçirildi.", ct);
         return Result<bool>.Success(true);
     }
 
@@ -489,7 +506,27 @@ public class CohortService : ICohortService
         enrollment.DroppedReason = "Rəhbərlik tərəfindən qrupdan çıxarıldı.";
 
         await _context.SaveChangesAsync(ct);
+        await WriteEnrollmentAuditAsync(currentUserId, "CohortStudentRemoved", enrollment.Id,
+            $"Tələbə (ID: {studentId}) kohortdan (ID: {cohortId}) çıxarıldı (Dropped).", ct);
         return Result<bool>.Success(true);
+    }
+
+    private async Task WriteEnrollmentAuditAsync(Guid actorId, string action, Guid enrollmentId, string details, CancellationToken ct)
+    {
+        if (_auditLog == null)
+        {
+            return;
+        }
+
+        var actor = await _userLookup.GetUserByIdAsync(actorId, ct);
+        await _auditLog.LogAsync(
+            userId: actorId,
+            userEmail: actor?.Email,
+            action: action,
+            entityName: nameof(CohortEnrollment),
+            entityId: enrollmentId.ToString(),
+            details: details,
+            cancellationToken: ct);
     }
 
     public async Task<Result<bool>> ReinstateStudentAsync(
@@ -511,9 +548,9 @@ public class CohortService : ICohortService
 
         if (cohort == null) return Result<bool>.Failure(Error.NotFound("Cohort.NotFound", "Kohort tapılmadı."));
 
-        if (!isAdmin && cohort.Course?.InstructorId != currentUserId)
+        if (!isAdmin)
         {
-            return Result<bool>.Failure(Error.Forbidden("Cohort.Forbidden", "Tələbəni bərpa etmək səlahiyyətiniz yoxdur."));
+            return Result<bool>.Failure(Error.Forbidden("Cohort.ReinstateAdminOnly", "Xaric edilmiş tələbəni yalnız Admin bərpa edə bilər."));
         }
 
         var enrollment = await _context.CohortEnrollments
@@ -586,6 +623,7 @@ public class CohortService : ICohortService
         var activeEnrollments = cohort.Enrollments.Where(e => !e.IsDeleted).ToList();
         var studentIds = activeEnrollments.Select(e => e.StudentId).Distinct().ToList();
         var userDict = await _userLookup.GetUsersByIdsAsync(studentIds, ct);
+        var manualGrades = await GetManualGradesAsync(cohort.Id, null, ct);
 
         var list = new List<CohortStudentDto>();
         foreach (var enr in activeEnrollments)
@@ -606,7 +644,10 @@ public class CohortService : ICohortService
                 OfficialFinalScore: enr.OfficialFinalScore,
                 IsProvisional: enr.IsProvisional,
                 HasAbsenceWarning: enr.HasAbsenceWarning,
-                EffectiveAbsences: effectiveAbsence
+                EffectiveAbsences: effectiveAbsence,
+                EnrollmentId: enr.Id,
+                MiniProjectGrade: FindGrade(manualGrades, enr.StudentId, GradeComponentType.MiniProject),
+                FinalGrade: FindGrade(manualGrades, enr.StudentId, GradeComponentType.Final)
             ));
         }
 
@@ -633,12 +674,14 @@ public class CohortService : ICohortService
             return Result<FinishCohortResultDto>.Failure(Error.Forbidden("Cohort.Forbidden", "Kohortu bitirmək səlahiyyətiniz yoxdur."));
         }
 
-        // Kohort statusunu Finished edirik
+        var finalized = await _gradeService.FinalizeCohortGradesAsync(cohortId, currentUserId, isAdmin, ct);
+        if (finalized.IsFailure)
+        {
+            return Result<FinishCohortResultDto>.Failure(finalized.Error);
+        }
+
         cohort.Status = CohortStatus.Finished;
         cohort.EndDate ??= DateTime.UtcNow;
-
-        // Balların rəsmiləşdirilməsi
-        await _gradeService.FinalizeCohortGradesAsync(cohortId, currentUserId, isAdmin, ct);
 
         // Hər bir tələbə üçün sertifikat siyasətinin qiymətləndirilməsi
         var enrollments = cohort.Enrollments.Where(e => !e.IsDeleted).ToList();
@@ -738,6 +781,7 @@ public class CohortService : ICohortService
         var absent = records.Count(r => r.Status == AttendanceStatus.Absent);
         var late = records.Count(r => r.Status == AttendanceStatus.Late);
         var effectiveAbsence = absent + (late / cohort.LateToAbsenceRatio);
+        var manualGrades = await GetManualGradesAsync(cohort.Id, studentId, ct);
 
         var dto = new CohortStudentDto(
             StudentId: enrollment.StudentId,
@@ -748,11 +792,43 @@ public class CohortService : ICohortService
             OfficialFinalScore: enrollment.OfficialFinalScore,
             IsProvisional: enrollment.IsProvisional,
             HasAbsenceWarning: enrollment.HasAbsenceWarning,
-            EffectiveAbsences: effectiveAbsence
+            EffectiveAbsences: effectiveAbsence,
+            EnrollmentId: enrollment.Id,
+            MiniProjectGrade: FindGrade(manualGrades, studentId, GradeComponentType.MiniProject),
+            FinalGrade: FindGrade(manualGrades, studentId, GradeComponentType.Final)
         );
 
         return Result<IReadOnlyCollection<CohortStudentDto>>.Success([dto]);
     }
+
+    private async Task<Dictionary<(Guid StudentId, GradeComponentType Type), decimal>> GetManualGradesAsync(
+        Guid cohortId,
+        Guid? studentId,
+        CancellationToken ct)
+    {
+        var query = _context.CohortGradeEntries
+            .AsNoTracking()
+            .Where(g => g.CohortId == cohortId && !g.IsDeleted
+                        && (g.ComponentType == GradeComponentType.MiniProject || g.ComponentType == GradeComponentType.Final));
+        if (studentId.HasValue)
+        {
+            query = query.Where(g => g.StudentId == studentId.Value);
+        }
+
+        var entries = await query
+            .Select(g => new { g.StudentId, g.ComponentType, g.Score })
+            .ToListAsync(ct);
+
+        return entries
+            .GroupBy(g => (g.StudentId, g.ComponentType))
+            .ToDictionary(g => g.Key, g => g.First().Score);
+    }
+
+    private static decimal? FindGrade(
+        Dictionary<(Guid StudentId, GradeComponentType Type), decimal> grades,
+        Guid studentId,
+        GradeComponentType type) =>
+        grades.TryGetValue((studentId, type), out var score) ? score : null;
 
     public async Task<Result<SetFinalDeadlineResultDto>> SetFinalDeadlineAsync(
         Guid cohortId,

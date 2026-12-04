@@ -19,7 +19,7 @@ public class Stage12RegisterAndProfileIntegrationTests : IClassFixture<CustomWeb
 
     public Stage12RegisterAndProfileIntegrationTests(CustomWebApplicationFactory factory)
     {
-        _client = factory.CreateClient();
+        _client = factory.CreateClient(new() { HandleCookies = false });
         _noRedirectClient = factory.CreateClient(new WebApplicationFactoryClientOptions
         {
             AllowAutoRedirect = false
@@ -59,7 +59,7 @@ public class Stage12RegisterAndProfileIntegrationTests : IClassFixture<CustomWeb
         var auth = await regRes.Content.ReadFromJsonAsync<AuthResponseDto>();
         auth.Should().NotBeNull();
         auth!.AccessToken.Should().NotBeNullOrWhiteSpace();
-        auth.RefreshToken.Should().NotBeNullOrWhiteSpace();
+        RefreshCookie.TryRead(regRes).Should().NotBeNullOrWhiteSpace();
         auth.User.Roles.Should().Contain(UserRoles.Student);
 
         using var req = new HttpRequestMessage(HttpMethod.Get, "/api/v1/account/me");

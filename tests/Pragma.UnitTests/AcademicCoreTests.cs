@@ -293,6 +293,70 @@ public class AcademicCoreTests
     }
 
     [Fact]
+    public async Task AttendanceService_StudentNotEnrolledInCohort_ReturnsValidation()
+    {
+        using var context = CreateInMemoryContext();
+        var (cohort, teacherId, studentId) = await ArrangeMondayCohortAsync(context);
+        var outsiderId = Guid.NewGuid();
+        var service = CreateAttendanceService(context, new DateTimeOffset(2026, 11, 13, 10, 0, 0, TimeSpan.FromHours(4)));
+
+        var dto = new BulkAttendanceDto(new DateOnly(2026, 11, 9), new List<AttendanceEntryDto>
+        {
+            new(studentId, AttendanceStatus.Present),
+            new(outsiderId, AttendanceStatus.Absent)
+        });
+
+        var result = await service.RecordBulkAttendanceAsync(cohort.Id, dto, teacherId, isAdmin: false);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("Attendance.StudentNotInCohort", result.Error.Code);
+        Assert.False(await context.AttendanceRecords.AnyAsync());
+    }
+
+    [Fact]
+    public async Task AttendanceService_FutureDate_ReturnsValidation()
+    {
+        using var context = CreateInMemoryContext();
+        var (cohort, teacherId, studentId) = await ArrangeMondayCohortAsync(context);
+        var service = CreateAttendanceService(context, new DateTimeOffset(2026, 11, 13, 10, 0, 0, TimeSpan.FromHours(4)));
+
+        var dto = new BulkAttendanceDto(new DateOnly(2026, 11, 16), new List<AttendanceEntryDto>
+        {
+            new(studentId, AttendanceStatus.Present)
+        });
+
+        var result = await service.RecordBulkAttendanceAsync(cohort.Id, dto, teacherId, isAdmin: true);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("Attendance.FutureDate", result.Error.Code);
+    }
+
+    private static async Task<(Cohort Cohort, Guid TeacherId, Guid StudentId)> ArrangeMondayCohortAsync(AppDbContext context)
+    {
+        var teacherId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        var course = new Course { Title = "Attendance Validation", Slug = "attendance-validation", DeliveryMode = DeliveryMode.Cohort };
+        context.Courses.Add(course);
+        var cohort = new Cohort
+        {
+            CourseId = course.Id,
+            TeacherId = teacherId,
+            Name = "Qrup Validation",
+            Status = CohortStatus.Active,
+            StartDate = DateTime.UtcNow.AddMonths(-1),
+            EndDate = DateTime.UtcNow.AddMonths(2)
+        };
+        cohort.Schedules.Add(new CohortSchedule { CohortId = cohort.Id, DayOfWeek = DayOfWeek.Monday, StartTime = new TimeSpan(19, 0, 0), EndTime = new TimeSpan(21, 0, 0) });
+        cohort.Enrollments.Add(new CohortEnrollment { CohortId = cohort.Id, StudentId = studentId, Status = CohortEnrollmentStatus.Enrolled });
+        context.Cohorts.Add(cohort);
+        await context.SaveChangesAsync();
+        return (cohort, teacherId, studentId);
+    }
+
+    private static AttendanceService CreateAttendanceService(AppDbContext context, DateTimeOffset now) =>
+        new(context, new Mock<IUserLookupService>().Object, new Mock<IAuditLogService>().Object, new FakeTimeProvider(now));
+
+    [Fact]
     public async Task AttendanceService_TeacherRecordingAfter7Days_ReturnsForbidden()
     {
         using var context = CreateInMemoryContext();
@@ -408,6 +472,8 @@ public class AcademicCoreTests
 
         var auditMock = new Mock<IAuditLogService>();
         var userLookupMock = new Mock<IUserLookupService>();
+        userLookupMock.Setup(u => u.GetUserByIdAsync(adminId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new UserBasicInfoDto(adminId, "Admin User", "admin@pragma.az"));
         var attendanceService = new AttendanceService(context, userLookupMock.Object, auditMock.Object, timeProvider);
 
         var dto = new BulkAttendanceDto(
@@ -423,7 +489,7 @@ public class AcademicCoreTests
         Assert.True(result.IsSuccess);
         auditMock.Verify(a => a.LogAsync(
             adminId,
-            "Admin",
+            "admin@pragma.az",
             "AdminAttendanceOverride",
             nameof(Cohort),
             cohort.Id.ToString(),
@@ -508,6 +574,15 @@ public class AcademicCoreTests
         Assert.Equal(CohortEnrollmentStatus.Dropped, updatedEnrollment.Status);
         Assert.True(updatedEnrollment.HasAbsenceWarning);
         Assert.NotNull(updatedEnrollment.DroppedReason);
+        auditMock.Verify(a => a.LogAsync(
+            teacherId,
+            It.IsAny<string?>(),
+            "StudentAutoDropped",
+            nameof(CohortEnrollment),
+            updatedEnrollment.Id.ToString(),
+            It.IsAny<string>(),
+            null,
+            It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -1022,8 +1097,26 @@ public class AcademicCoreTests
         Assert.True(savedEnrollmentB.IsProvisional);
 
         var savedEnrollmentC = await context.CohortEnrollments.FirstAsync(e => e.CohortId == cohort.Id && e.StudentId == studentC);
-        Assert.Equal(80.0m, savedEnrollmentC.OfficialFinalScore);
-        Assert.True(savedEnrollmentC.IsProvisional);
+        // Final qiymətlənib → rəsmi bal: cəhd edilməmiş quiz və çatışmayan Mini 0 sayılır, 0×0.3 + 0×0.3 + 80×0.4
+        Assert.Equal(32.0m, savedEnrollmentC.OfficialFinalScore);
+        Assert.False(savedEnrollmentC.IsProvisional);
+    }
+
+    [Theory]
+    [InlineData(false, 100.0)]
+    [InlineData(true, 50.0)]
+    public void CalculateQuizAverage_ProvisionalUsesAttemptedOnly_OfficialCountsMissingAsZero(bool isOfficial, double expected)
+    {
+        var quizA = Guid.NewGuid();
+        var attempts = new[]
+        {
+            new QuizAttempt { QuizId = quizA, ScorePercentage = 80 },
+            new QuizAttempt { QuizId = quizA, ScorePercentage = 100 }
+        };
+
+        var average = AcademicGradeService.CalculateQuizAverage(attempts, totalQuizzes: 2, isOfficial);
+
+        Assert.Equal((decimal)expected, average);
     }
 
     [Fact]
@@ -1076,6 +1169,42 @@ public class AcademicCoreTests
 
         Assert.False(result.IsSuccess);
         Assert.Equal("Cohort.DeliveryModeMismatch", result.Error.Code);
+    }
+
+    [Theory]
+    [InlineData(false, "Cohort.InvalidTeacher")]
+    [InlineData(true, null)]
+    public async Task CohortService_CreateCohort_ValidatesTeacherRole(bool isValidTeacher, string? expectedError)
+    {
+        using var context = CreateInMemoryContext();
+        var instructorId = Guid.NewGuid();
+        var teacherId = Guid.NewGuid();
+        var course = new Course { Title = "Cohort Teacher Check", Slug = "cohort-teacher-check", InstructorId = instructorId, DeliveryMode = DeliveryMode.Cohort };
+        context.Courses.Add(course);
+        await context.SaveChangesAsync();
+
+        var userLookupMock = new Mock<IUserLookupService>();
+        userLookupMock.Setup(u => u.IsActiveUserInAnyRoleAsync(teacherId,
+                It.Is<IReadOnlyCollection<string>>(r => r.Contains(UserRoles.Teacher) && r.Contains(UserRoles.Instructor)),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(isValidTeacher);
+        var cohortService = new CohortService(
+            context,
+            userLookupMock.Object,
+            new CreateCohortValidator(),
+            new UpdateCohortValidator(),
+            new CreateCohortScheduleValidator(),
+            new Mock<IAcademicGradeService>().Object,
+            new Mock<ICertificateEligibilityPolicy>().Object);
+
+        var dto = new CreateCohortDto("Qrup Teacher", course.Id, teacherId, DateTime.UtcNow.AddDays(7), DateTime.UtcNow.AddMonths(3), 60, 30, 30, 40, 6, 3);
+        var result = await cohortService.CreateCohortAsync(dto, instructorId, isAdmin: false);
+
+        Assert.Equal(expectedError == null, result.IsSuccess);
+        if (expectedError != null)
+        {
+            Assert.Equal(expectedError, result.Error.Code);
+        }
     }
 
     #endregion

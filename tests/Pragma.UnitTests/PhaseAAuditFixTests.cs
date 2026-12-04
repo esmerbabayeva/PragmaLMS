@@ -173,8 +173,8 @@ public class PhaseAAuditFixTests
         var user = new ApplicationUser
         {
             Id = Guid.NewGuid(),
-            Email = "student@pragma.edu.az",
-            UserName = "student@pragma.edu.az",
+            Email = "aytac@pragma.edu.az",
+            UserName = "aytac@pragma.edu.az",
             FirstName = "Ali",
             LastName = "Valiyev",
             IsActive = true,

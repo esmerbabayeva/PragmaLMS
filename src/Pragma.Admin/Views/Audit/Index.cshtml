@@ -55,7 +55,7 @@
 <!-- Audit Qeydləri Cədvəli -->
 <div class="card shadow-sm border-0 overflow-hidden">
     <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0 text-nowrap">
+        <table class="table table-hover align-middle mb-0 text-nowrap no-sticky-actions">
             <thead class="table-light text-uppercase font-monospace" style="font-size: 11px;">
                 <tr>
                     <th class="ps-4">Tarix (UTC)</th>
@@ -81,7 +81,7 @@
                     {
                         <tr>
                             <td class="ps-4 font-monospace small">
-                                @log.CreatedAtUtc.ToString("dd.MM.yyyy HH:mm:ss")
+                                @log.CreatedAtUtc.ToBakuString("dd.MM.yyyy HH:mm:ss")
                             </td>
                             <td>
                                 <div class="fw-semibold">@(string.IsNullOrEmpty(log.UserEmail) ? "Sistem / Anonim" : log.UserEmail)</div>

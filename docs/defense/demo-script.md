@@ -10,7 +10,7 @@ Bu ssenari müdafiə zamanı vaxtı dəqiq idarə etmək, sistemin bütün unika
 | Vaxt | Bölmə | Əsas Mövzu & Nümayiş Obyekti | İstifadə Edilən Hesab / Port |
 | :--- | :--- | :--- | :--- |
 | **00:00 – 01:30** | Giriş & Arxitektura | Layihə missiyası, Onion Architecture, .NET 10, Texnoloji yığın | Təqdimat slaydı / IDE |
-| **01:30 – 03:00** | Addım 1 & 2 | Login, JWT & Refresh Rotation, Video 90% qaydası, Smart Notes, Pro Gating | `student@pragma.edu.az` (Port 7143/5298) |
+| **01:30 – 03:00** | Addım 1 & 2 | Login, JWT & Refresh Rotation, Video 90% qaydası, Smart Notes, Pro Gating | `aytac@pragma.edu.az` (Port 7143/5298) |
 | **03:00 – 04:30** | Addım 3 | Qlobal Sokratik AI Mentoru, Rate limiting, Injection müdafiəsi | Tələbə Portalı AI Vidceti |
 | **04:30 – 06:30** | Addım 4 & 5 | 30/30/40 Qiymət düsturu, CS-2026-FINAL, Davamiyyət (3:1), Dropped, 7 Gün qaydası | `teacher@pragma.edu.az` (Port 7143/5298) |
 | **06:30 – 08:00** | Addım 6 & 7 | QuestPDF 2 növ sertifikat, QR /verify/{code}, ClosedXML 3 vərəqli Excel | Tələbə / Müəllim Portalı |
@@ -33,7 +33,7 @@ Bu ssenari müdafiə zamanı vaxtı dəqiq idarə etmək, sistemin bütün unika
 ### 📍 Dəqiqə 01:30 – 03:00: Tələbə Təcrübəsi, Video 90% və Pro Qorunması
 - **Əməliyyat:**  
   1. Brauzerdə `https://localhost:7143/portal/index.html` (və ya `http://localhost:5298/portal/index.html`) açılır.
-  2. `student@pragma.edu.az` (Əsmər - Pro tələbə) ilə daxil olunur.
+  2. `aytac@pragma.edu.az` (Aytac - Pro tələbə) ilə daxil olunur.
   3. F12 Network tabında qısaömürlü `AccessToken` və HttpOnly `RefreshToken` göstərilir.
   4. Kurs kataloqunda kurs seçilir və video dərs açılır.
   5. Video pleyerdə tərəqqi 90%-i keçdikdə dərsin avtomatik "Tamamlandı" olması və ümumi faizin yenilənməsi göstərilir.
@@ -57,7 +57,7 @@ Bu ssenari müdafiə zamanı vaxtı dəqiq idarə etmək, sistemin bütün unika
   1. Çıxış edilib `teacher@pragma.edu.az` ilə daxil olunur.
   2. "CS-2026-FINAL" kohortu açılır.
   3. **30/30/40 Qaydası:**  
-     - Əsmər: Kviz 100% $\times$ 30% + Mini 85% $\times$ 30% + Final 95% $\times$ 40% = **93.5 bal** (Diplom).
+     - Aytac: Kviz 100% $\times$ 30% + Mini 85% $\times$ 30% + Final 95% $\times$ 40% = **93.5 bal** (Diplom).
      - Leyla: Kviz 60% $\times$ 30% + Mini 65% $\times$ 30% + Final 60% $\times$ 40% = **61.5 bal** (İştirak).
   4. **Davamiyyət Modulu:**  
      - Davamiyyət cədvəli açılır: `Present`, `Absent`, `Excused`, `Late`.
@@ -70,7 +70,7 @@ Bu ssenari müdafiə zamanı vaxtı dəqiq idarə etmək, sistemin bütün unika
 
 ### 📍 Dəqiqə 06:30 – 08:00: QuestPDF Sertifikatları və ClosedXML Excel İxracı
 - **Əməliyyat:**  
-  1. Əsmərin **Diplom** sertifikatı açılır (Qızılı çərçivə, unikal kod: `PRAGMA-DIPLOMA-2026`, 93.5 bal).
+  1. Aytacın **Diplom** sertifikatı açılır (Qızılı çərçivə, unikal kod: `PRAGMA-DIPLOMA-2026`, 93.5 bal).
   2. Leylanın **İştirak** sertifikatı açılır (Göy çərçivə, unikal kod: `PRAGMA-ATTEND-2026`, 61.5 bal).
   3. Brauzerdə `/verify/PRAGMA-DIPLOMA-2026` linki açılır $\rightarrow$ QR oxunaraq ictimai doğrulama səhifəsinə yönlənir və tələbənin adı, kursu və balı təsdiqlənir.
   4. "Excel İxrac" düyməsinə kliklənir. Yüklənən `.xlsx` faylında 3 vərəq nümayiş etdirilir:

@@ -50,7 +50,8 @@ public class GroupsController : BaseApiController
         if (!currentUserId.HasValue) return Unauthorized();
 
         var isAdmin = _currentUserService.IsInRole(UserRoles.Admin);
-        var result = await _groupService.GetGroupDetailAsync(cohortId, currentUserId.Value, isAdmin, ct);
+        var isInstructor = _currentUserService.IsInRole(UserRoles.Instructor);
+        var result = await _groupService.GetGroupDetailAsync(cohortId, currentUserId.Value, isAdmin, isInstructor, ct);
         return HandleResult(result);
     }
 }

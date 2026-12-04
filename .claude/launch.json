@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "pragma-api",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "src/Pragma.API", "--launch-profile", "https"],
+      "port": 5298
+    },
+    {
+      "name": "pragma-admin",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "src/Pragma.Admin", "--launch-profile", "http"],
+      "port": 5089
+    }
+  ]
+}

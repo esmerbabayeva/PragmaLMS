@@ -51,6 +51,9 @@ public static class AuthorizationPolicies
     /// <summary>Tələbələrə qiymət qoymaq (quiz, mini layihə, final, davamiyyət) və şərh yazmaq (Admin, Instructor və Teacher).</summary>
     public const string CanGradeStudents = "CanGradeStudents";
 
+    /// <summary>Elan yaratmaq (Admin, Teacher və təsdiqlənmiş Instructor).</summary>
+    public const string CanPostAnnouncements = "CanPostAnnouncements";
+
     /// <summary>Nəticələrə, qiymət cədvəlinə (Gradebook) baxmaq və Excel ixrac etmək (Admin, Instructor və Teacher).</summary>
     public const string CanViewResults = "CanViewResults";
 

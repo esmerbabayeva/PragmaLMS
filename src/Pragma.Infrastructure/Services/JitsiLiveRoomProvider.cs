@@ -159,7 +159,7 @@ public class JitsiLiveRoomProvider : ILiveRoomProvider
 
         var header = new JwtHeader(credentials);
         var nowUnix = DateTimeOffset.UtcNow.AddSeconds(-10).ToUnixTimeSeconds();
-        var expUnix = new DateTimeOffset(expireAtUtc).ToUnixTimeSeconds();
+        var expUnix = UtcTime.ToUnixSeconds(expireAtUtc);
 
         var userDict = new Dictionary<string, object>
         {
@@ -167,7 +167,6 @@ public class JitsiLiveRoomProvider : ILiveRoomProvider
             ["name"] = string.IsNullOrWhiteSpace(participant?.FullName)
                 ? (isOwner ? "Instructor" : "Student")
                 : participant.FullName,
-            ["email"] = participant?.Email ?? string.Empty,
             ["moderator"] = isOwner
         };
 

@@ -37,8 +37,8 @@ public class LessonGatingService : ILessonGatingService
 
         var passed = (await _context.QuizAttempts
             .AsNoTracking()
-            .Where(a => a.StudentId == studentId && a.IsPassed && a.Status == QuizAttemptStatus.Completed && quizIds.Contains(a.QuizId))
-            .Select(a => a.QuizId)
+            .Where(a => a.StudentId == studentId && a.IsPassed && a.Status == QuizAttemptStatus.Completed && a.QuizId.HasValue && quizIds.Contains(a.QuizId.Value))
+            .Select(a => a.QuizId!.Value)
             .Distinct()
             .ToListAsync(ct)).ToHashSet();
 

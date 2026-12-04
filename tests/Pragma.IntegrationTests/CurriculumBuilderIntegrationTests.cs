@@ -33,7 +33,7 @@ public class CurriculumBuilderIntegrationTests : IClassFixture<CustomWebApplicat
         var client = _factory.CreateClient();
         var res = await client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto(InstructorEmail, CustomWebApplicationFactory.TestDefaultPassword));
         res.StatusCode.Should().Be(HttpStatusCode.OK);
-        var token = (await res.Content.ReadFromJsonAsync<TokenResultDto>())!.AccessToken;
+        var token = (await res.Content.ReadFromJsonAsync<AuthResponseDto>())!.AccessToken;
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return client;
     }

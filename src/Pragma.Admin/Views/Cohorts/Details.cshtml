@@ -2,6 +2,7 @@
 @using Pragma.Domain.Enums
 @{
     ViewData["Title"] = $"{Model.Cohort.Name} - Kohort Detalları";
+    var bakuToday = Pragma.Application.Common.TimeProviderExtensions.GetBakuToday(TimeProvider.System).ToString("yyyy-MM-dd");
 }
 
 <div class="d-flex align-items-center justify-content-between mb-4">
@@ -30,6 +31,9 @@
     <div class="d-flex gap-2">
         <a asp-action="Edit" asp-route-id="@Model.Cohort.Id" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
             <i class="fa-solid fa-pen-to-square me-1"></i> Redaktə Et
+        </a>
+        <a asp-action="Certificates" asp-route-id="@Model.Cohort.Id" class="btn btn-outline-success btn-sm rounded-pill px-3">
+            <i class="fa-solid fa-award me-1"></i> Sertifikat qərarı
         </a>
         <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#enrollStudentModal">
             <i class="fa-solid fa-user-plus me-1"></i> Tələbə Əlavə Et
@@ -179,17 +183,22 @@
                             <td class="text-end pe-4">
                                 <div class="btn-group btn-group-sm">
                                     <button type="button" class="btn btn-outline-warning rounded-pill px-2.5"
-                                            onclick="openAdjustModal('@st.StudentId', '@st.FullName', '', '', '@st.EffectiveAbsences', '0')">
+                                            data-enrollment-id="@st.EnrollmentId" data-student-name="@st.FullName"
+                                            data-mini="@st.MiniProjectGrade?.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                            data-final="@st.FinalGrade?.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                            onclick="openAdjustModal(this)">
                                         <i class="fa-solid fa-sliders me-1"></i> Bal
                                     </button>
                                     <button type="button" class="btn btn-outline-info rounded-pill px-2.5 ms-1"
-                                            onclick="openAttendanceModal('@st.StudentId', '@st.FullName')">
+                                            data-student-id="@st.StudentId" data-student-name="@st.FullName"
+                                            onclick="openAttendanceModal(this)">
                                         <i class="fa-solid fa-calendar-check me-1"></i> Davamiyyət
                                     </button>
                                     @if (st.Status == CohortEnrollmentStatus.Dropped)
                                     {
                                         <button type="button" class="btn btn-outline-success rounded-pill px-2.5 ms-1"
-                                                onclick="openReinstateModal('@st.StudentId', '@st.FullName')">
+                                                data-student-id="@st.StudentId" data-student-name="@st.FullName"
+                                                onclick="openReinstateModal(this)">
                                             <i class="fa-solid fa-user-check me-1"></i> Bərpa Et
                                         </button>
                                     }
@@ -229,12 +238,12 @@
     </div>
 </div>
 
-<!-- MODAL 2: İNZİBATİ BAL VƏ DAVAMİYYƏT DÜZƏLİŞİ -->
+<!-- MODAL 2: İNZİBATİ BAL DÜZƏLİŞİ -->
 <div class="modal fade" id="adjustGradeModal" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content rounded-4 border-0 shadow">
             <div class="modal-header border-bottom-0 pb-0">
-                <h5 class="modal-title fw-bold">İnzibati Bal və Davamiyyət Düzəlişi ⚖️</h5>
+                <h5 class="modal-title fw-bold">İnzibati Bal Düzəlişi ⚖️</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <form asp-action="AdjustGrade" method="post">
@@ -264,15 +273,8 @@
                         </div>
                     </div>
 
-                    <div class="row g-2 mb-3">
-                        <div class="col-6">
-                            <label asp-for="AdjustGrade.AbsentCount" class="form-label small fw-semibold">Qayıb Sayı</label>
-                            <input asp-for="AdjustGrade.AbsentCount" id="modalAbsent" type="number" min="0" max="50" class="form-control rounded-3" />
-                        </div>
-                        <div class="col-6">
-                            <label asp-for="AdjustGrade.LateCount" class="form-label small fw-semibold">Gecikmə Sayı</label>
-                            <input asp-for="AdjustGrade.LateCount" id="modalLate" type="number" min="0" max="50" class="form-control rounded-3" />
-                        </div>
+                    <div class="form-text small mb-3">
+                        Davamiyyət burada düzəldilmir: «Davamiyyət» düyməsi ilə dərs günü üzrə status dəyişin.
                     </div>
 
                     <div class="mb-3">
@@ -345,7 +347,7 @@
                     </div>
                     <div class="mb-3">
                         <label class="form-label small fw-semibold">Dərs Tarixi *</label>
-                        <input type="date" name="Date" class="form-control rounded-3" value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" required />
+                        <input type="date" name="Date" class="form-control rounded-3" value="@bakuToday" max="@bakuToday" required />
                     </div>
                     <div class="mb-3">
                         <label class="form-label small fw-semibold">Davamiyyət Statusu *</label>
@@ -372,29 +374,30 @@
 
 @section Scripts {
     <script>
-        function openAdjustModal(enrollmentId, studentName, mini, final, absent, late) {
-            document.getElementById('modalEnrollmentId').value = enrollmentId;
-            document.getElementById('modalStudentName').textContent = studentName;
-            document.getElementById('modalMini').value = mini !== '' && mini !== 'null' ? mini : '';
-            document.getElementById('modalFinal').value = final !== '' && final !== 'null' ? final : '';
-            document.getElementById('modalAbsent').value = absent;
-            document.getElementById('modalLate').value = late;
+        function openAdjustModal(button) {
+            var d = button.dataset;
+            document.getElementById('modalEnrollmentId').value = d.enrollmentId;
+            document.getElementById('modalStudentName').textContent = d.studentName;
+            document.getElementById('modalMini').value = d.mini || '';
+            document.getElementById('modalFinal').value = d.final || '';
 
             var modal = new bootstrap.Modal(document.getElementById('adjustGradeModal'));
             modal.show();
         }
 
-        function openReinstateModal(studentId, studentName) {
-            document.getElementById('reinstateStudentId').value = studentId;
-            document.getElementById('reinstateStudentName').textContent = studentName;
+        function openReinstateModal(button) {
+            var d = button.dataset;
+            document.getElementById('reinstateStudentId').value = d.studentId;
+            document.getElementById('reinstateStudentName').textContent = d.studentName;
 
             var modal = new bootstrap.Modal(document.getElementById('reinstateStudentModal'));
             modal.show();
         }
 
-        function openAttendanceModal(studentId, studentName) {
-            document.getElementById('attendanceStudentId').value = studentId;
-            document.getElementById('attendanceStudentName').textContent = studentName;
+        function openAttendanceModal(button) {
+            var d = button.dataset;
+            document.getElementById('attendanceStudentId').value = d.studentId;
+            document.getElementById('attendanceStudentName').textContent = d.studentName;
 
             var modal = new bootstrap.Modal(document.getElementById('adjustAttendanceModal'));
             modal.show();

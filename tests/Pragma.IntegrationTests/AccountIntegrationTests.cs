@@ -34,11 +34,12 @@ public class AccountIntegrationTests : IClassFixture<AccountIntegrationTestsFact
 {
     private readonly AccountIntegrationTestsFactory _factory;
     private readonly HttpClient _client;
+    private readonly Dictionary<Guid, string> _refreshTokens = new();
 
     public AccountIntegrationTests(AccountIntegrationTestsFactory factory)
     {
         _factory = factory;
-        _client = factory.CreateClient();
+        _client = factory.CreateClient(new() { HandleCookies = false });
     }
 
     private static string NewRuntimePassword(string suffix = "1a!") => $"TestPw!{Guid.NewGuid():N}{suffix}";
@@ -58,8 +59,11 @@ public class AccountIntegrationTests : IClassFixture<AccountIntegrationTestsFact
         regRes.StatusCode.Should().Be(HttpStatusCode.OK);
         var auth = await regRes.Content.ReadFromJsonAsync<AuthResponseDto>();
         auth.Should().NotBeNull();
+        _refreshTokens[auth!.User.Id] = RefreshCookie.Read(regRes);
         return (auth!, pw);
     }
+
+    private string RefreshTokenOf(AuthResponseDto auth) => _refreshTokens[auth.User.Id];
 
     private HttpClient CreateAuthedClient(string accessToken)
     {
@@ -154,8 +158,7 @@ public class AccountIntegrationTests : IClassFixture<AccountIntegrationTestsFact
         okRes.StatusCode.Should().Be(HttpStatusCode.OK);
 
         // 5. Köhnə refresh token ləğv edilmiş olmalıdır -> 401
-        var refreshRes = await _client.PostAsJsonAsync("/api/v1/auth/refresh",
-            new RefreshTokenRequestDto(auth.RefreshToken));
+        var refreshRes = await RefreshCookie.RefreshAsync(_client, RefreshTokenOf(auth));
         refreshRes.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 
         // 6. Köhnə parol ilə giriş uğursuz, yeni parol ilə uğurlu olmalıdır
@@ -177,8 +180,7 @@ public class AccountIntegrationTests : IClassFixture<AccountIntegrationTestsFact
         var res = await client.PostAsync("/api/v1/account/logout-all", null);
         res.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var refreshRes = await _client.PostAsJsonAsync("/api/v1/auth/refresh",
-            new RefreshTokenRequestDto(auth.RefreshToken));
+        var refreshRes = await RefreshCookie.RefreshAsync(_client, RefreshTokenOf(auth));
         refreshRes.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
@@ -226,8 +228,7 @@ public class AccountIntegrationTests : IClassFixture<AccountIntegrationTestsFact
         confirmRes.StatusCode.Should().Be(HttpStatusCode.OK);
 
         // Köhnə refresh token ləğv edilib
-        var refreshRes = await _client.PostAsJsonAsync("/api/v1/auth/refresh",
-            new RefreshTokenRequestDto(userA.RefreshToken));
+        var refreshRes = await RefreshCookie.RefreshAsync(_client, RefreshTokenOf(userA));
         refreshRes.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 
         // Yeni e-poçtla giriş uğurludur və /me yeni e-poçtu qaytarır
@@ -276,24 +277,21 @@ public class AccountIntegrationTests : IClassFixture<AccountIntegrationTestsFact
         var (device1, pw) = await RegisterFreshStudentAsync();
         var login2Res = await _client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto(device1.User.Email, pw));
         login2Res.StatusCode.Should().Be(HttpStatusCode.OK);
-        var device2 = await login2Res.Content.ReadFromJsonAsync<AuthResponseDto>();
+        var device2RefreshToken = RefreshCookie.Read(login2Res);
 
-        using var client1 = CreateAuthedClient(device1.AccessToken);
-        var res = await client1.PostAsJsonAsync("/api/v1/account/logout-other-devices",
-            new LogoutOtherDevicesRequest(device1.RefreshToken));
+        var res = await RefreshCookie.PostAsync(_client, "/api/v1/account/logout-other-devices",
+            RefreshTokenOf(device1), bearerToken: device1.AccessToken);
         res.StatusCode.Should().Be(HttpStatusCode.OK);
-        var result = await res.Content.ReadFromJsonAsync<ChangePasswordResultDto>();
-        result.Should().NotBeNull();
-        result!.RefreshToken.Should().NotBeNullOrWhiteSpace();
+        var body = await res.Content.ReadAsStringAsync();
+        body.Should().NotContainEquivalentOf("\"refreshToken\"");
+        var rotatedRefreshToken = RefreshCookie.Read(res);
 
         // Device 2 refresh token ləğv edilməlidir
-        var refresh2 = await _client.PostAsJsonAsync("/api/v1/auth/refresh",
-            new RefreshTokenRequestDto(device2!.RefreshToken));
+        var refresh2 = await RefreshCookie.RefreshAsync(_client, device2RefreshToken);
         refresh2.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 
         // Device 1 rotated refresh token işləməyə davam etməlidir
-        var refresh1 = await _client.PostAsJsonAsync("/api/v1/auth/refresh",
-            new RefreshTokenRequestDto(result.RefreshToken));
+        var refresh1 = await RefreshCookie.RefreshAsync(_client, rotatedRefreshToken);
         refresh1.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 

@@ -5,6 +5,7 @@ using Pragma.Domain.Common;
 using Pragma.Domain.Entities;
 using Pragma.Domain.Enums;
 using Pragma.Infrastructure.Identity;
+using Pragma.Infrastructure.Persistence.Converters;
 
 namespace Pragma.Infrastructure.Persistence;
 
@@ -51,6 +52,14 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public DbSet<FinalSubmission> FinalSubmissions => Set<FinalSubmission>();
     public DbSet<LiveSession> LiveSessions => Set<LiveSession>();
     public DbSet<QuizSession> QuizSessions => Set<QuizSession>();
+    public DbSet<ProPayment> ProPayments => Set<ProPayment>();
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        base.ConfigureConventions(configurationBuilder);
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+        configurationBuilder.Properties<DateTime?>().HaveConversion<NullableUtcDateTimeConverter>();
+    }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -128,7 +137,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
         // 4. Kaskad qorunması
         builder.Entity<Enrollment>(entity =>
         {
-            entity.HasIndex(e => new { e.StudentId, e.CourseId }).IsUnique();
+            entity.HasIndex(e => new { e.StudentId, e.CourseId }).IsUnique().HasFilter("[IsDeleted] = 0");
 
             entity.HasOne(e => e.Course)
                   .WithMany(c => c.Enrollments)
@@ -231,7 +240,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
 
         builder.Entity<LessonProgress>(entity =>
         {
-            entity.HasIndex(lp => new { lp.StudentId, lp.LessonId }).IsUnique();
+            entity.HasIndex(lp => new { lp.StudentId, lp.LessonId }).IsUnique().HasFilter("[IsDeleted] = 0");
 
             entity.HasOne(lp => lp.Lesson)
                   .WithMany(l => l.Progresses)
@@ -289,7 +298,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
 
         builder.Entity<CohortEnrollment>(entity =>
         {
-            entity.HasIndex(ce => new { ce.CohortId, ce.StudentId }).IsUnique();
+            entity.HasIndex(ce => new { ce.CohortId, ce.StudentId }).IsUnique().HasFilter("[IsDeleted] = 0");
             entity.Property(ce => ce.OfficialFinalScore).HasPrecision(5, 2);
             entity.Property(ce => ce.FinalNotSubmitted).HasDefaultValue(false);
 
@@ -301,7 +310,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
 
         builder.Entity<AttendanceRecord>(entity =>
         {
-            entity.HasIndex(ar => new { ar.CohortId, ar.StudentId, ar.Date }).IsUnique();
+            entity.HasIndex(ar => new { ar.CohortId, ar.StudentId, ar.Date }).IsUnique().HasFilter("[IsDeleted] = 0");
             entity.Property(ar => ar.Note).HasMaxLength(250);
 
             entity.HasOne(ar => ar.Cohort)
@@ -467,6 +476,21 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
         builder.Entity<FinalSubmission>().HasQueryFilter(e => !e.IsDeleted);
         builder.Entity<LiveSession>().HasQueryFilter(e => !e.IsDeleted);
         builder.Entity<QuizSession>().HasQueryFilter(e => !e.IsDeleted);
+        builder.Entity<ProPayment>().HasQueryFilter(e => !e.IsDeleted);
+
+        builder.Entity<ProPayment>(entity =>
+        {
+            entity.Property(p => p.Amount).HasPrecision(18, 2);
+            entity.Property(p => p.Currency).HasMaxLength(3).IsRequired();
+            entity.Property(p => p.Provider).HasMaxLength(50).IsRequired();
+            entity.Property(p => p.CardBrand).HasMaxLength(20);
+            entity.Property(p => p.CardLast4).HasMaxLength(4);
+            entity.Property(p => p.FailureCode).HasMaxLength(50);
+            entity.Property(p => p.FailureMessage).HasMaxLength(300);
+            entity.Property(p => p.ReceiptNumber).HasMaxLength(32);
+            entity.HasIndex(p => p.ReceiptNumber).IsUnique().HasFilter("[ReceiptNumber] IS NOT NULL");
+            entity.HasIndex(p => new { p.UserId, p.Status, p.CreatedAtUtc });
+        });
 
         builder.Entity<QuizAttemptAnswer>(entity =>
         {
@@ -517,6 +541,8 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
             entity.Property(u => u.AutoPlayNextLesson).HasDefaultValue(false);
             entity.Property(u => u.IsProfilePublic).HasDefaultValue(true);
             entity.Property(u => u.ShowProgressOnProfile).HasDefaultValue(true);
+            entity.Property(u => u.AutoRenew).HasDefaultValue(false);
+            entity.HasIndex(u => new { u.AutoRenew, u.ProExpiresAtUtc });
         });
 
         // 6. BaseEntity RowVersion (Optimistic Concurrency)

@@ -28,7 +28,7 @@
         @if (u.IsPro)
         {
             <span class="badge bg-warning text-dark px-3 py-2">
-                <i class="fa-solid fa-crown me-1"></i> Pro @(u.ProExpiresAtUtc.HasValue ? $"({u.ProExpiresAtUtc.Value:dd.MM.yyyy})" : "(Limitsiz)")
+                <i class="fa-solid fa-crown me-1"></i> Pro @(u.ProExpiresAtUtc.HasValue ? $"({u.ProExpiresAtUtc.Value.ToBakuString("dd.MM.yyyy")})" : "(Limitsiz)")
             </span>
         }
         else
@@ -65,7 +65,7 @@
                 <dd class="col-sm-8">
                     @if (u.IsPro)
                     {
-                        <span class="fw-semibold text-warning-emphasis">Aktiv — Bitmə tarixi: @(u.ProExpiresAtUtc?.ToString("dd.MM.yyyy HH:mm") + " UTC" ?? "Təyin edilməyib")</span>
+                        <span class="fw-semibold text-warning-emphasis">Aktiv — Bitmə tarixi: @(u.ProExpiresAtUtc.HasValue ? u.ProExpiresAtUtc.Value.ToBakuString("dd.MM.yyyy HH:mm") : "Təyin edilməyib")</span>
                     }
                     else
                     {
@@ -74,7 +74,7 @@
                 </dd>
 
                 <dt class="col-sm-4 text-muted">Qeydiyyat Tarixi</dt>
-                <dd class="col-sm-8 font-monospace">@u.CreatedAtUtc.ToString("dd.MM.yyyy HH:mm") UTC</dd>
+                <dd class="col-sm-8 font-monospace">@u.CreatedAtUtc.ToBakuString("dd.MM.yyyy HH:mm")</dd>
             </dl>
         </div>
     </div>

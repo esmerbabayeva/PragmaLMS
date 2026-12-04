@@ -1,8 +1,10 @@
+using Pragma.API.Configuration;
 using Asp.Versioning;
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Pragma.API.Middlewares;
 using Pragma.Application.Common;
 using Pragma.Application.Contracts;
 using Pragma.Application.DTOs.Account;
@@ -211,10 +213,10 @@ public class AccountController : BaseApiController
     /// </summary>
     [HttpPut("password")]
     [EnableRateLimiting("auth")]
-    [ProducesResponseType(typeof(ChangePasswordResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(PasswordSessionResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
-    public async Task<ActionResult<ChangePasswordResultDto>> ChangePassword(
+    public async Task<ActionResult<PasswordSessionResponseDto>> ChangePassword(
         [FromBody] ChangePasswordRequest request, CancellationToken ct)
     {
         var userId = _currentUserService.UserId;
@@ -238,19 +240,11 @@ public class AccountController : BaseApiController
             Request.Headers.UserAgent.ToString(),
             ct);
 
-        if (result.IsSuccess && !string.IsNullOrWhiteSpace(result.Value.RefreshToken) && result.Value.ExpiresUtc.HasValue)
-        {
-            Response.Cookies.Append("pragma_rt", result.Value.RefreshToken, new CookieOptions
-            {
-                HttpOnly = true,
-                Secure = Request.IsHttps || _environment.IsProduction(),
-                SameSite = SameSiteMode.Strict,
-                Expires = result.Value.ExpiresUtc.Value,
-                Path = "/"
-            });
-        }
+        if (result.IsFailure)
+            return HandleResult(result);
 
-        return HandleResult(result);
+        SetRefreshTokenCookie(result.Value);
+        return Ok(PasswordSessionResponseDto.From(result.Value));
     }
 
     /// <summary>
@@ -258,11 +252,11 @@ public class AccountController : BaseApiController
     /// </summary>
     [HttpPost("set-password")]
     [EnableRateLimiting("auth")]
-    [ProducesResponseType(typeof(ChangePasswordResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(PasswordSessionResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<ChangePasswordResultDto>> SetInitialPassword(
+    public async Task<ActionResult<PasswordSessionResponseDto>> SetInitialPassword(
         [FromBody] SetInitialPasswordRequest request, CancellationToken ct)
     {
         var userId = _currentUserService.UserId;
@@ -289,19 +283,11 @@ public class AccountController : BaseApiController
             Request.Headers.UserAgent.ToString(),
             ct);
 
-        if (result.IsSuccess && !string.IsNullOrWhiteSpace(result.Value.RefreshToken) && result.Value.ExpiresUtc.HasValue)
-        {
-            Response.Cookies.Append("pragma_rt", result.Value.RefreshToken, new CookieOptions
-            {
-                HttpOnly = true,
-                Secure = Request.IsHttps || _environment.IsProduction(),
-                SameSite = SameSiteMode.Strict,
-                Expires = result.Value.ExpiresUtc.Value,
-                Path = "/"
-            });
-        }
+        if (result.IsFailure)
+            return HandleResult(result);
 
-        return HandleResult(result);
+        SetRefreshTokenCookie(result.Value);
+        return Ok(PasswordSessionResponseDto.From(result.Value));
     }
 
     /// <summary>
@@ -365,9 +351,9 @@ public class AccountController : BaseApiController
     /// Bütün digər cihazlardan çıxış. Cari brauzer sessiyası qalır və yeni token cütü qaytarılır.
     /// </summary>
     [HttpPost("logout-other-devices")]
-    [ProducesResponseType(typeof(ChangePasswordResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(PasswordSessionResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
-    public async Task<ActionResult<ChangePasswordResultDto>> LogoutOtherDevices(
+    public async Task<ActionResult<PasswordSessionResponseDto>> LogoutOtherDevices(
         [FromBody] LogoutOtherDevicesRequest? request, CancellationToken ct)
     {
         var userId = _currentUserService.UserId;
@@ -386,19 +372,11 @@ public class AccountController : BaseApiController
             Request.Headers.UserAgent.ToString(),
             ct);
 
-        if (result.IsSuccess && !string.IsNullOrWhiteSpace(result.Value.RefreshToken) && result.Value.ExpiresUtc.HasValue)
-        {
-            Response.Cookies.Append("pragma_rt", result.Value.RefreshToken, new CookieOptions
-            {
-                HttpOnly = true,
-                Secure = Request.IsHttps || _environment.IsProduction(),
-                SameSite = SameSiteMode.Strict,
-                Expires = result.Value.ExpiresUtc.Value,
-                Path = "/"
-            });
-        }
+        if (result.IsFailure)
+            return HandleResult(result);
 
-        return HandleResult(result);
+        SetRefreshTokenCookie(result.Value);
+        return Ok(PasswordSessionResponseDto.From(result.Value));
     }
 
     /// <summary>
@@ -419,7 +397,7 @@ public class AccountController : BaseApiController
     /// İstifadəçinin profil şəklini yükləyir və ya yeniləyir (JPG, PNG, WebP, maksimum 2 MB).
     /// </summary>
     [HttpPost("avatar")]
-    [EnableRateLimiting("auth")]
+    [EnableRateLimiting(SessionRateLimitPolicy.Name)]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(2 * 1024 * 1024 + 65536)]
     [RequestFormLimits(MultipartBodyLengthLimit = 2 * 1024 * 1024 + 65536)]
@@ -452,7 +430,7 @@ public class AccountController : BaseApiController
     /// İstifadəçinin profil şəklini silir.
     /// </summary>
     [HttpDelete("avatar")]
-    [EnableRateLimiting("auth")]
+    [EnableRateLimiting(SessionRateLimitPolicy.Name)]
     [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<bool>> DeleteAvatar(CancellationToken ct)
@@ -479,7 +457,7 @@ public class AccountController : BaseApiController
         {
             Status = StatusCodes.Status400BadRequest,
             Title = "Validation Error",
-            Detail = "One or more validation errors occurred.",
+            Detail = LocalizedModelBindingMessages.ValidationDetail,
             Instance = HttpContext?.Request?.Path
         };
         foreach (var e in v.Errors)
@@ -491,5 +469,21 @@ public class AccountController : BaseApiController
         }
         pd.Extensions["traceId"] = HttpContext?.TraceIdentifier;
         return pd;
+    }
+
+    private void SetRefreshTokenCookie(ChangePasswordResultDto tokens)
+    {
+        var expiresUtc = tokens.RefreshTokenExpiresUtc ?? tokens.ExpiresUtc;
+        if (string.IsNullOrWhiteSpace(tokens.RefreshToken) || !expiresUtc.HasValue)
+            return;
+
+        Response.Cookies.Append("pragma_rt", tokens.RefreshToken, new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = Request.IsHttps || _environment.IsProduction(),
+            SameSite = SameSiteMode.Strict,
+            Expires = expiresUtc.Value,
+            Path = "/"
+        });
     }
 }

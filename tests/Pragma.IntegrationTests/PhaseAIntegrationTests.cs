@@ -56,6 +56,7 @@ public class PhaseAIntegrationTests : IClassFixture<AccountIntegrationTestsFacto
     private readonly AccountIntegrationTestsFactory _factory;
     private readonly AdminMvcWebApplicationFactory _adminFactory;
     private readonly HttpClient _client;
+    private readonly Dictionary<Guid, string> _refreshTokens = new();
 
     public PhaseAIntegrationTests(
         AccountIntegrationTestsFactory factory,
@@ -63,7 +64,7 @@ public class PhaseAIntegrationTests : IClassFixture<AccountIntegrationTestsFacto
     {
         _factory = factory;
         _adminFactory = adminFactory;
-        _client = factory.CreateClient();
+        _client = factory.CreateClient(new() { HandleCookies = false });
     }
 
     private static string NewRuntimePassword(string suffix = "1a!") => $"TestPa!{Guid.NewGuid():N}{suffix}";
@@ -98,6 +99,7 @@ public class PhaseAIntegrationTests : IClassFixture<AccountIntegrationTestsFacto
         loginRes.StatusCode.Should().Be(HttpStatusCode.OK);
         var auth = await loginRes.Content.ReadFromJsonAsync<AuthResponseDto>();
         auth.Should().NotBeNull();
+        _refreshTokens[auth!.User.Id] = RefreshCookie.Read(loginRes);
         return (auth!, pw);
     }
 
@@ -254,8 +256,7 @@ public class PhaseAIntegrationTests : IClassFixture<AccountIntegrationTestsFacto
             .Setup(x => x.LoginAsync("admin@pragma.edu.az", adminPw, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new AuthResponseDto(
                 "fake-admin-jwt", 120,
-                new UserDto(Guid.NewGuid(), "admin@pragma.edu.az", "Admin", "Super", "Admin Super", null, [UserRoles.Admin]),
-                RefreshToken: "fake-admin-rt"));
+                new UserDto(Guid.NewGuid(), "admin@pragma.edu.az", "Admin", "Super", "Admin Super", null, [UserRoles.Admin])));
 
         var loginPost = await mvcClient.PostAsync("/Account/Login", new FormUrlEncodedContent(new Dictionary<string, string>
         {
@@ -305,34 +306,34 @@ public class PhaseAIntegrationTests : IClassFixture<AccountIntegrationTestsFacto
         var login2Res = await _client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto(session1.User.Email, oldPw));
         login2Res.StatusCode.Should().Be(HttpStatusCode.OK);
         var session2 = (await login2Res.Content.ReadFromJsonAsync<AuthResponseDto>())!;
+        var session2RefreshToken = RefreshCookie.Read(login2Res);
 
         using var client1 = CreateAuthedClient(session1.AccessToken);
         var newPw = NewRuntimePassword("2b@");
 
         var changeRes = await client1.PutAsJsonAsync("/api/v1/account/password",
-            new ChangePasswordRequest(oldPw, newPw, newPw, session1.RefreshToken));
+            new ChangePasswordRequest(oldPw, newPw, newPw, _refreshTokens[session1.User.Id]));
         changeRes.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var pwResult = await changeRes.Content.ReadFromJsonAsync<ChangePasswordResultDto>();
+        (await changeRes.Content.ReadAsStringAsync()).Should().NotContainEquivalentOf("\"refreshToken\"");
+        var pwResult = await changeRes.Content.ReadFromJsonAsync<PasswordSessionResponseDto>();
         pwResult.Should().NotBeNull();
         pwResult!.Success.Should().BeTrue();
         pwResult.AccessToken.Should().NotBeNullOrWhiteSpace();
-        pwResult.RefreshToken.Should().NotBeNullOrWhiteSpace();
+        var rotatedRefreshToken = RefreshCookie.Read(changeRes);
 
         // Current session's new access & refresh tokens continue working
         using var newClient1 = CreateAuthedClient(pwResult.AccessToken!);
         (await newClient1.GetAsync("/api/v1/account/me")).StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var currentRefreshRes = await _client.PostAsJsonAsync("/api/v1/auth/refresh",
-            new RefreshTokenRequestDto(pwResult.RefreshToken!));
+        var currentRefreshRes = await RefreshCookie.RefreshAsync(_client, rotatedRefreshToken);
         currentRefreshRes.StatusCode.Should().Be(HttpStatusCode.OK);
 
         // Other device's access token is rejected immediately (SecurityStamp check) and refresh token is revoked
         using var client2 = CreateAuthedClient(session2.AccessToken);
         (await client2.GetAsync("/api/v1/account/me")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 
-        var otherRefreshRes = await _client.PostAsJsonAsync("/api/v1/auth/refresh",
-            new RefreshTokenRequestDto(session2.RefreshToken));
+        var otherRefreshRes = await RefreshCookie.RefreshAsync(_client, session2RefreshToken);
         otherRefreshRes.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 
         // Old password rejected, new password accepted

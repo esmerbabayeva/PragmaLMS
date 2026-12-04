@@ -32,7 +32,7 @@ Portalda tərcümə lüğətləri `window.PragmaI18n.az`, `.en`, `.ru` obyektlə
 
 ### 2.1 JWT və Refresh Token axını necə işləyir?
 İstifadəçi şifrə, Google Sign-In və ya şifrəsiz e-poçt kodu ilə daxil olduqda qısaömürlü JWT access token və `RefreshTokens` cədvəlində hash-lənmiş refresh token yaradılır. `JwtBearer` yoxlaması `ValidateIssuerSigningKey`, `ValidateIssuer`, `ValidateAudience`, `ValidateLifetime` ilə yanaşı `OnTokenValidated` daxilində istifadəçinin `SecurityStamp` və aktivlik statusunu da yoxlayır; portalda `apiFetch` / `PragmaApi` 401 aldıqda `/api/v1/auth/refresh` ilə tokeni avtomatik yeniləyir.
-- **Fayllar:** `src/Pragma.Infrastructure/Services/AuthService.cs`, `src/Pragma.Infrastructure/DependencyInjection.cs`, `src/Pragma.API/wwwroot/portal/js/api.js`
+- **Fayllar:** `src/Pragma.Infrastructure/Services/AuthService.cs`, `src/Pragma.Infrastructure/DependencyInjection.cs`, `src/Pragma.API/wwwroot/portal/index.html` (`refreshAccessToken`, `apiFetch`)
 
 ### 2.2 Rol əsaslı icazələr və siyasətlər necə tətbiq olunur?
 API endpoint-ləri `[Authorize]` atributu, rol məhdudiyyətləri (`Admin`, `Teacher`, `Instructor`, `Student`) və adlandırılmış siyasətlərlə (`AuthorizationPolicies.CanManageCohorts` kimi) qorunur. Hər controller əməliyyatından əvvəl `ICurrentUserService` üzərindən cari istifadəçi identifikatoru və rolları oxunaraq servis qatına ötürülür.
@@ -99,7 +99,7 @@ Tələbə dərs tamamladıqda `GamificationService.RecordActivityAsync` vasitəs
 - **Fayllar:** `src/Pragma.API/Controllers/SubscriptionController.cs`, `src/Pragma.Infrastructure/Services/UserLookupService.cs`, `README.md`
 
 ### 4.4 Canlı dərs sistemi (JaaS 8x8.vc, daimi otaqlar, heartbeat və 120s qaydası) necə işləyir?
-`JitsiLiveRoomProvider` JaaS (`8x8.vc`) üçün RS256 JWT generasiya edərək müəllimə `moderator=true`, tələbəyə `moderator=false` icazəsi verir; müəllim `POST /api/live-sessions/groups/{cohortId}/start-now` ilə istənilən vaxt qrup otağını idempotent başladır. Tələbə yalnız dərs `Live` olduqda qoşula bilir (əks halda `LiveSession.TeacherNotJoined`), müəllim tərəfi isə 40 saniyədən bir `heartbeat` göndərir və 120 saniyədən köhnə heartbeat aşkarlandıqda dərs oxuma/qoşulma zamanı avtomatik `Ended` edilir.
+`JitsiLiveRoomProvider` JaaS (`8x8.vc`) üçün RS256 JWT generasiya edərək müəllimə `moderator=true`, tələbəyə `moderator=false` icazəsi verir; müəllim `POST /api/live-sessions/groups/{cohortId}/start-now` ilə istənilən vaxt qrup otağını idempotent başladır. Tələbə yalnız dərs `Live` olduqda qoşula bilir (əks halda `LiveSession.TeacherNotJoined`), müəllim tərəfi isə 40 saniyədən bir `heartbeat` göndərir və 120 saniyədən köhnə heartbeat aşkarlandıqda dərs oxuma/qoşulma zamanı avtomatik `Ended` edilir. Heç heartbeat göndərməyən sessiya planlı başlanğıc + müddət + 30 dəqiqədən sonra `Ended` olur (`LiveSessionStaleness`). Dərsi başlatmaq və cədvəli idarə etmək hüququ tək yerdədir (`CohortHostAccess`): qrupun müəllimi və ya kursun **təsdiqlənmiş** Instructor-u. Admin `403 LiveSession.AdminCannotManage`, təsdiq gözləyən Instructor `403 InstructorPendingApproval`, başqa kursun Instructor-u `403 LiveSession.NotCohortHost` / `Group.AccessDenied` alır.
 - **Fayllar:** `src/Pragma.Infrastructure/Services/JitsiLiveRoomProvider.cs`, `src/Pragma.Application/Services/LiveSessionService.cs`, `src/Pragma.API/Controllers/LiveSessionsController.cs`, `src/Pragma.API/wwwroot/portal/js/modules/groups.js`
 
 ### 4.5 Davamiyyət və Gradebook hesablamaları necə aparılır?
@@ -137,3 +137,9 @@ JaaS (`8x8.vc`) istifadəsi xarici 8x8 hesabının plan kvotalarından (aylıq a
 ### 5.4 Gələcək inkişaf istiqamətləri nələrdir?
 Növbəti mərhələdə B2-P2 UI inteqrasiyasının tamamlanması, 15 saniyəlik `live-status` polling-in SignalR real-vaxt bildirişləri ilə əvəzlənməsi, genişləndirilmiş müəllim/admin analitika hesabatları və tələbələr üçün PWA / mobil tətbiq dəstəyi planlaşdırıla bilər.
 - **Fayllar:** `src/Pragma.API/wwwroot/portal/js/modules/groups.js`, `src/Pragma.API/Controllers/GroupsController.cs`, `src/Pragma.API/Controllers/NotificationsController.cs`
+
+### Rate limit proxy arxasında necə işləyir?
+Rate limit siyasətləri (`auth` 10/dəq, `session` 60/dəq, `verify` 20/dəq, `payments` 20/dəq) müştəri IP-si və ya istifadəçi ID-si ilə bölünür. Reverse proxy arxasında `ForwardedHeaders:Enabled=true` və proxy-nin ünvanı `KnownProxies`/`KnownNetworks`-ə yazılır, beləliklə `X-Forwarded-For`-dan real IP götürülür (`ForwardLimit=1`, etibarsız mənbədən gələn başlıq nəzərə alınmır). Detallar README-nin «Rate limit qaydaları» bölməsindədir.
+
+### Niyə «gün» UTC ilə yox, Bakı vaxtı ilə hesablanır?
+Bazada vaxt UTC saxlanılır, amma istifadəçi üçün gün Bakı gecəyarısında dəyişir. UTC gecəyarısı Bakıda 04:00-dır, ona görə streak və «bu gün» statistikaları `TimeProvider.GetBakuToday()` ilə hesablanır: 03:59 və 04:01 eyni gündür. `StreakBakuDayTests` bu sərhədi sabit saatla yoxlayır.

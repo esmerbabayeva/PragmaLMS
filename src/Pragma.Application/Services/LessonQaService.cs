@@ -193,6 +193,10 @@ public class LessonQaService : ILessonQaService
         if (lesson == null)
             return Result<LessonQuestionDto>.Failure(Error.NotFound("Dərs tapılmadı."));
 
+        if (lesson.DurationSeconds > 0 && dto.PositionSeconds > lesson.DurationSeconds)
+            return Result<LessonQuestionDto>.Failure(Error.Validation(
+                "LessonQa.PositionOutOfRange", "Video saniyəsi dərsin müddətindən böyük ola bilməz."));
+
         if (studentId != Guid.Empty)
         {
             var courseId = await _context.Modules
@@ -248,6 +252,9 @@ public class LessonQaService : ILessonQaService
         bool isAdmin = false,
         CancellationToken ct = default)
     {
+        if (!isInstructor && !isAdmin)
+            return Result<LessonAnswerDto>.Failure(Error.Forbidden("LessonQa.InstructorOnly", "Suallara yalnız müəllim, təlimçi və ya admin cavab yaza bilər."));
+
         if (string.IsNullOrWhiteSpace(dto.Content))
             return Result<LessonAnswerDto>.Failure(Error.Validation("Cavabın mətni boş ola bilməz."));
 

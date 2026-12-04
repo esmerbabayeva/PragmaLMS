@@ -90,6 +90,20 @@ public static class DependencyInjection
             };
             options.Events = new JwtBearerEvents
             {
+                OnMessageReceived = context =>
+                {
+                    var path = context.HttpContext.Request.Path;
+                    if (path.StartsWithSegments("/hubs", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var accessToken = context.Request.Query["access_token"].FirstOrDefault();
+                        if (!string.IsNullOrWhiteSpace(accessToken))
+                        {
+                            context.Token = accessToken;
+                        }
+                    }
+
+                    return Task.CompletedTask;
+                },
                 OnTokenValidated = async context =>
                 {
                     var stampClaim = context.Principal?.FindFirst("security_stamp")?.Value;
@@ -149,14 +163,26 @@ public static class DependencyInjection
         services.AddScoped<IFileStorage, LocalFileStorage>();
         services.AddSingleton<IAvatarStorageService, LocalAvatarStorageService>();
         services.AddScoped<IOtpService, OtpService>();
-        services.AddScoped<IGoogleTokenValidator, GoogleTokenValidator>();
+        services.AddHttpClient<IGoogleTokenValidator, GoogleTokenValidator>(client => client.Timeout = TimeSpan.FromSeconds(10));
         services.AddScoped<IEmailSender, SmtpEmailSender>();
         services.AddScoped<ITokenService, TokenService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IAuditLogService, AuditLogService>();
         services.AddScoped<IAdminService, AdminService>();
         services.AddScoped<ISubscriptionService, SubscriptionService>();
+        services.AddScoped<IProRenewalService, ProRenewalService>();
+        services.AddScoped<IPaymentGateway, Pragma.Infrastructure.Payments.SandboxPaymentGateway>();
+        services.AddScoped<IProCheckoutService, ProCheckoutService>();
+        services.AddSingleton<IReceiptPdfGenerator, QuestPdfReceiptGenerator>();
+        services.AddScoped<IProExpiryReminder, ProExpiryReminder>();
         services.AddScoped<IAccountService, AccountService>();
+
+        var enableRenewalBg = configuration.GetValue<bool?>("Subscription:EnableRenewalBackgroundService")
+            ?? !(environment?.IsEnvironment("Testing") ?? false);
+        if (enableRenewalBg)
+        {
+            services.AddHostedService<ProRenewalHostedService>();
+        }
 
         services.AddScoped<JitsiLiveRoomProvider>();
         services.AddHttpClient<DailyLiveRoomProvider>(client =>
@@ -181,20 +207,41 @@ public static class DependencyInjection
             services.AddScoped<ILiveRoomProvider, JitsiLiveRoomProvider>();
         }
 
-        var freeDailyAiLimit = int.TryParse(configuration["Ai:FreeDailyLimit"], out var parsedAiLimit) && parsedAiLimit > 0
-            ? parsedAiLimit
-            : 10;
-
-        var aiSettings = new AiSettings
+        services.AddHttpClient("AiMentor", client =>
         {
-            Provider = configuration["Ai:Provider"] ?? "Gemini",
-            GeminiApiKey = configuration["Gemini:ApiKey"] ?? configuration["Ai:GeminiApiKey"],
-            GeminiModel = string.IsNullOrWhiteSpace(configuration["Ai:GeminiModel"]) ? AiSettings.DefaultGeminiModel : configuration["Ai:GeminiModel"]!,
-            Local7BEndpoint = configuration["Ai:Local7BEndpoint"] ?? "http://localhost:11434/api/generate",
-            Local7BModel = configuration["Ai:Local7BModel"] ?? "llama3:8b",
-            FreeDailyLimit = freeDailyAiLimit
-        };
-        services.AddSingleton(aiSettings);
+            client.Timeout = TimeSpan.FromSeconds(15);
+        });
+
+        services.AddSingleton(sp =>
+        {
+            var cfg = sp.GetRequiredService<IConfiguration>();
+            var freeDailyAiLimit = int.TryParse(cfg["Ai:FreeDailyLimit"], out var parsedAiLimit) && parsedAiLimit > 0
+                ? parsedAiLimit
+                : 10;
+
+            var rateLimitPerMinute = int.TryParse(cfg["AiMentor:RateLimitPerMinute"], out var parsedRateLimit) && parsedRateLimit > 0
+                ? parsedRateLimit
+                : 15;
+
+            var geminiApiKey = cfg["AiMentor:ApiKey"];
+            if (string.IsNullOrWhiteSpace(geminiApiKey))
+                geminiApiKey = cfg["Gemini:ApiKey"] ?? cfg["Ai:GeminiApiKey"];
+
+            var geminiModel = !string.IsNullOrWhiteSpace(cfg["AiMentor:Model"])
+                ? cfg["AiMentor:Model"]!.Trim()
+                : (!string.IsNullOrWhiteSpace(cfg["Ai:GeminiModel"]) ? cfg["Ai:GeminiModel"]!.Trim() : AiSettings.DefaultGeminiModel);
+
+            return new AiSettings
+            {
+                Provider = cfg["Ai:Provider"] ?? "Gemini",
+                GeminiApiKey = geminiApiKey,
+                GeminiModel = geminiModel,
+                Local7BEndpoint = cfg["Ai:Local7BEndpoint"] ?? "http://localhost:11434/api/generate",
+                Local7BModel = cfg["Ai:Local7BModel"] ?? "llama3:8b",
+                FreeDailyLimit = freeDailyAiLimit,
+                RateLimitPerMinute = rateLimitPerMinute
+            };
+        });
 
         var freeMaxActive = int.TryParse(configuration["Enrollment:FreeMaxActiveCourses"], out var parsedMaxCourses) && parsedMaxCourses >= 0
             ? parsedMaxCourses

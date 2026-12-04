@@ -22,13 +22,13 @@ public class LoginLockoutPolicyTests
     }
 
     [Fact]
-    public void LockoutSettings_Defaults_AreThreeAttemptsThirtySecondsForNewUsers()
+    public void LockoutSettings_Defaults_AreFiveAttemptsFiveMinutesForNewUsers()
     {
         var options = new LockoutOptions();
         LockoutSettings.Apply(options, new LockoutSettings());
 
-        Assert.Equal(3, options.MaxFailedAccessAttempts);
-        Assert.Equal(TimeSpan.FromSeconds(30), options.DefaultLockoutTimeSpan);
+        Assert.Equal(5, options.MaxFailedAccessAttempts);
+        Assert.Equal(TimeSpan.FromMinutes(5), options.DefaultLockoutTimeSpan);
         Assert.True(options.AllowedForNewUsers);
     }
 
@@ -38,8 +38,8 @@ public class LoginLockoutPolicyTests
         var options = new LockoutOptions();
         LockoutSettings.Apply(options, new LockoutSettings { MaxFailedAccessAttempts = 0, DurationSeconds = -5 });
 
-        Assert.Equal(3, options.MaxFailedAccessAttempts);
-        Assert.Equal(TimeSpan.FromSeconds(30), options.DefaultLockoutTimeSpan);
+        Assert.Equal(5, options.MaxFailedAccessAttempts);
+        Assert.Equal(TimeSpan.FromMinutes(5), options.DefaultLockoutTimeSpan);
     }
 
     [Fact]
@@ -76,7 +76,7 @@ public class LoginLockoutPolicyTests
 
         Assert.False(result.Succeeded);
         Assert.Equal("Auth.InvalidCredentials", result.Error!.Code);
-        Assert.Equal(2, result.Error.Metadata["remainingAttempts"]);
+        Assert.Equal(4, result.Error.Metadata["remainingAttempts"]);
     }
 
     [Fact]

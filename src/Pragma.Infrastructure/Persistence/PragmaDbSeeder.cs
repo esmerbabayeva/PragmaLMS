@@ -13,7 +13,7 @@ namespace Pragma.Infrastructure.Persistence;
 /// <summary>
 /// Mərhələ 6: Pragma LMS üçün zəngin və realistik ilkin verilənlər bazası təminatçısı (Production-grade Data Seeder).
 /// </summary>
-public static class PragmaDbSeeder
+public static partial class PragmaDbSeeder
 {
     private static readonly SemaphoreSlim SeedLock = new(1, 1);
 
@@ -83,32 +83,6 @@ public static class PragmaDbSeeder
         IConfiguration? configuration,
         IHostEnvironment? environment)
     {
-        // Relational bazalar üçün AuditLogs cədvəlinin mövcudluğunu təmin etmək
-        if (context.Database.IsRelational())
-        {
-            await context.Database.ExecuteSqlRawAsync(@"
-                IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'AuditLogs')
-                BEGIN
-                    CREATE TABLE [AuditLogs] (
-                        [Id] UNIQUEIDENTIFIER NOT NULL PRIMARY KEY,
-                        [UserId] UNIQUEIDENTIFIER NULL,
-                        [UserEmail] NVARCHAR(256) NULL,
-                        [Action] NVARCHAR(100) NOT NULL,
-                        [EntityName] NVARCHAR(100) NOT NULL,
-                        [EntityId] NVARCHAR(100) NOT NULL,
-                        [Details] NVARCHAR(MAX) NOT NULL,
-                        [IpAddress] NVARCHAR(64) NULL,
-                        [CreatedAtUtc] DATETIME2 NOT NULL,
-                        [UpdatedAtUtc] DATETIME2 NULL,
-                        [IsDeleted] BIT NOT NULL DEFAULT 0,
-                        [RowVersion] ROWVERSION NOT NULL
-                    );
-                    CREATE INDEX [IX_AuditLogs_CreatedAtUtc] ON [AuditLogs] ([CreatedAtUtc]);
-                    CREATE INDEX [IX_AuditLogs_UserId] ON [AuditLogs] ([UserId]);
-                END
-            ");
-        }
-
         // 1. Rolların yaradılması (bütün mühitlərdə)
         string[] roles = [UserRoles.Admin, UserRoles.Instructor, UserRoles.Teacher, UserRoles.Student, UserRoles.Moderator];
         foreach (var role in roles)
@@ -217,15 +191,16 @@ public static class PragmaDbSeeder
             context.UserBadges.RemoveRange(nonStudentBadges);
         }
 
-        var studentEsmer = await EnsureUserAsync(userManager, "student@pragma.edu.az", defaultPass, "Əsmər", "Babayeva", UserRoles.Student, logger);
+        await RenameLegacyStudentAccountsAsync(userManager);
+
+        var studentAytac = await EnsureUserAsync(userManager, DemoStudentEmail, defaultPass, "Aytac", "Fətəliyeva", UserRoles.Student, logger);
         var studentLeyla = await EnsureUserAsync(userManager, "leyla@pragma.edu.az", defaultPass, "Leyla", "Qasımova", UserRoles.Student, logger);
         var studentAli = await EnsureUserAsync(userManager, "ali@pragma.edu.az", defaultPass, "Əli", "Məmmədov", UserRoles.Student, logger);
 
-            if (!studentEsmer.IsPro)
+            if (!studentAytac.IsProActive)
             {
-                studentEsmer.IsPro = true;
-                studentEsmer.ProExpiresAtUtc = DateTime.UtcNow.AddMonths(12);
-                await userManager.UpdateAsync(studentEsmer);
+                studentAytac.ExtendProMonths(12, DateTime.UtcNow, enableAutoRenew: true);
+                await userManager.UpdateAsync(studentAytac);
             }
 
             // 3. Kateqoriyaların yaradılması
@@ -302,8 +277,6 @@ public static class PragmaDbSeeder
                     Title = "1. Onion Architecture qatları və asılılıqların idarəsi",
                     OrderIndex = 1,
                     Type = LessonType.Video,
-                    VideoUrl = "https://www.youtube.com/watch?v=yF_04-o32Ww",
-                    DurationSeconds = 600,
                     IsPreview = true,
                     Content = "Onion Architecture qatları: Domain, Application, Infrastructure və Presentation (API)."
                 };
@@ -313,8 +286,6 @@ public static class PragmaDbSeeder
                     Title = "2. .NET 10 Yenilikləri və Dependency Injection qaydaları",
                     OrderIndex = 2,
                     Type = LessonType.Video,
-                    VideoUrl = "https://www.youtube.com/watch?v=2yJgwwDcgV8",
-                    DurationSeconds = 720,
                     IsPreview = false,
                     Content = "Dependency Injection ilə servislərin qeydiyyatı və zəncirvari zənglər."
                 };
@@ -335,8 +306,6 @@ public static class PragmaDbSeeder
                     Title = "3. QuestPDF ilə A4 Sertifikat və ClosedXML ilə Excel",
                     OrderIndex = 1,
                     Type = LessonType.Video,
-                    VideoUrl = "https://www.youtube.com/watch?v=k3Z3B_e9r4c",
-                    DurationSeconds = 900,
                     IsPreview = false,
                     Content = "Rəsmi sənəd şablonlarının tətbiqi və dinamik QR kod generasiyası."
                 };
@@ -424,10 +393,10 @@ public static class PragmaDbSeeder
                 context.Quizzes.Add(quiz);
                 await context.SaveChangesAsync();
 
-                // Əsmər Babayevanın bu kviz üzrə 100%-lik cəhdinin qeydə alınması
+                // Aytac Fətəliyevanın bu kviz üzrə 100%-lik cəhdinin qeydə alınması
                 var attempt = new QuizAttempt
                 {
-                    StudentId = studentEsmer.Id,
+                    StudentId = studentAytac.Id,
                     QuizId = quiz.Id,
                     AttemptNumber = 1,
                     TotalQuestions = 4,
@@ -499,8 +468,6 @@ public static class PragmaDbSeeder
                     Title = "1. Alpine.js 3 ilə deklarativ DOM manipulyasiyası",
                     OrderIndex = 1,
                     Type = LessonType.Video,
-                    VideoUrl = "https://www.youtube.com/watch?v=rpe_4oKq6nI",
-                    DurationSeconds = 750,
                     IsPreview = true,
                     Content = "x-data, x-init, x-show və x-model direktivləri ilə tək səhifəlik reaktiv təcrübə."
                 });
@@ -510,8 +477,6 @@ public static class PragmaDbSeeder
                     Title = "2. Tailwind CSS v3 ilə Dark & Light Mode Adaptasiyası",
                     OrderIndex = 2,
                     Type = LessonType.Video,
-                    VideoUrl = "https://www.youtube.com/watch?v=oGq9o2BxL2I",
-                    DurationSeconds = 800,
                     IsPreview = false,
                     Content = "Tailwind darkMode: 'class' konfiqurasiyası və FOUC qarşısının alınması."
                 });
@@ -536,8 +501,6 @@ public static class PragmaDbSeeder
                     Title = "1. Gemini API ilə dialoq mühərriki və RAG arxitekturası",
                     OrderIndex = 1,
                     Type = LessonType.Video,
-                    VideoUrl = "https://www.youtube.com/watch?v=2K37T7Wz0V8",
-                    DurationSeconds = 850,
                     IsPreview = true,
                     Content = "Google Gemini API vasitəsilə dərslik kontekstinin LLM-ə ötürülməsi."
                 });
@@ -547,8 +510,6 @@ public static class PragmaDbSeeder
                     Title = "2. Sokratik Mentor və Tələbə Düşünmə Alqoritmləri",
                     OrderIndex = 2,
                     Type = LessonType.Video,
-                    VideoUrl = "https://www.youtube.com/watch?v=30ph85Wc48o",
-                    DurationSeconds = 920,
                     IsPreview = false,
                     Content = "Birbaşa cavab vermək əvəzinə tələbəyə istiqamətləndirici ipucu vermək sənəti."
                 });
@@ -558,8 +519,8 @@ public static class PragmaDbSeeder
             }
 
             // 8. Tələbələrin Qeydiyyatları (Enrollments)
-            await EnsureEnrollmentAsync(context, course1.Id, studentEsmer.Id, 100.0, true);
-            await EnsureEnrollmentAsync(context, course2.Id, studentEsmer.Id, 45.0, false);
+            await EnsureEnrollmentAsync(context, course1.Id, studentAytac.Id, 100.0, true);
+            await EnsureEnrollmentAsync(context, course2.Id, studentAytac.Id, 45.0, false);
             await EnsureEnrollmentAsync(context, course1.Id, studentLeyla.Id, 85.0, false);
             await EnsureEnrollmentAsync(context, course2.Id, studentLeyla.Id, 100.0, true);
             await EnsureEnrollmentAsync(context, course1.Id, studentAli.Id, 40.0, false);
@@ -567,28 +528,29 @@ public static class PragmaDbSeeder
 
             // 8.1 Hər 2-3 dərsdən sonra bölmə quizi (keçid 60%, limitsiz cəhd) və demo tərəqqisinə uyğun keçilmiş cəhdlər
             await SeedExtraLessons.EnsureAsync(context);
-            await SeedExtraLessons.MarkCompletedForFinishedEnrollmentsAsync(context, new[] { studentEsmer.Id, studentLeyla.Id, studentAli.Id });
+            await SeedExtraLessons.MarkCompletedForFinishedEnrollmentsAsync(context, new[] { studentAytac.Id, studentLeyla.Id, studentAli.Id });
             await SeedQuizCatalog.EnsureAsync(context);
-            await SeedQuizCatalog.EnsureDemoAttemptsAsync(context, new[] { studentEsmer.Id, studentLeyla.Id, studentAli.Id });
+            await SeedQuizCatalog.EnsureDemoAttemptsAsync(context, new[] { studentAytac.Id, studentLeyla.Id, studentAli.Id });
+            await EnsureCourseQuizAttemptsAsync(context, course1.Id, studentLeyla.Id, scorePercentage: 60);
 
             // 9. Dərs Qeydləri (Smart Timestamp Notes)
             var firstLesson = await context.Lessons.FirstOrDefaultAsync(l => l.Module!.CourseId == course1.Id);
             if (firstLesson != null)
             {
-                if (!await context.LessonNotes.AnyAsync(n => n.StudentId == studentEsmer.Id && n.LessonId == firstLesson.Id))
+                if (!await context.LessonNotes.AnyAsync(n => n.StudentId == studentAytac.Id && n.LessonId == firstLesson.Id))
                 {
                     context.LessonNotes.AddRange(
                         new LessonNote
                         {
                             LessonId = firstLesson.Id,
-                            StudentId = studentEsmer.Id,
+                            StudentId = studentAytac.Id,
                             PositionSeconds = 45,
                             NoteText = "Domain qatı heç bir xarici paketdən asılı olmamalıdır (POCO qaydası)."
                         },
                         new LessonNote
                         {
                             LessonId = firstLesson.Id,
-                            StudentId = studentEsmer.Id,
+                            StudentId = studentAytac.Id,
                             PositionSeconds = 125,
                             NoteText = "Dependency Inversion prinsipinə görə yüksək səviyyəli modullar aşağı səviyyəli modullardan asılı olmamalıdır."
                         }
@@ -598,31 +560,31 @@ public static class PragmaDbSeeder
 
             // 10. Qamifikasiya: Streaks və XP
             await EnsureUserStreakAsync(context, studentLeyla.Id, streak: 7, longest: 7, xp: 210);
-            await EnsureUserStreakAsync(context, studentEsmer.Id, streak: 5, longest: 5, xp: 140);
+            await EnsureUserStreakAsync(context, studentAytac.Id, streak: 5, longest: 5, xp: 140);
             await EnsureUserStreakAsync(context, studentAli.Id, streak: 3, longest: 3, xp: 75);
 
             // 11. Qamifikasiya: Nailiyyət Nişanları (Badges)
-            await EnsureUserBadgeAsync(context, studentEsmer.Id, "FIRST_LESSON", "İlk Addım", "İlk dərsi uğurla tamamladınız", "rocket-launch");
-            await EnsureUserBadgeAsync(context, studentEsmer.Id, "QUIZ_MASTER", "Quiz Ustası", "Arxitektura sınağını 100% nəticə ilə keçdiniz", "trophy");
-            await EnsureUserBadgeAsync(context, studentEsmer.Id, "GRADUATE", "Rəsmi Məzun", "Kursu 100% bitirib təsdiqli diplom qazandınız", "academic-cap");
+            await EnsureUserBadgeAsync(context, studentAytac.Id, "FIRST_LESSON", "İlk Addım", "İlk dərsi uğurla tamamladınız", "rocket-launch");
+            await EnsureUserBadgeAsync(context, studentAytac.Id, "QUIZ_MASTER", "Quiz Ustası", "Arxitektura sınağını 100% nəticə ilə keçdiniz", "trophy");
+            await EnsureUserBadgeAsync(context, studentAytac.Id, "GRADUATE", "Rəsmi Məzun", "Kursu 100% bitirib təsdiqli diplom qazandınız", "academic-cap");
 
             await EnsureUserBadgeAsync(context, studentLeyla.Id, "FIRST_LESSON", "İlk Addım", "İlk dərsi uğurla tamamladınız", "rocket-launch");
             await EnsureUserBadgeAsync(context, studentLeyla.Id, "STREAK_7", "7 Gün Fasiləsiz", "7 gün ardıcıl olaraq dərs oxudunuz", "fire");
 
             await EnsureUserBadgeAsync(context, studentAli.Id, "FIRST_LESSON", "İlk Addım", "İlk dərsi uğurla tamamladınız", "rocket-launch");
 
-            // 12. Rəsmi Sertifikat (Əsmər Babayeva üçün - 100% bitirdiyi üçün)
+            // 12. Rəsmi Sertifikat (Aytac Fətəliyeva üçün - 100% bitirdiyi üçün)
             const string certCode = "PRAGMA-2026-CSHR-7X9B1";
             if (!await context.Certificates.AnyAsync(c => c.CertificateCode == certCode))
             {
                 context.Certificates.Add(new Certificate
                 {
-                    StudentId = studentEsmer.Id,
+                    StudentId = studentAytac.Id,
                     CourseId = course1.Id,
                     Type = Domain.Enums.CertificateType.Diploma,
                     CertificateCode = certCode,
                     VerificationCode = "c9a4498e6490439b8dc2edaaf6d5115d8ac43586",
-                    StudentFullName = "Əsmər Babayeva",
+                    StudentFullName = DemoStudentFullName,
                     CourseTitle = course1.Title,
                     GradePercentage = 100.0,
                     IssuedAtUtc = DateTime.UtcNow.AddDays(-1)
@@ -630,20 +592,28 @@ public static class PragmaDbSeeder
             }
 
             // 13. Kohortların və Dərs Cədvəllərinin Seeding-i (Stage 2)
-            await SeedCohortsAsync(context, teacherUser, instructorUser, studentEsmer, studentLeyla, studentAli, course2, course1);
+            await SeedCohortsAsync(context, teacherUser, instructorUser, studentAytac, studentLeyla, studentAli, course2, course1);
+            await SyncDemoStudentCertificatesAsync(context, studentAytac.Id);
             await SeedLiveDemoAsync(context, userManager, defaultPass, course1, logger);
 
             // 13.1 Elanların Seeding-i (Mərhələ 4 / Demo)
             await SeedAnnouncementsAsync(context, adminUser, teacherUser, course2, course1);
 
-            // 13.2 Kurs reytinqləri və rəyləri (F7) — student@ Frontend kursuna demo zamanı özü rəy yazır
+            // 13.2 Kurs reytinqləri və rəyləri (F7) — aytac@ Frontend kursuna demo zamanı özü rəy yazır
             await SeedReviewsAsync(context, new[]
             {
-                (course1.Id, studentEsmer.Id, 5, "Onion Architecture mövzusu çox aydın izah olunub, praktiki tapşırıqlar real layihəyə hazırlayır."),
+                (course1.Id, studentAytac.Id, 5, "Onion Architecture mövzusu çox aydın izah olunub, praktiki tapşırıqlar real layihəyə hazırlayır."),
                 (course1.Id, studentLeyla.Id, 4, "Dərslər strukturlu və ardıcıldır. QuestPDF hissəsinə bir az daha çox nümunə əlavə oluna bilər."),
                 (course1.Id, studentAli.Id, 4, "DI və qatların ayrılması bölməsi mənim üçün ən faydalı hissə oldu."),
                 (course2.Id, studentLeyla.Id, 5, "Alpine.js və Tailwind ilə qısa müddətdə tam interfeys qurmağı öyrəndim.")
             });
+
+            // 13.25 Əlavə real adlı demo tələbələr (kurs tərəqqisi, XP, rəylər)
+            await SeedRosterStudentsAsync(context, userManager, defaultPass, new[] { course1, course2, course3 }, logger);
+            await SeedFinishDemoCohortAsync(context, teacherUser.Id, course1);
+
+            // 13.3 Dərs videoları və canlı dərs arxivləri (yoxlanılmış YouTube linkləri)
+            await SeedVideoCatalog.EnsureAsync(context);
 
             // 14. Çoxdilli tərcümələrin doldurulması (Kateqoriyalar və Kurslar üçün AZ, EN, RU)
             await SeedMultilingualTranslationsAsync(context);
@@ -1075,11 +1045,44 @@ public static class PragmaDbSeeder
         }
     }
 
+    // Rəsmi Yekun balda cəhd edilməmiş quiz 0 sayılır; demo tələbəsinin kursdakı hər quiz üzrə cəhdi olmalıdır.
+    private static async Task EnsureCourseQuizAttemptsAsync(AppDbContext context, Guid courseId, Guid studentId, double scorePercentage)
+    {
+        var quizzes = await context.Quizzes
+            .Where(q => q.Lesson != null && q.Lesson.Module != null && q.Lesson.Module.CourseId == courseId)
+            .Where(q => !context.QuizAttempts.Any(a => a.QuizId == q.Id && a.StudentId == studentId))
+            .Select(q => new { q.Id, Count = q.Questions.Count, Points = q.Questions.Sum(x => x.Points) })
+            .ToListAsync();
+        if (quizzes.Count == 0)
+            return;
+
+        foreach (var quiz in quizzes)
+        {
+            context.QuizAttempts.Add(new QuizAttempt
+            {
+                StudentId = studentId,
+                QuizId = quiz.Id,
+                AttemptNumber = 1,
+                TotalQuestions = quiz.Count,
+                CorrectAnswers = (int)Math.Floor(quiz.Count * scorePercentage / 100),
+                EarnedPoints = (int)Math.Round(quiz.Points * scorePercentage / 100, MidpointRounding.AwayFromZero),
+                TotalPoints = quiz.Points,
+                ScorePercentage = scorePercentage,
+                IsPassed = scorePercentage >= SeedQuizCatalog.GatePassingScore,
+                Status = QuizAttemptStatus.Completed,
+                StartedAtUtc = DateTime.UtcNow.AddDays(-3),
+                CompletedAtUtc = DateTime.UtcNow.AddDays(-3).AddMinutes(14)
+            });
+        }
+
+        await context.SaveChangesAsync();
+    }
+
     private static async Task SeedCohortsAsync(
         AppDbContext context,
         ApplicationUser teacherUser,
         ApplicationUser instructorUser,
-        ApplicationUser studentEsmer,
+        ApplicationUser studentAytac,
         ApplicationUser studentLeyla,
         ApplicationUser studentAli,
         Course courseFrontend,
@@ -1121,7 +1124,7 @@ public static class PragmaDbSeeder
 
             // Enrollments
             context.CohortEnrollments.AddRange(
-                new CohortEnrollment { CohortId = cohortFe.Id, StudentId = studentEsmer.Id, Status = CohortEnrollmentStatus.Enrolled, EnrolledAtUtc = DateTime.UtcNow.AddMonths(-1) },
+                new CohortEnrollment { CohortId = cohortFe.Id, StudentId = studentAytac.Id, Status = CohortEnrollmentStatus.Enrolled, EnrolledAtUtc = DateTime.UtcNow.AddMonths(-1) },
                 new CohortEnrollment { CohortId = cohortFe.Id, StudentId = studentLeyla.Id, Status = CohortEnrollmentStatus.Enrolled, EnrolledAtUtc = DateTime.UtcNow.AddMonths(-1) },
                 new CohortEnrollment { CohortId = cohortFe.Id, StudentId = studentAli.Id, Status = CohortEnrollmentStatus.Enrolled, EnrolledAtUtc = DateTime.UtcNow.AddMonths(-1) }
             );
@@ -1136,7 +1139,7 @@ public static class PragmaDbSeeder
             }
 
             context.AttendanceRecords.AddRange(
-                new AttendanceRecord { CohortId = cohortFe.Id, StudentId = studentEsmer.Id, Date = pastDate, Status = AttendanceStatus.Present, RecordedByUserId = teacherUser.Id },
+                new AttendanceRecord { CohortId = cohortFe.Id, StudentId = studentAytac.Id, Date = pastDate, Status = AttendanceStatus.Present, RecordedByUserId = teacherUser.Id },
                 new AttendanceRecord { CohortId = cohortFe.Id, StudentId = studentLeyla.Id, Date = pastDate, Status = AttendanceStatus.Present, RecordedByUserId = teacherUser.Id }
             );
 
@@ -1144,8 +1147,8 @@ public static class PragmaDbSeeder
         }
         else
         {
-            // Mövcud bazada FE-101 tələbə qeydiyyatlarını (student@, leyla@, ali@) idempotent tamamla
-            var feStudentIds = new[] { studentEsmer.Id, studentLeyla.Id, studentAli.Id };
+            // Mövcud bazada FE-101 tələbə qeydiyyatlarını (aytac@, leyla@, ali@) idempotent tamamla
+            var feStudentIds = new[] { studentAytac.Id, studentLeyla.Id, studentAli.Id };
             var existingFeStudents = cohortFe.Enrollments.Where(e => !e.IsDeleted).Select(e => e.StudentId).ToHashSet();
             var addedFe = false;
             foreach (var sid in feStudentIds)
@@ -1175,7 +1178,7 @@ public static class PragmaDbSeeder
                 new CohortGradeEntry
                 {
                     CohortId = cohortFe.Id,
-                    StudentId = studentEsmer.Id,
+                    StudentId = studentAytac.Id,
                     ComponentType = GradeComponentType.MiniProject,
                     Score = 92.0m,
                     GradedByTeacherId = teacherUser.Id,
@@ -1239,7 +1242,7 @@ public static class PragmaDbSeeder
 
             // Enrollments
             context.CohortEnrollments.AddRange(
-                new CohortEnrollment { CohortId = cohortBe.Id, StudentId = studentEsmer.Id, Status = CohortEnrollmentStatus.Enrolled, EnrolledAtUtc = DateTime.UtcNow.AddDays(-14) },
+                new CohortEnrollment { CohortId = cohortBe.Id, StudentId = studentAytac.Id, Status = CohortEnrollmentStatus.Enrolled, EnrolledAtUtc = DateTime.UtcNow.AddDays(-14) },
                 new CohortEnrollment { CohortId = cohortBe.Id, StudentId = studentLeyla.Id, Status = CohortEnrollmentStatus.Enrolled, EnrolledAtUtc = DateTime.UtcNow.AddDays(-14) }
             );
 
@@ -1252,7 +1255,7 @@ public static class PragmaDbSeeder
             ("EF Core 10 performans və indeksləmə praktikası", "pragma-be102-efcore", 4)
         });
 
-        // 2.5 BE-201: Enterprise .NET & Mikroservislər (Instructor kohortu - student@ burada yoxdur)
+        // 2.5 BE-201: Enterprise .NET & Mikroservislər (Instructor kohortu - aytac@ burada yoxdur)
         var cohortInstructor = await context.Cohorts
             .Include(c => c.Enrollments)
             .FirstOrDefaultAsync(c => c.CourseId == courseBackend.Id && c.Name == "BE-201: Enterprise .NET & Mikroservislər");
@@ -1330,12 +1333,12 @@ public static class PragmaDbSeeder
                 new CohortSchedule { CohortId = cohortFinal.Id, DayOfWeek = DayOfWeek.Friday, StartTime = new TimeSpan(19, 0, 0), EndTime = new TimeSpan(21, 0, 0), RoomOrMeetingUrl = "Otaq 401 / Google Meet" }
             );
 
-            // Enrollments (Esmer: Completed/Diploma 90.5, Leyla: Completed/Attendance 61.5, Ali: Dropped 7 absences)
+            // Enrollments (Aytac: Completed/Diploma 90.5, Leyla: Completed/Attendance 61.5, Ali: Dropped 7 absences)
             context.CohortEnrollments.AddRange(
                 new CohortEnrollment
                 {
                     CohortId = cohortFinal.Id,
-                    StudentId = studentEsmer.Id,
+                    StudentId = studentAytac.Id,
                     Status = CohortEnrollmentStatus.Completed,
                     OfficialFinalScore = 90.5m,
                     IsProvisional = false,
@@ -1378,8 +1381,8 @@ public static class PragmaDbSeeder
                 new FinalSubmission
                 {
                     CohortId = cohortFinal.Id,
-                    StudentId = studentEsmer.Id,
-                    Url = "https://github.com/esmer/pragma-lms-final",
+                    StudentId = studentAytac.Id,
+                    Url = "https://github.com/aytac-fataliyeva/pragma-lms-final",
                     SubmittedAtUtc = DateTime.UtcNow.AddDays(-10)
                 },
                 new FinalSubmission
@@ -1396,7 +1399,7 @@ public static class PragmaDbSeeder
                 new CohortGradeEntry
                 {
                     CohortId = cohortFinal.Id,
-                    StudentId = studentEsmer.Id,
+                    StudentId = studentAytac.Id,
                     ComponentType = GradeComponentType.MiniProject,
                     Score = 85.0m,
                     GradedByTeacherId = teacherUser.Id,
@@ -1406,7 +1409,7 @@ public static class PragmaDbSeeder
                 new CohortGradeEntry
                 {
                     CohortId = cohortFinal.Id,
-                    StudentId = studentEsmer.Id,
+                    StudentId = studentAytac.Id,
                     ComponentType = GradeComponentType.Final,
                     Score = 95.0m,
                     GradedByTeacherId = teacherUser.Id,
@@ -1446,15 +1449,15 @@ public static class PragmaDbSeeder
             );
 
             // Attendance records:
-            // Esmer: 1 Absent, 2 Late => total absence = 1 + 2/3 = 1 (limit 6)
+            // Aytac: 1 Absent, 2 Late => total absence = 1 + 2/3 = 1 (limit 6)
             // Leyla: 2 Absent, 3 Late => total absence = 2 + 3/3 = 3 (limit 6)
             // Ali: 5 Absent, 6 Late => total absence = 5 + 6/3 = 7 (limit 6 aşıldı -> Dropped!)
             context.AttendanceRecords.AddRange(
-                // Esmer
-                new AttendanceRecord { CohortId = cohortFinal.Id, StudentId = studentEsmer.Id, Date = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-20)), Status = AttendanceStatus.Present, RecordedByUserId = teacherUser.Id },
-                new AttendanceRecord { CohortId = cohortFinal.Id, StudentId = studentEsmer.Id, Date = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-18)), Status = AttendanceStatus.Late, RecordedByUserId = teacherUser.Id },
-                new AttendanceRecord { CohortId = cohortFinal.Id, StudentId = studentEsmer.Id, Date = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-16)), Status = AttendanceStatus.Late, RecordedByUserId = teacherUser.Id },
-                new AttendanceRecord { CohortId = cohortFinal.Id, StudentId = studentEsmer.Id, Date = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-14)), Status = AttendanceStatus.Absent, RecordedByUserId = teacherUser.Id },
+                // Aytac
+                new AttendanceRecord { CohortId = cohortFinal.Id, StudentId = studentAytac.Id, Date = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-20)), Status = AttendanceStatus.Present, RecordedByUserId = teacherUser.Id },
+                new AttendanceRecord { CohortId = cohortFinal.Id, StudentId = studentAytac.Id, Date = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-18)), Status = AttendanceStatus.Late, RecordedByUserId = teacherUser.Id },
+                new AttendanceRecord { CohortId = cohortFinal.Id, StudentId = studentAytac.Id, Date = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-16)), Status = AttendanceStatus.Late, RecordedByUserId = teacherUser.Id },
+                new AttendanceRecord { CohortId = cohortFinal.Id, StudentId = studentAytac.Id, Date = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-14)), Status = AttendanceStatus.Absent, RecordedByUserId = teacherUser.Id },
 
                 // Leyla
                 new AttendanceRecord { CohortId = cohortFinal.Id, StudentId = studentLeyla.Id, Date = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-20)), Status = AttendanceStatus.Present, RecordedByUserId = teacherUser.Id },
@@ -1479,19 +1482,19 @@ public static class PragmaDbSeeder
             );
 
             // Certificates for CS-2026-FINAL:
-            // Esmer: Diploma (93.5 >= 70)
+            // Aytac: Diploma (93.5 >= 70)
             const string diplomaCode = "PRAGMA-DIPLOMA-2026";
             if (!await context.Certificates.AnyAsync(c => c.CertificateCode == diplomaCode))
             {
                 context.Certificates.Add(new Certificate
                 {
-                    StudentId = studentEsmer.Id,
+                    StudentId = studentAytac.Id,
                     CourseId = courseBackend.Id,
                     CohortId = cohortFinal.Id,
                     Type = CertificateType.Diploma,
                     CertificateCode = diplomaCode,
-                    VerificationCode = "diploma-esmer-2026-verified",
-                    StudentFullName = "Əsmər Babayeva",
+                    VerificationCode = DemoDiplomaVerificationCode,
+                    StudentFullName = DemoStudentFullName,
                     CourseTitle = courseBackend.Title,
                     GradePercentage = 93.5,
                     IssuedAtUtc = DateTime.UtcNow.AddDays(-7)
@@ -1527,7 +1530,6 @@ public static class PragmaDbSeeder
                     DurationMinutes = 90,
                     Status = LiveSessionStatus.Ended,
                     RoomName = "pragma-cs2026-onion-intro",
-                    RecordingUrl = "https://www.youtube.com/watch?v=yF_04-o32Ww"
                 },
                 new LiveSession
                 {
@@ -1537,7 +1539,6 @@ public static class PragmaDbSeeder
                     DurationMinutes = 120,
                     Status = LiveSessionStatus.Ended,
                     RoomName = "pragma-cs2026-final-defense",
-                    RecordingUrl = "https://www.youtube.com/watch?v=2yJgwwDcgV8"
                 }
             );
 
@@ -1548,7 +1549,7 @@ public static class PragmaDbSeeder
     }
 
     public const string LiveDemoTeacherEmail = "live.teacher@pragma.edu.az";
-    public const string LiveDemoStudentEmail = "live.student@pragma.edu.az";
+    public const string LiveDemoStudentEmail = "xanimana@pragma.edu.az";
     public const string LiveDemoCohortName = "LIVE-DEMO: Canlı dərs yoxlaması";
     public const string LiveDemoRoomName = "pragma-live-demo";
     public static readonly TimeSpan LiveDemoLeadTime = TimeSpan.FromMinutes(10);
@@ -1561,7 +1562,7 @@ public static class PragmaDbSeeder
         ILogger logger)
     {
         var teacher = await EnsureUserAsync(userManager, LiveDemoTeacherEmail, defaultPassword, "Müəllim", string.Empty, UserRoles.Teacher, logger);
-        var student = await EnsureUserAsync(userManager, LiveDemoStudentEmail, defaultPassword, "Tələbə", string.Empty, UserRoles.Student, logger);
+        var student = await EnsureUserAsync(userManager, LiveDemoStudentEmail, defaultPassword, "Xanımana", "Babayeva", UserRoles.Student, logger);
         if (string.IsNullOrEmpty(teacher.SecurityStamp) || string.IsNullOrEmpty(student.SecurityStamp))
         {
             logger.LogError("PragmaDbSeeder: canlı dərs demo hesabları yaradıla bilmədi.");

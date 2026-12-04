@@ -41,10 +41,10 @@ public class CertificatesController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        var ok = await _apiClient.RevokeCertificateAsync(vm.CertificateCode, vm.Reason);
+        var (ok, error) = await _apiClient.RevokeCertificateAsync(vm.CertificateCode, vm.Reason);
         if (!ok)
         {
-            TempData["Error"] = "Sertifikat ləğv edilərkən xəta baş verdi.";
+            TempData["Error"] = error;
         }
         else
         {

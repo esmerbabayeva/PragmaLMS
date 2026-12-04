@@ -80,6 +80,9 @@ public class AdminApiClientRouteParityTests : IClassFixture<CustomWebApplication
         await client.EnrollStudentInCohortAsync(id, id2);
         await client.ReinstateStudentInCohortAsync(id, id2, "reason");
         await client.AdjustAttendanceAsync(id, id2, DateOnly.FromDateTime(DateTime.UtcNow), AttendanceStatus.Present);
+        await client.GetCohortEligibilityAsync(id);
+        await client.IssueCohortCertificatesAsync(id);
+        await client.FinalizeCohortAsync(id);
         await client.GetCohortStudentsAsync(id);
         await client.AdjustGradeAsync(Dummy<AdjustGradeDto>());
         await client.GetCertificatesAsync("q", false, 1, 20);
@@ -111,7 +114,7 @@ public class AdminApiClientRouteParityTests : IClassFixture<CustomWebApplication
         }
         await client.DeleteMyAvatarAsync();
 
-        recordedRequests.Count.Should().Be(55);
+        recordedRequests.Count.Should().Be(58);
 
         using var scope = _factory.Services.CreateScope();
         var endpointSource = scope.ServiceProvider.GetRequiredService<EndpointDataSource>();

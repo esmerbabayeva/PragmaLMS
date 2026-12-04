@@ -75,7 +75,7 @@ public class ClosedXMLExcelExporter : IExcelExporter
         var quizIds = quizzes.Select(q => q.Id).ToList();
         var attempts = await _context.QuizAttempts
             .AsNoTracking()
-            .Where(a => quizIds.Contains(a.QuizId) && !a.IsDeleted && a.Status == QuizAttemptStatus.Completed)
+            .Where(a => a.QuizId.HasValue && quizIds.Contains(a.QuizId.Value) && !a.IsDeleted && a.Status == QuizAttemptStatus.Completed)
             .OrderByDescending(a => a.CompletedAtUtc)
             .ToListAsync(ct);
 
@@ -129,7 +129,7 @@ public class ClosedXMLExcelExporter : IExcelExporter
         foreach (var att in attempts)
         {
             var user = userDict.TryGetValue(att.StudentId, out var u) ? u : null;
-            var q = quizDict.TryGetValue(att.QuizId, out var quizItem) ? quizItem : null;
+            var q = att.QuizId is { } attQuizId && quizDict.TryGetValue(attQuizId, out var quizItem) ? quizItem : null;
 
             SetTextSafe(sheetQuizzes.Cell(rowIdx, 1), user?.FullName ?? att.StudentId.ToString());
             SetTextSafe(sheetQuizzes.Cell(rowIdx, 2), user?.Email ?? "");

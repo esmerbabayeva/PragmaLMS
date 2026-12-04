@@ -4,8 +4,6 @@ public record PasswordlessRequestDto(string Email);
 
 public record PasswordlessVerifyDto(string Email, string Code);
 
-public record RefreshTokenRequestDto(string? RefreshToken);
-
 public record CurrentUserDto(
     Guid Id,
     string Email,
@@ -22,4 +20,5 @@ public record TokenResultDto(
     string RefreshToken,
     int ExpiresInMinutes,
     DateTime ExpiresUtc,
-    UserDto User);
+    UserDto User,
+    DateTime? RefreshTokenExpiresUtc = null);

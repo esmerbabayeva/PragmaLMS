@@ -35,28 +35,28 @@ public class LoginLockoutIntegrationTests : IClassFixture<CustomWebApplicationFa
     }
 
     [Fact]
-    public void IdentityLockoutOptions_DefaultToThreeAttemptsAndThirtySeconds()
+    public void IdentityLockoutOptions_DefaultToFiveAttemptsAndFiveMinutes()
     {
         var options = _factory.Services.GetRequiredService<IOptions<IdentityOptions>>().Value.Lockout;
 
-        options.MaxFailedAccessAttempts.Should().Be(3);
-        options.DefaultLockoutTimeSpan.Should().Be(TimeSpan.FromSeconds(30));
+        options.MaxFailedAccessAttempts.Should().Be(5);
+        options.DefaultLockoutTimeSpan.Should().Be(TimeSpan.FromMinutes(5));
         options.AllowedForNewUsers.Should().BeTrue();
     }
 
     [Fact]
-    public async Task ThreeWrongPasswords_LockFor429_ThenUnlockAfterDuration_AndCounterResets()
+    public async Task FiveWrongPasswords_LockFor429_ThenUnlockAfterDuration_AndCounterResets()
     {
         using var shortFactory = _factory.WithWebHostBuilder(b => b.UseSetting("Auth:Lockout:DurationSeconds", ShortLockoutSeconds.ToString()));
         var client = shortFactory.CreateClient();
         var (email, password) = await RegisterAsync(client);
 
-        var first = await client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto(email, "Wrong!Pass1"));
-        first.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        (await ReadJsonAsync(first)).GetProperty("remainingAttempts").GetInt32().Should().Be(2);
-
-        var second = await client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto(email, "Wrong!Pass1"));
-        (await ReadJsonAsync(second)).GetProperty("remainingAttempts").GetInt32().Should().Be(1);
+        for (var expectedRemaining = 4; expectedRemaining >= 1; expectedRemaining--)
+        {
+            var wrong = await client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto(email, "Wrong!Pass1"));
+            wrong.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            (await ReadJsonAsync(wrong)).GetProperty("remainingAttempts").GetInt32().Should().Be(expectedRemaining);
+        }
 
         var third = await client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto(email, "Wrong!Pass1"));
         third.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
@@ -74,6 +74,6 @@ public class LoginLockoutIntegrationTests : IClassFixture<CustomWebApplicationFa
         (await client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto(email, password))).StatusCode.Should().Be(HttpStatusCode.OK);
 
         var afterSuccess = await client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto(email, "Wrong!Pass1"));
-        (await ReadJsonAsync(afterSuccess)).GetProperty("remainingAttempts").GetInt32().Should().Be(2, "uğurlu girişdən sonra sayğac sıfırlanır");
+        (await ReadJsonAsync(afterSuccess)).GetProperty("remainingAttempts").GetInt32().Should().Be(4, "uğurlu girişdən sonra sayğac sıfırlanır");
     }
 }

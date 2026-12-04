@@ -330,7 +330,7 @@ public class EnrollmentService : IEnrollmentService
             return Result.Failure(Error.NotFound("Enrollment.NotFound", "Tələbənin bu kursa aktiv qeydiyyatı tapılmadı."));
         }
 
-        _context.Enrollments.Remove(enrollment);
+        enrollment.MarkDeleted();
         await _context.SaveChangesAsync(cancellationToken);
 
         return Result.Success();

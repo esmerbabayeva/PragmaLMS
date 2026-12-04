@@ -190,6 +190,13 @@ public class CohortDetailViewModel
     public AdjustGradeViewModel AdjustGrade { get; set; } = new();
 }
 
+public class CohortCertificatesViewModel
+{
+    public CohortDetailDto Cohort { get; set; } = null!;
+    public IReadOnlyCollection<CohortStudentEligibilityDto>? Eligibility { get; set; }
+    public string? EligibilityError { get; set; }
+}
+
 public class EnrollStudentViewModel
 {
     [Required(ErrorMessage = "Tələbə ID-si mütləqdir")]
@@ -205,8 +212,6 @@ public class AdjustGradeViewModel
 
     public decimal? MiniProjectGrade { get; set; }
     public decimal? FinalGrade { get; set; }
-    public int? AbsentCount { get; set; }
-    public int? LateCount { get; set; }
 
     [Required(ErrorMessage = "Düzəliş səbəbi audit üçün mütləq qeyd edilməlidir")]
     [StringLength(500, MinimumLength = 5, ErrorMessage = "Səbəb 5 ilə 500 simvol arasında olmalıdır")]

@@ -55,6 +55,28 @@ public class CorsAndScalarEnvironmentTests : IClassFixture<ProductionWebApplicat
 
         response.Headers.Contains("Access-Control-Allow-Origin").Should().BeTrue();
         response.Headers.GetValues("Access-Control-Allow-Origin").Should().Contain("http://localhost:5089");
+        response.Headers.Contains("Access-Control-Allow-Credentials").Should().BeTrue();
+        response.Headers.GetValues("Access-Control-Allow-Credentials").Should().Contain("true");
+    }
+
+    [Fact]
+    public async Task Cors_InProduction_AllowsHubNegotiateWithCredentials_ForAllowedOriginOnly()
+    {
+        var allowedRequest = new HttpRequestMessage(HttpMethod.Options, "/hubs/notifications/negotiate");
+        allowedRequest.Headers.Add("Origin", "https://localhost:7143");
+        allowedRequest.Headers.Add("Access-Control-Request-Method", "POST");
+
+        var allowedResponse = await _prodClient.SendAsync(allowedRequest);
+        allowedResponse.Headers.Contains("Access-Control-Allow-Origin").Should().BeTrue();
+        allowedResponse.Headers.GetValues("Access-Control-Allow-Origin").Should().Contain("https://localhost:7143");
+        allowedResponse.Headers.GetValues("Access-Control-Allow-Credentials").Should().Contain("true");
+
+        var rejectedRequest = new HttpRequestMessage(HttpMethod.Options, "/hubs/notifications/negotiate");
+        rejectedRequest.Headers.Add("Origin", "https://evil.example.com");
+        rejectedRequest.Headers.Add("Access-Control-Request-Method", "POST");
+
+        var rejectedResponse = await _prodClient.SendAsync(rejectedRequest);
+        rejectedResponse.Headers.Contains("Access-Control-Allow-Origin").Should().BeFalse();
     }
 
     [Fact]

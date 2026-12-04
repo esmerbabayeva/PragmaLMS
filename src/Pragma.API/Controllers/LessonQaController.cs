@@ -67,8 +67,9 @@ public class LessonQaController : BaseApiController
     }
 
     /// <summary>
-    /// Mövcud suala cavab yazmaq (Müəllim və ya digər tələbələr tərəfindən).
+    /// Mövcud suala cavab yazmaq (yalnız müəllim, təlimçi və ya admin).
     /// </summary>
+    [Authorize(Roles = "Admin,Teacher,Instructor")]
     [HttpPost("/api/v1/questions/{questionId:guid}/answers")]
     [HttpPost("/api/questions/{questionId:guid}/answers")]
     [ProducesResponseType(typeof(LessonAnswerDto), StatusCodes.Status200OK)]

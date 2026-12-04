@@ -491,7 +491,7 @@ public class CohortsController : BaseApiController
     /// <summary>
     /// Kohort üçün Final layihənin təhvil müddətini təyin edir və ya təmizləyir.
     /// </summary>
-    [Authorize(Roles = $"{UserRoles.Admin},{UserRoles.Teacher},{UserRoles.Instructor}")]
+    [Authorize(Policy = AuthorizationPolicies.CanGradeStudents)]
     [HttpPut("{id:guid}/final-deadline")]
     public async Task<ActionResult<SetFinalDeadlineResultDto>> SetFinalDeadline(
         Guid id,
@@ -542,7 +542,7 @@ public class CohortsController : BaseApiController
     /// <summary>
     /// Kohort üzrə bütün tələbələrin Final layihə təhvili siyahısını gətirir (Admin, Teacher, Instructor).
     /// </summary>
-    [Authorize(Roles = $"{UserRoles.Admin},{UserRoles.Teacher},{UserRoles.Instructor}")]
+    [Authorize(Policy = AuthorizationPolicies.CanGradeStudents)]
     [HttpGet("{id:guid}/final-submissions")]
     public async Task<ActionResult<PagedResult<CohortFinalSubmissionItemDto>>> GetCohortFinalSubmissions(
         Guid id,

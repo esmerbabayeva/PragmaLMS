@@ -95,7 +95,7 @@ public class Stage8IntegrationTests : IClassFixture<CustomWebApplicationFactory>
 
         // 4. Student login (Student role, Esmer Babayeva - seeded as Pro)
         var studentLoginRes = await _apiClient.PostAsJsonAsync("/api/auth/login", new LoginRequestDto(
-            "student@pragma.edu.az",
+            "aytac@pragma.edu.az",
             CustomWebApplicationFactory.TestDefaultPassword
         ));
         studentLoginRes.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -150,7 +150,7 @@ public class Stage8IntegrationTests : IClassFixture<CustomWebApplicationFactory>
         var cert = await response.Content.ReadFromJsonAsync<CertificateVerificationDto>();
         cert.Should().NotBeNull();
         cert!.CertificateCode.Should().Be(certCode);
-        cert.StudentFullName.Should().Be("Əsmər Babayeva");
+        cert.StudentFullName.Should().Be("Aytac Fətəliyeva");
         cert.IsValid.Should().BeTrue();
     }
 }

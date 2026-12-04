@@ -425,6 +425,8 @@ public class TeacherAuthorizationTests
         // Act 2: Re-saving/updating for same lesson should upsert gracefully without conflict
         var upsertResult = await quizService.CreateQuizAsync(lesson.Id, createDto, teacherId, isAdmin: false);
         Assert.True(upsertResult.IsSuccess);
+        context.ChangeTracker.Clear();
+        Assert.Equal(2, context.Questions.IgnoreQueryFilters().Count(q => q.QuizId == quizId && q.IsDeleted));
 
         // Act 3: Student fetches quiz for taking via GetQuizByLessonIdAsync
         var takingResult = await quizService.GetQuizByLessonIdAsync(lesson.Id, studentId);
@@ -453,5 +455,20 @@ public class TeacherAuthorizationTests
         Assert.True(submitResult.Value.IsPassed);
         Assert.Equal(100.0, submitResult.Value.ScorePercentage);
         Assert.Equal(30, submitResult.Value.EarnedPoints);
+
+        // Act 5: Updating the quiz keeps the attempt's answers and old questions (soft delete)
+        var attemptId = submitResult.Value.AttemptId;
+        var answersBefore = context.QuizAttemptAnswers.Count(a => a.QuizAttemptId == attemptId);
+        context.ChangeTracker.Clear();
+
+        var updateResult = await quizService.UpdateQuizAsync(quizId,
+            new UpdateQuizDto("Yenilənmiş quiz", null, 70, 15, 3, createDto.Questions), teacherId, isAdmin: false);
+        Assert.True(updateResult.IsSuccess);
+        context.ChangeTracker.Clear();
+
+        Assert.True(answersBefore > 0);
+        Assert.Equal(answersBefore, context.QuizAttemptAnswers.Count(a => a.QuizAttemptId == attemptId));
+        Assert.Equal(2, context.Questions.Count(q => q.QuizId == quizId));
+        Assert.Equal(4, context.Questions.IgnoreQueryFilters().Count(q => q.QuizId == quizId && q.IsDeleted));
     }
 }

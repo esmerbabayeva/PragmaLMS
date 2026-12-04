@@ -199,6 +199,40 @@ public class AuthPasswordlessAndTokenTests
         Assert.Empty(activeTokens);
     }
 
+    [Fact]
+    public async Task TokenService_RotateRefreshToken_ConcurrentRotationLoses_ReturnsUnauthorized()
+    {
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        await using var context = new ConcurrencyFailingContext(options);
+
+        var testUser = new ApplicationUser { Id = Guid.NewGuid(), UserName = "race@pragma.az", Email = "race@pragma.az", FirstName = "Race", LastName = "User", IsActive = true };
+        var mockUserManager = CreateMockUserManager();
+        mockUserManager.Setup(m => m.FindByIdAsync(testUser.Id.ToString())).ReturnsAsync(testUser);
+        var tokenService = new TokenService(context, mockUserManager.Object, _config);
+
+        var initial = await tokenService.GenerateTokensAsync(testUser.Id, testUser.Email, testUser.FullName, new[] { UserRoles.Student }, null, null);
+        context.FailNextSave = true;
+
+        var result = await tokenService.RotateRefreshTokenAsync(initial.RefreshToken, null, null);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("Auth.RefreshTokenAlreadyUsed", result.Error.Code);
+    }
+
+    private sealed class ConcurrencyFailingContext(DbContextOptions<AppDbContext> options) : AppDbContext(options)
+    {
+        public bool FailNextSave { get; set; }
+
+        public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+        {
+            if (!FailNextSave) return base.SaveChangesAsync(cancellationToken);
+            FailNextSave = false;
+            throw new DbUpdateConcurrencyException("Simulated concurrent rotation.");
+        }
+    }
+
     private static Mock<UserManager<ApplicationUser>> CreateMockUserManager()
     {
         var store = new Mock<IUserStore<ApplicationUser>>();

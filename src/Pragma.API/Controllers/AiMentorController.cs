@@ -1,11 +1,12 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Caching.Memory;
 using Pragma.Application.Common;
 using Pragma.Application.Contracts;
 using Pragma.Application.DTOs.AiMentor;
-using Pragma.Domain.Enums;
 
 namespace Pragma.API.Controllers;
 
@@ -13,6 +14,7 @@ namespace Pragma.API.Controllers;
 /// Google Gemini AI əsaslı dərs mentoru, ümumi platforma köməkçisi və Sokratik kviz ipucları.
 /// </summary>
 [Authorize]
+[EnableRateLimiting("ai")]
 [ApiController]
 [Route("api")]
 public class AiMentorController : BaseApiController
@@ -21,17 +23,25 @@ public class AiMentorController : BaseApiController
     private readonly IMemoryCache _memoryCache;
     private readonly ICurrentUserService _currentUserService;
     private readonly IAiQuotaService _quota;
+    private readonly AiSettings _aiSettings;
+    private readonly TimeProvider _time;
+
+    private sealed record RateLimitBucket(int Count, DateTimeOffset ResetAtUtc);
 
     public AiMentorController(
         IAiMentorService aiMentorService,
         IMemoryCache memoryCache,
         ICurrentUserService currentUserService,
-        IAiQuotaService quota)
+        IAiQuotaService quota,
+        AiSettings? aiSettings = null,
+        TimeProvider? time = null)
     {
         _aiMentorService = aiMentorService;
         _memoryCache = memoryCache;
         _currentUserService = currentUserService;
         _quota = quota;
+        _aiSettings = aiSettings ?? new AiSettings();
+        _time = time ?? TimeProvider.System;
     }
 
     private async Task<ActionResult?> ConsumeDailyQuotaAsync(CancellationToken ct)
@@ -71,17 +81,22 @@ public class AiMentorController : BaseApiController
     private bool CheckRateLimit(out ActionResult? errorResult)
     {
         errorResult = null;
+        var limit = _aiSettings.RateLimitPerMinute > 0 ? _aiSettings.RateLimitPerMinute : 15;
         var userId = _currentUserService.UserId?.ToString() ?? HttpContext.User.Identity?.Name ?? "anon";
         var cacheKey = $"ai_rate_{userId}";
+        var now = _time.GetUtcNow();
 
-        var currentCount = _memoryCache.GetOrCreate(cacheKey, entry =>
+        var bucket = _memoryCache.Get<RateLimitBucket>(cacheKey);
+        if (bucket == null || bucket.ResetAtUtc <= now)
         {
-            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(1);
-            return 0;
-        });
+            bucket = new RateLimitBucket(0, now.AddMinutes(1));
+        }
 
-        if (currentCount >= 15)
+        if (bucket.Count >= limit)
         {
+            var retryAfterSeconds = Math.Max(1, (int)Math.Ceiling((bucket.ResetAtUtc - now).TotalSeconds));
+            HttpContext.Response.Headers.RetryAfter = retryAfterSeconds.ToString(CultureInfo.InvariantCulture);
+
             var problemDetails = new ProblemDetails
             {
                 Title = "RateLimit.Exceeded",
@@ -95,7 +110,7 @@ public class AiMentorController : BaseApiController
             return false;
         }
 
-        _memoryCache.Set(cacheKey, currentCount + 1, TimeSpan.FromMinutes(1));
+        _memoryCache.Set(cacheKey, bucket with { Count = bucket.Count + 1 }, bucket.ResetAtUtc);
         return true;
     }
 
@@ -103,6 +118,10 @@ public class AiMentorController : BaseApiController
     /// Ekranın sol alt küncündəki qlobal AI köməkçi: platforma, dərs cədvəli, qayıblar (qb), ballar və qaydalar haqqında sualları cavablandırır.
     /// </summary>
     [HttpPost("ai/ask")]
+    [ProducesResponseType(typeof(AiAskResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
     public async Task<ActionResult<AiAskResponseDto>> AskGlobalQuestion(
         [FromBody] AiAskRequestDto dto,
         CancellationToken cancellationToken)
@@ -122,6 +141,12 @@ public class AiMentorController : BaseApiController
     /// Dərs mövzusuna uyğun AI mentordan sual soruşur və izah alır.
     /// </summary>
     [HttpPost("lessons/{id:guid}/ai-ask")]
+    [ProducesResponseType(typeof(AiAskResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
     public async Task<ActionResult<AiAskResponseDto>> AskLessonQuestion(
         Guid id,
         [FromBody] AiAskRequestDto dto,
@@ -134,7 +159,7 @@ public class AiMentorController : BaseApiController
         if (quotaError != null)
             return quotaError;
 
-        var result = await _aiMentorService.AskLessonQuestionAsync(id, dto.Question, cancellationToken);
+        var result = await _aiMentorService.AskLessonQuestionAsync(id, dto.Question, dto.History, cancellationToken);
         return HandleQuotaResult(result);
     }
 

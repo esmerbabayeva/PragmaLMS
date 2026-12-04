@@ -10,4 +10,6 @@ public record GoogleIdentityDto(
 public interface IGoogleTokenValidator
 {
     Task<GoogleIdentityDto?> ValidateAsync(string idToken, CancellationToken cancellationToken = default);
+
+    Task<GoogleIdentityDto?> ValidateAccessTokenAsync(string accessToken, CancellationToken cancellationToken = default);
 }

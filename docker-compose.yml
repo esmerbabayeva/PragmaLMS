@@ -39,10 +39,23 @@ services:
       - Seed__DemoData=true
       - Daily__ApiKey=${DAILY_API_KEY:-}
       - Ai__GeminiApiKey=${GEMINI_API_KEY:-}
+      - JAAS_APP_ID=${JAAS_APP_ID:-}
+      - JAAS_KEY_ID=${JAAS_KEY_ID:-}
+      - JAAS_PRIVATE_KEY=${JAAS_PRIVATE_KEY:-}
+      - Google__ClientId=${GOOGLE_CLIENT_ID:-}
+      - Smtp__Host=${SMTP_HOST:-}
+      - Smtp__Port=${SMTP_PORT:-587}
+      - Smtp__User=${SMTP_USER:-}
+      - Smtp__AppPassword=${SMTP_APP_PASSWORD:-}
+      - Smtp__FromName=${SMTP_FROM_NAME:-Pragma LMS}
+      - Certificates__PublicBaseUrl=${PUBLIC_BASE_URL:-http://localhost:${API_PORT:-8081}}
+      - App__PublicBaseUrl=${PUBLIC_BASE_URL:-http://localhost:${API_PORT:-8081}}
       - AdminPanel__Url=http://localhost:${ADMIN_PORT:-8082}
       - AllowedOrigins__0=http://localhost:${ADMIN_PORT:-8082}
       - AllowedOrigins__1=http://localhost:${API_PORT:-8081}
       - Storage__AvatarsPath=/app/avatars
+      - ForwardedHeaders__Enabled=${FORWARDED_HEADERS_ENABLED:-false}
+      - ForwardedHeaders__KnownNetworks__0=${FORWARDED_KNOWN_NETWORK:-}
     volumes:
       - pragma_uploads:/app/wwwroot/uploads
       - pragma_avatars:/app/avatars

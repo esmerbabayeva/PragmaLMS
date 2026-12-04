@@ -5,7 +5,7 @@ using Pragma.Domain.Enums;
 namespace Pragma.Infrastructure.Persistence;
 
 /// <summary>
-/// Demo kurslara əlavə mətn dərsləri və bölmə testləri (açıq sual daxil). Video linki uydurulmur: bütün dərslər Markdown tiplidir.
+/// Demo kurslara əlavə dərslər və bölmə testləri (açıq sual daxil). Dərslər mətn kimi yaradılır, videoları <see cref="SeedVideoCatalog"/> əlavə edir.
 /// İdempotentdir: modul adı kursda artıq varsa yenidən yaradılmır.
 /// </summary>
 internal static class SeedExtraLessons

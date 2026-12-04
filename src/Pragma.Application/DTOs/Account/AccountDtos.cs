@@ -27,7 +27,8 @@ public record AccountProfileDto(
     bool IsProfilePublic = true,
     bool ShowProgressOnProfile = true,
     bool IsPendingInstructorApproval = false,
-    bool HasPassword = true
+    bool HasPassword = true,
+    bool AutoRenew = false
 );
 
 public record AvatarUpdatedDto(string AvatarUrl);
@@ -80,8 +81,24 @@ public record ChangePasswordResultDto(
     string? AccessToken = null,
     string? RefreshToken = null,
     int? ExpiresInMinutes = null,
-    DateTime? ExpiresUtc = null
+    DateTime? ExpiresUtc = null,
+    DateTime? RefreshTokenExpiresUtc = null
 );
+
+public record PasswordSessionResponseDto(
+    bool Success,
+    string? AccessToken,
+    int? ExpiresInMinutes,
+    DateTime? ExpiresUtc,
+    DateTime? RefreshTokenExpiresUtc)
+{
+    public static PasswordSessionResponseDto From(ChangePasswordResultDto result) => new(
+        result.Success,
+        result.AccessToken,
+        result.ExpiresInMinutes,
+        result.ExpiresUtc,
+        result.RefreshTokenExpiresUtc);
+}
 
 // GET /api/v1/account/preferences
 public record AccountPreferencesDto(

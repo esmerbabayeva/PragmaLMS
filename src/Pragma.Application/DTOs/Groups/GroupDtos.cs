@@ -9,6 +9,21 @@ public record NextLiveSessionSummaryDto(
     DateTime ScheduledStartUtc
 );
 
+public record GroupQuizSummaryDto(
+    Guid Id,
+    string Title,
+    DateTime? StartsAtUtc,
+    DateTime? DueAtUtc,
+    string Status,
+    int? TimeLimitMinutes,
+    int PassingScorePercentage,
+    int MaxAttempts,
+    int AttemptsUsed,
+    double? BestScorePercentage,
+    bool IsPassed,
+    bool CanStart
+);
+
 public record GroupCardDto(
     Guid CohortId,
     string Name,
@@ -19,7 +34,8 @@ public record GroupCardDto(
     bool IsLive,
     Guid? LiveSessionId,
     NextLiveSessionSummaryDto? NextSession,
-    int ColorSeed
+    int ColorSeed,
+    IReadOnlyList<GroupQuizSummaryDto>? Quizzes = null
 );
 
 public record GroupParticipantDto(
@@ -43,5 +59,7 @@ public record GroupDetailDto(
     CohortLiveStatusDto LiveStatus,
     IReadOnlyList<GroupParticipantDto> Participants,
     IReadOnlyList<LiveSessionDetailDto> UpcomingSessions,
-    IReadOnlyList<LiveSessionDetailDto> PastSessions
+    IReadOnlyList<LiveSessionDetailDto> PastSessions,
+    bool CanHost = false,
+    IReadOnlyList<GroupQuizSummaryDto>? Quizzes = null
 );

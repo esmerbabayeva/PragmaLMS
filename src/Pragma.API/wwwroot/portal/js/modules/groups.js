@@ -13,9 +13,6 @@ window.PragmaGroups = function () {
         'linear-gradient(135deg, #0f766e 0%, #15803d 100%)'
     ];
 
-    // Keep external Jitsi instance outside Alpine reactive proxy so dispose() works reliably.
-    let jitsiApi = null;
-
     function resolveLiveError(ctx, res, err) {
         const code = (err && (err.code || err.errorCode || err.title)) || '';
         const detail = (err && err.detail) || '';
@@ -32,7 +29,7 @@ window.PragmaGroups = function () {
             return ctx.t('err_already_live');
         }
         if (res && res.status === 403) {
-            return ctx.extractProblemMessage(err, ctx.t('group_not_found'));
+            return ctx.problemCodeMessage(err) || ctx.t('err_group_access_denied');
         }
         return ctx.extractProblemMessage(err, ctx.t('lbl_generic_error'));
     }
@@ -50,6 +47,7 @@ window.PragmaGroups = function () {
         groupAnnouncementsLoading: false,
         liveStatus: { isLive: false, sessionId: null, startedAtUtc: null, teacherName: null },
         inCall: false,
+        groupCallFallbackUrl: '',
         callBusy: false,
         callError: '',
         callSessionId: null,
@@ -92,9 +90,11 @@ window.PragmaGroups = function () {
                 const res = await this.apiFetch('/api/groups/' + encodeURIComponent(id));
                 if (!res.ok) {
                     const err = await res.json().catch(() => ({}));
-                    const msg = res.status === 403 || res.status === 404
+                    const msg = res.status === 404
                         ? this.t('group_not_found')
-                        : resolveLiveError(this, res, err);
+                        : res.status === 403
+                            ? (this.problemCodeMessage(err) || this.t('err_group_access_denied'))
+                            : resolveLiveError(this, res, err);
                     this.groupError = msg;
                     this.group = null;
                     this.showToast(msg, 'error');
@@ -171,6 +171,30 @@ window.PragmaGroups = function () {
             this.groupTab = tab || 'stream';
         },
 
+        groupQuizStatusText(status) {
+            const keyMap = {
+                pending: 'group_quiz_status_pending',
+                active: 'group_quiz_status_active',
+                ended: 'group_quiz_status_ended',
+                submitted: 'group_quiz_status_submitted'
+            };
+            return this.t(keyMap[status] || 'group_quiz_status_active');
+        },
+
+        groupQuizStatusClass(status) {
+            if (status === 'active') return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300';
+            if (status === 'submitted') return 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300';
+            if (status === 'pending') return 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300';
+            return 'bg-neutral-200 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300';
+        },
+
+        startGroupQuiz(quiz) {
+            if (!quiz || !quiz.id) return;
+            if (typeof this.takeAssignedQuiz === 'function') {
+                return this.takeAssignedQuiz(quiz);
+            }
+        },
+
         groupGradient(seed) {
             const idx = Math.abs(Number(seed) || 0) % GROUP_GRADIENTS.length;
             return GROUP_GRADIENTS[idx];
@@ -183,8 +207,16 @@ window.PragmaGroups = function () {
             return (words[0][0] + words[1][0]).toUpperCase();
         },
 
+        isGroupHostRole() {
+            return Boolean(this.isTeacher || this.isInstructor);
+        },
+
         canStartNowGroup() {
-            return Boolean(this.isTeacher || this.isInstructor || this.isAdmin);
+            return Boolean(this.group && this.group.canHost);
+        },
+
+        canManageGroupSessions() {
+            return this.canStartNowGroup();
         },
 
         canJoinGroupCall() {
@@ -334,68 +366,35 @@ window.PragmaGroups = function () {
         },
 
         async mountGroupCall(data) {
-            if (jitsiApi) {
-                try { jitsiApi.dispose(); } catch (_) {}
-                jitsiApi = null;
-            }
-
+            window.PragmaLiveEmbed.dispose(document.getElementById('group-call-container'));
             this.inCall = true;
+            this.groupCallFallbackUrl = '';
             this.callSessionId = (data && data.sessionId) || (this.liveStatus && this.liveStatus.sessionId) || null;
 
-            if (data && data.provider === 'JaaS') {
-                if (typeof this.loadJaasExternalApi === 'function') {
-                    await this.loadJaasExternalApi(data.appId);
-                } else if (!window.JitsiMeetExternalAPI) {
-                    await new Promise((resolve, reject) => {
-                        const existing = document.querySelector('script[data-jaas-external-api]');
-                        if (existing) {
-                            existing.addEventListener('load', () => resolve());
-                            existing.addEventListener('error', () => reject(new Error('Jitsi External API load failed')));
-                            return;
-                        }
-                        const script = document.createElement('script');
-                        script.src = 'https://8x8.vc/' + encodeURIComponent(data.appId) + '/external_api.js';
-                        script.async = true;
-                        script.dataset.jaasExternalApi = 'true';
-                        script.onload = () => resolve();
-                        script.onerror = () => reject(new Error('Jitsi External API load failed'));
-                        document.head.appendChild(script);
-                    });
-                }
+            if (!window.PragmaLiveEmbed.isJaas(data)) {
+                this.groupCallFallbackUrl = window.PragmaLiveEmbed.safeUrl(data && data.meetingUrl);
+                if (!this.groupCallFallbackUrl) this.leaveGroupCall();
+                return;
+            }
 
-                if (typeof this.$nextTick === 'function') {
-                    await this.$nextTick();
-                }
-
-                const parentNode = document.getElementById('group-call-container');
-                if (!parentNode || !window.JitsiMeetExternalAPI) return;
-
-                parentNode.innerHTML = '';
-                jitsiApi = new window.JitsiMeetExternalAPI('8x8.vc', {
-                    roomName: data.roomName,
-                    jwt: data.token,
-                    parentNode: parentNode,
-                    width: '100%',
-                    height: '100%'
+            if (typeof this.$nextTick === 'function') {
+                await this.$nextTick();
+            }
+            try {
+                await window.PragmaLiveEmbed.mount(document.getElementById('group-call-container'), data, {
+                    displayName: this.userFullName,
+                    onLeave: () => this.leaveGroupCall()
                 });
-                jitsiApi.addListener('videoConferenceLeft', () => {
-                    this.inCall = false;
-                    this.stopHeartbeat();
-                });
-            } else if (data && data.meetingUrl) {
-                window.open(data.meetingUrl, '_blank');
+            } catch (e) {
+                this.groupCallFallbackUrl = window.PragmaLiveEmbed.safeUrl(data.meetingUrl);
+                if (!this.groupCallFallbackUrl) this.leaveGroupCall();
+                throw new Error(this.t('live_err_join'));
             }
         },
 
         leaveGroupCall() {
-            if (jitsiApi) {
-                try { jitsiApi.dispose(); } catch (_) {}
-                jitsiApi = null;
-            }
-            const container = document.getElementById('group-call-container');
-            if (container) {
-                container.innerHTML = '';
-            }
+            window.PragmaLiveEmbed.dispose(document.getElementById('group-call-container'));
+            this.groupCallFallbackUrl = '';
             this.inCall = false;
             this.callSessionId = null;
             // Stopping teacher heartbeat does not end the session immediately; the backend auto-ends stale sessions after 120s without heartbeat.
@@ -406,7 +405,7 @@ window.PragmaGroups = function () {
             if (!this.canStartNowGroup() || this.callBusy) return;
             const sessionId = this.callSessionId || (this.liveStatus && this.liveStatus.sessionId);
             if (!sessionId) return;
-            if (!window.confirm(this.t('group_end_confirm'))) return;
+            if (!(await this.confirmAction({ message: this.t('group_end_confirm'), danger: true }))) return;
             this.callBusy = true;
             try {
                 const res = await this.apiFetch('/api/live-sessions/' + encodeURIComponent(sessionId) + '/end', {

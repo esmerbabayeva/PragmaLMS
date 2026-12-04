@@ -56,7 +56,7 @@ public class Stage7IntegrationTests : IClassFixture<CustomWebApplicationFactory>
 
         var loginResponse = await _client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto(email, password));
         loginResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-        var tokenResult = await loginResponse.Content.ReadFromJsonAsync<TokenResultDto>();
+        var tokenResult = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>();
         tokenResult.Should().NotBeNull();
 
         return (tokenResult!.AccessToken, user.Id);
@@ -195,22 +195,27 @@ public class Stage7IntegrationTests : IClassFixture<CustomWebApplicationFactory>
         status!.IsPro.Should().BeFalse();
         status.PlanName.Should().Be("Free");
 
-        // 2. Upgrade to Pro -> Server fixed 30 days
-        var upgradeResponse = await _client.PostAsync("/api/subscription/upgrade", null);
-        upgradeResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-        var upgradedStatus = await upgradeResponse.Content.ReadFromJsonAsync<SubscriptionStatusDto>();
+        // 2. Pay for the monthly plan -> 30 days of Pro
+        var paid = await ProCheckoutTestHelper.PurchaseProAsync(_client);
+        var upgradedStatus = paid.Subscription;
         upgradedStatus.Should().NotBeNull();
         upgradedStatus!.IsPro.Should().BeTrue();
         upgradedStatus.PlanName.Should().Be("Pragma LMS Pro");
         upgradedStatus.DaysRemaining.Should().BeInRange(29, 31);
 
-        // 3. Cancel Pro
+        // 3. Cancel Pro -> stays active until paid period ends, AutoRenew becomes false
         var cancelResponse = await _client.PostAsync("/api/subscription/cancel", null);
         cancelResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         var cancelledStatus = await cancelResponse.Content.ReadFromJsonAsync<SubscriptionStatusDto>();
         cancelledStatus.Should().NotBeNull();
-        cancelledStatus!.IsPro.Should().BeFalse();
-        cancelledStatus.PlanName.Should().Be("Free");
+        cancelledStatus!.IsPro.Should().BeTrue();
+        cancelledStatus.AutoRenew.Should().BeFalse();
+        cancelledStatus.PlanName.Should().Be("Pragma LMS Pro");
+        cancelledStatus.ExpiresAtUtc.Should().NotBeNull();
+
+        // 4. Cancelling again returns Conflict (already cancelled)
+        var duplicateCancel = await _client.PostAsync("/api/subscription/cancel", null);
+        duplicateCancel.StatusCode.Should().Be(HttpStatusCode.Conflict);
     }
 
     [Fact]
@@ -225,9 +230,8 @@ public class Stage7IntegrationTests : IClassFixture<CustomWebApplicationFactory>
         var enrollForbiddenResponse = await _client.PostAsync($"/api/courses/{proCourseId}/enroll", null);
         enrollForbiddenResponse.StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
-        // 2. Student upgrades to Pro -> Enrolling now succeeds
-        var upgradeResponse = await _client.PostAsync("/api/subscription/upgrade", null);
-        upgradeResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        // 2. Student pays for Pro -> Enrolling now succeeds
+        await ProCheckoutTestHelper.PurchaseProAsync(_client);
 
         var enrollSuccessResponse = await _client.PostAsync($"/api/courses/{proCourseId}/enroll", null);
         enrollSuccessResponse.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -355,7 +359,7 @@ public class Stage7IntegrationTests : IClassFixture<CustomWebApplicationFactory>
 
         var loginResponse = await _client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto(email, password));
         loginResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-        var tokenResult = await loginResponse.Content.ReadFromJsonAsync<TokenResultDto>();
+        var tokenResult = await loginResponse.Content.ReadFromJsonAsync<AuthResponseDto>();
         tokenResult.Should().NotBeNull();
 
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenResult!.AccessToken);
@@ -443,7 +447,7 @@ public class Stage7IntegrationTests : IClassFixture<CustomWebApplicationFactory>
 
             var loginRes = await _client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequestDto(email, pw));
             loginRes.EnsureSuccessStatusCode();
-            var tok = await loginRes.Content.ReadFromJsonAsync<TokenResultDto>();
+            var tok = await loginRes.Content.ReadFromJsonAsync<AuthResponseDto>();
             return tok!.AccessToken;
         }
 
@@ -526,7 +530,7 @@ public class Stage7IntegrationTests : IClassFixture<CustomWebApplicationFactory>
         problemText.Should().Contain("Enrollment.ActiveLimitReached");
 
         // Upgrade to Pro -> unlimited courses + Cohort course auto-joins Qruplarım
-        (await _client.PostAsync("/api/subscription/upgrade", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        await ProCheckoutTestHelper.PurchaseProAsync(_client);
         var limitsPro = await _client.GetFromJsonAsync<EnrollmentLimitsDto>("/api/enrollments/limits");
         limitsPro!.IsPro.Should().BeTrue();
         limitsPro.MaxActiveCourses.Should().BeNull();
@@ -558,7 +562,7 @@ public class Stage7IntegrationTests : IClassFixture<CustomWebApplicationFactory>
         (await exceededRes.Content.ReadAsStringAsync()).Should().Contain("Ai.DailyQuotaExceeded");
 
         // Upgrade to Pro -> unlimited daily AI quota
-        (await _client.PostAsync("/api/subscription/upgrade", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        await ProCheckoutTestHelper.PurchaseProAsync(_client);
         var proQuota = await _client.GetFromJsonAsync<AiQuotaDto>("/api/ai/quota");
         proQuota!.IsUnlimited.Should().BeTrue();
         proQuota.DailyLimit.Should().BeNull();

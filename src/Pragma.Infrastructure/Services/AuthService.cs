@@ -50,6 +50,25 @@ public class AuthService : IAuthService
         CancellationToken cancellationToken = default)
     {
         var googleIdentity = await _googleTokenValidator.ValidateAsync(idToken, cancellationToken);
+        return await SignInWithGoogleAsync(googleIdentity, ipAddress, userAgent, cancellationToken);
+    }
+
+    public async Task<Result<TokenResultDto>> GoogleAccessTokenLoginAsync(
+        string accessToken,
+        string? ipAddress,
+        string? userAgent,
+        CancellationToken cancellationToken = default)
+    {
+        var googleIdentity = await _googleTokenValidator.ValidateAccessTokenAsync(accessToken, cancellationToken);
+        return await SignInWithGoogleAsync(googleIdentity, ipAddress, userAgent, cancellationToken);
+    }
+
+    private async Task<Result<TokenResultDto>> SignInWithGoogleAsync(
+        GoogleIdentityDto? googleIdentity,
+        string? ipAddress,
+        string? userAgent,
+        CancellationToken cancellationToken)
+    {
         if (googleIdentity == null)
         {
             return Result<TokenResultDto>.Failure(Error.Unauthorized("Auth.InvalidGoogleToken", "Invalid Google credentials."));
@@ -67,10 +86,11 @@ public class AuthService : IAuthService
             user = await _userManager.FindByEmailAsync(googleIdentity.Email);
             if (user != null)
             {
+                await ClaimUnverifiedAccountAsync(user, cancellationToken);
                 var addLoginResult = await _userManager.AddLoginAsync(user, new UserLoginInfo("Google", googleIdentity.Subject, "Google"));
                 if (!addLoginResult.Succeeded)
                 {
-                    _logger.LogWarning("Failed to link Google login to existing user {Email}", user.Email);
+                    _logger.LogWarning("Failed to link Google login to existing user {UserId}", user.Id);
                 }
             }
             else
@@ -145,7 +165,7 @@ public class AuthService : IAuthService
 
         if (recentCount >= 3)
         {
-            _logger.LogWarning("Rate limit reached for passwordless email requests: {Email}", email);
+            _logger.LogWarning("Rate limit reached for passwordless email requests.");
             return Result<bool>.Success(true);
         }
 
@@ -193,7 +213,7 @@ public class AuthService : IAuthService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to dispatch login email to {Email}", email);
+            _logger.LogError(ex, "Failed to dispatch passwordless login email.");
         }
 
         return Result<bool>.Success(true);
@@ -267,11 +287,7 @@ public class AuthService : IAuthService
         }
         else
         {
-            if (!user.EmailConfirmed)
-            {
-                user.EmailConfirmed = true;
-                await _userManager.UpdateAsync(user);
-            }
+            await ClaimUnverifiedAccountAsync(user, cancellationToken);
         }
 
         if (user.IsDeleted || !user.IsActive)
@@ -330,5 +346,25 @@ public class AuthService : IAuthService
         var bytes = Encoding.UTF8.GetBytes(ip);
         var hash = SHA256.HashData(bytes);
         return Convert.ToHexString(hash);
+    }
+
+    private async Task ClaimUnverifiedAccountAsync(ApplicationUser user, CancellationToken cancellationToken)
+    {
+        if (user.EmailConfirmed)
+        {
+            return;
+        }
+
+        if (await _userManager.HasPasswordAsync(user))
+        {
+            await _userManager.RemovePasswordAsync(user);
+        }
+
+        user.EmailConfirmed = true;
+        await _userManager.UpdateAsync(user);
+        await _userManager.UpdateSecurityStampAsync(user);
+        await _tokenService.RevokeAllUserTokensAsync(user.Id, cancellationToken);
+
+        _logger.LogWarning("Unverified account {UserId} claimed by verified email owner; password and sessions revoked.", user.Id);
     }
 }

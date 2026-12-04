@@ -16,6 +16,7 @@ builder.Services.AddControllersWithViews(options =>
         .Build();
     options.Filters.Add(new AuthorizeFilter(adminPolicy));
     options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+    options.Filters.Add<ApiUnavailableExceptionFilter>();
 });
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddMemoryCache();
@@ -46,7 +47,9 @@ builder.Services.AddHttpClient<IPragmaApiClient, PragmaApiClient>(client =>
 {
     client.BaseAddress = new Uri(apiBaseUrl);
     client.Timeout = TimeSpan.FromSeconds(30);
-}).AddHttpMessageHandler<AdminApiAuthHandler>();
+})
+.ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseCookies = false })
+.AddHttpMessageHandler<AdminApiAuthHandler>();
 
 var app = builder.Build();
 

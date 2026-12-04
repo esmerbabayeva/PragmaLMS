@@ -78,7 +78,29 @@ public class LiveDemoSeedIntegrationTests : IClassFixture<CustomWebApplicationFa
     }
 
     [Fact]
-    public async Task ExtraSeedLessons_AreCreatedOnce_WithTextLessonsAndOpenTextQuiz()
+    public async Task Reseed_ResetsLeftoverLiveDemoSession_ToScheduled()
+    {
+        _factory.CreateClient();
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var demo = await db.LiveSessions.SingleAsync(s => s.RoomName == PragmaDbSeeder.LiveDemoRoomName);
+            demo.Status = LiveSessionStatus.Live;
+            demo.StartedAtUtc = DateTime.UtcNow.AddMinutes(-5);
+            await db.SaveChangesAsync();
+        }
+
+        await ReseedAsync();
+
+        using var verifyScope = _factory.Services.CreateScope();
+        var verifyDb = verifyScope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var reset = await verifyDb.LiveSessions.AsNoTracking().SingleAsync(s => s.RoomName == PragmaDbSeeder.LiveDemoRoomName);
+        reset.Status.Should().Be(LiveSessionStatus.Scheduled);
+        reset.StartedAtUtc.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ExtraSeedLessons_AreCreatedOnce_WithCatalogVideosAndOpenTextQuiz()
     {
         _factory.CreateClient();
         await ReseedAsync();
@@ -90,7 +112,7 @@ public class LiveDemoSeedIntegrationTests : IClassFixture<CustomWebApplicationFa
             .Select(m => new { m.Id, Lessons = m.Lessons.Count, VideoLessons = m.Lessons.Count(l => l.VideoUrl != null) })
             .ToListAsync();
         modules.Should().HaveCount(3, "təkrar seed dublikat modul yaratmamalıdır");
-        modules.Should().OnlyContain(m => m.Lessons == 3 && m.VideoLessons == 0);
+        modules.Should().OnlyContain(m => m.Lessons == 3 && m.VideoLessons == 2, "mövzu dərsləri kataloq videosu alır, bölmə testi isə mətn qalır");
 
         var moduleIds = modules.Select(m => m.Id).ToList();
         var quizzes = await db.Quizzes.AsNoTracking()

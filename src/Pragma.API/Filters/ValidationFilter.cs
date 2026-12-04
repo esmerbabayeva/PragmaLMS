@@ -1,3 +1,4 @@
+using Pragma.API.Configuration;
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -61,7 +62,7 @@ public class ValidationFilter : IAsyncActionFilter
             {
                 Status = StatusCodes.Status400BadRequest,
                 Title = "Validation Error",
-                Detail = "One or more validation errors occurred.",
+                Detail = LocalizedModelBindingMessages.ValidationDetail,
                 Instance = context.HttpContext.Request.Path
             };
             problemDetails.Extensions["traceId"] = context.HttpContext.TraceIdentifier;

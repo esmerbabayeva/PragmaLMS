@@ -14,6 +14,7 @@ using Pragma.Application.Common;
 using Pragma.Application.Contracts;
 using Pragma.Application.DTOs.Courses;
 using Pragma.Application.DTOs.Enrollments;
+using Pragma.Application.DTOs.Subscription;
 using Pragma.Application.Services;
 using Pragma.Application.Validators.Courses;
 using Pragma.Application.Validators.LiveSessions;
@@ -152,10 +153,10 @@ public class Stage7CatalogProJitsiAiTests
         using var ctxDoc = System.Text.Json.JsonDocument.Parse(contextJson);
         var userEl = ctxDoc.RootElement.GetProperty("user");
         Assert.Equal("Rashad Aliyev", userEl.GetProperty("name").GetString());
-        Assert.Equal("teacher@pragma.edu.az", userEl.GetProperty("email").GetString());
+        Assert.False(userEl.TryGetProperty("email", out _));
         Assert.True(userEl.GetProperty("moderator").GetBoolean());
 
-        var student = new LiveMeetingParticipant("stud-1", "Aysel Mammadova", "student@pragma.edu.az");
+        var student = new LiveMeetingParticipant("stud-1", "Aysel Mammadova", "aytac@pragma.edu.az");
         var studentTokenRes = await provider.CreateMeetingTokenAsync(
             roomResult.Value.RoomName,
             isOwner: false,
@@ -252,6 +253,73 @@ public class Stage7CatalogProJitsiAiTests
         var outsiderJoin = await service.JoinLiveSessionAsync(session.Id, outsiderId, isAdmin: false);
         Assert.False(outsiderJoin.IsSuccess);
         Assert.Equal("Auth.Forbidden", outsiderJoin.Error.Code);
+    }
+
+    [Fact]
+    public async Task LiveSessionService_LessonLiveSession_WithJaas_ReturnsTokenAndModeratorOnlyForInstructor()
+    {
+        using var context = CreateInMemoryDb();
+        using var rsa = System.Security.Cryptography.RSA.Create(2048);
+        const string appId = "vpaas-magic-cookie-lesson-test";
+
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["JaaS:AppId"] = appId,
+                ["JaaS:KeyId"] = "k1",
+                ["JaaS:PrivateKey"] = rsa.ExportPkcs8PrivateKeyPem()
+            })
+            .Build();
+        var provider = new JitsiLiveRoomProvider(configuration, NullLogger<JitsiLiveRoomProvider>.Instance);
+
+        var instructorId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        var course = new Course { Title = "Live Course", Slug = "live-course", InstructorId = instructorId };
+        var module = new Module { Title = "Module", Course = course };
+        var lesson = new Lesson { Title = "Live Lesson", Module = module };
+        context.Courses.Add(course);
+        context.Modules.Add(module);
+        context.Lessons.Add(lesson);
+        await context.SaveChangesAsync();
+
+        var userLookup = new Mock<IUserLookupService>();
+        userLookup.Setup(u => u.GetUserByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Guid id, CancellationToken _) => new UserBasicInfoDto(id, "Live User", "live@pragma.edu.az"));
+        var access = new Mock<ICourseAccessService>();
+        access.Setup(a => a.CanAccessLessonAsync(lesson.Id, It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
+        async Task<(Pragma.Application.DTOs.LiveSession.LiveSessionDto Dto, bool Moderator)> GetAsync(Guid userId)
+        {
+            var currentUser = new Mock<ICurrentUserService>();
+            currentUser.SetupGet(c => c.UserId).Returns(userId);
+            var service = new LiveSessionService(
+                context, currentUser.Object, access.Object, provider,
+                NullLogger<LiveSessionService>.Instance, userLookup.Object);
+
+            var result = await service.GetLessonLiveSessionAsync(lesson.Id);
+            Assert.True(result.IsSuccess);
+            var jwt = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler().ReadJwtToken(result.Value.Token);
+            using var ctx = System.Text.Json.JsonDocument.Parse(
+                System.Text.Json.JsonSerializer.Serialize(jwt.Payload["context"]));
+            var user = ctx.RootElement.GetProperty("user");
+            Assert.Equal("Live User", user.GetProperty("name").GetString());
+            Assert.False(user.TryGetProperty("email", out _));
+            return (result.Value, user.GetProperty("moderator").GetBoolean());
+        }
+
+        var instructor = await GetAsync(instructorId);
+        Assert.Equal("JaaS", instructor.Dto.Provider);
+        Assert.Equal("8x8.vc", instructor.Dto.Domain);
+        Assert.Equal(appId, instructor.Dto.AppId);
+        Assert.StartsWith($"{appId}/pragma-live-live-course-", instructor.Dto.RoomName);
+        Assert.True(instructor.Dto.IsInstructor);
+        Assert.True(instructor.Moderator);
+
+        var student = await GetAsync(studentId);
+        Assert.Equal(instructor.Dto.RoomName, student.Dto.RoomName);
+        Assert.False(student.Dto.IsInstructor);
+        Assert.False(student.Moderator);
     }
 
     [Fact]
@@ -409,7 +477,7 @@ public class Stage7CatalogProJitsiAiTests
         var user = new ApplicationUser
         {
             Id = userId,
-            Email = "student@pragma.edu.az",
+            Email = "aytac@pragma.edu.az",
             FirstName = "Test",
             LastName = "Student",
             IsPro = false,
@@ -434,23 +502,37 @@ public class Stage7CatalogProJitsiAiTests
         Assert.Equal("Free", initialStatus.Value.PlanName);
         Assert.Equal(0, initialStatus.Value.DaysRemaining);
 
-        // Upgrade to Pro (30 days fixed)
-        var upgradeResult = await subscriptionService.UpgradeToProAsync(userId);
+        // Paid Pro (30 days, granted by the checkout flow)
+        user.ExtendPro(30, DateTime.UtcNow);
+        var upgradeResult = await subscriptionService.GetStatusAsync(userId);
         Assert.True(upgradeResult.IsSuccess);
         Assert.True(upgradeResult.Value.IsPro);
         Assert.Equal("Pragma LMS Pro", upgradeResult.Value.PlanName);
         Assert.InRange(upgradeResult.Value.DaysRemaining, 29, 31);
-        Assert.True(user.IsPro);
-        Assert.NotNull(user.ProExpiresAtUtc);
 
-        // Cancel Pro
+        // Cancel Pro -> keeps active until ProExpiresAtUtc, only disables AutoRenew
         var cancelResult = await subscriptionService.CancelSubscriptionAsync(userId);
         Assert.True(cancelResult.IsSuccess);
-        Assert.False(cancelResult.Value.IsPro);
-        Assert.Equal("Free", cancelResult.Value.PlanName);
-        Assert.Equal(0, cancelResult.Value.DaysRemaining);
-        Assert.False(user.IsPro);
-        Assert.Null(user.ProExpiresAtUtc);
+        Assert.True(cancelResult.Value.IsPro);
+        Assert.False(cancelResult.Value.AutoRenew);
+        Assert.Equal("Pragma LMS Pro", cancelResult.Value.PlanName);
+        Assert.InRange(cancelResult.Value.DaysRemaining, 29, 31);
+        Assert.True(user.IsProActive);
+        Assert.False(user.AutoRenew);
+        Assert.NotNull(user.ProExpiresAtUtc);
+        Assert.Contains("avtomatik yenilənmə söndürülüb", cancelResult.Value.Message);
+
+        // Second cancel attempt returns Conflict
+        var secondCancel = await subscriptionService.CancelSubscriptionAsync(userId);
+        Assert.True(secondCancel.IsFailure);
+        Assert.Equal("Subscription.AlreadyCancelled", secondCancel.Error.Code);
+
+        // Reactivate restores AutoRenew without payment while still active
+        var reactivateResult = await subscriptionService.ReactivateSubscriptionAsync(userId);
+        Assert.True(reactivateResult.IsSuccess);
+        Assert.True(reactivateResult.Value.IsPro);
+        Assert.True(reactivateResult.Value.AutoRenew);
+        Assert.True(user.AutoRenew);
     }
 
     [Fact]
@@ -644,9 +726,10 @@ public class Stage7CatalogProJitsiAiTests
     }
 
     [Fact]
-    public async Task SubscriptionController_Upgrade_InDevelopmentWithoutConfig_DefaultsToTrueAndUpgrades()
+    public async Task SubscriptionController_Checkout_InDevelopmentWithoutConfig_DefaultsToTrueAndOpensCheckout()
     {
         var mockSub = new Mock<ISubscriptionService>();
+        var mockCheckout = new Mock<IProCheckoutService>();
         var mockCurrent = new Mock<ICurrentUserService>();
         var mockEnv = new Mock<IWebHostEnvironment>();
 
@@ -656,29 +739,27 @@ public class Stage7CatalogProJitsiAiTests
 
         var emptyConfig = new ConfigurationBuilder().Build();
 
-        var expectedDto = new SubscriptionStatusDto(
-            IsPro: true,
-            ExpiresAtUtc: DateTime.UtcNow.AddDays(30),
-            DaysRemaining: 30,
-            PlanName: "Pragma LMS Pro"
-        );
-        mockSub.Setup(s => s.UpgradeToProAsync(userId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result<SubscriptionStatusDto>.Success(expectedDto));
+        var request = new CreateCheckoutRequest("monthly");
+        var expectedDto = new CheckoutDto(Guid.NewGuid(), "monthly", 19.90m, "AZN", 30, "Pending",
+            DateTime.UtcNow.AddMinutes(30), null, null, null, null, 5, null, null, null);
+        mockCheckout.Setup(s => s.CreateCheckoutAsync(userId, request, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<CheckoutDto>.Success(expectedDto));
 
-        var controller = new SubscriptionController(mockSub.Object, mockCurrent.Object, emptyConfig, mockEnv.Object)
+        var controller = new SubscriptionController(mockSub.Object, mockCheckout.Object, mockCurrent.Object, emptyConfig, mockEnv.Object)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
         };
-        var actionResult = await controller.Upgrade(CancellationToken.None);
+        var actionResult = await controller.CreateCheckout(request, CancellationToken.None);
 
         var okResult = Assert.IsType<OkObjectResult>(actionResult.Result);
-        var val = Assert.IsType<SubscriptionStatusDto>(okResult.Value);
-        Assert.True(val.IsPro);
-        Assert.Equal(30, val.DaysRemaining);
+        var val = Assert.IsType<CheckoutDto>(okResult.Value);
+        Assert.Equal("Pending", val.Status);
+        Assert.Equal(19.90m, val.Amount);
+        mockSub.VerifyNoOtherCalls();
     }
 
     [Fact]
-    public async Task SubscriptionController_Upgrade_InProductionWithoutConfig_DefaultsToFalseAndReturns403Forbidden()
+    public async Task SubscriptionController_Checkout_InProductionWithoutConfig_DefaultsToFalseAndReturns403Forbidden()
     {
         var mockSub = new Mock<ISubscriptionService>();
         var mockCurrent = new Mock<ICurrentUserService>();
@@ -690,20 +771,20 @@ public class Stage7CatalogProJitsiAiTests
 
         var emptyConfig = new ConfigurationBuilder().Build();
 
-        var controller = new SubscriptionController(mockSub.Object, mockCurrent.Object, emptyConfig, mockEnv.Object)
+        var controller = new SubscriptionController(mockSub.Object, new Mock<IProCheckoutService>(MockBehavior.Strict).Object, mockCurrent.Object, emptyConfig, mockEnv.Object)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
         };
-        var actionResult = await controller.Upgrade(CancellationToken.None);
+        var actionResult = await controller.CreateCheckout(new CreateCheckoutRequest("monthly"), CancellationToken.None);
 
         var objResult = Assert.IsType<ObjectResult>(actionResult.Result);
         Assert.Equal(StatusCodes.Status403Forbidden, objResult.StatusCode);
         var problem = Assert.IsType<ProblemDetails>(objResult.Value);
-        Assert.Equal("Subscription.DemoUpgradeDisabled", problem.Title);
+        Assert.Equal("Subscription.PaymentsDisabled", problem.Title);
     }
 
     [Fact]
-    public async Task SubscriptionController_Upgrade_InDevelopmentWithExplicitFalse_Returns403Forbidden()
+    public async Task SubscriptionController_Checkout_InDevelopmentWithExplicitFalse_Returns403Forbidden()
     {
         var mockSub = new Mock<ISubscriptionService>();
         var mockCurrent = new Mock<ICurrentUserService>();
@@ -720,16 +801,16 @@ public class Stage7CatalogProJitsiAiTests
             })
             .Build();
 
-        var controller = new SubscriptionController(mockSub.Object, mockCurrent.Object, config, mockEnv.Object)
+        var controller = new SubscriptionController(mockSub.Object, new Mock<IProCheckoutService>(MockBehavior.Strict).Object, mockCurrent.Object, config, mockEnv.Object)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
         };
-        var actionResult = await controller.Upgrade(CancellationToken.None);
+        var actionResult = await controller.CreateCheckout(new CreateCheckoutRequest("monthly"), CancellationToken.None);
 
         var objResult = Assert.IsType<ObjectResult>(actionResult.Result);
         Assert.Equal(StatusCodes.Status403Forbidden, objResult.StatusCode);
         var problem = Assert.IsType<ProblemDetails>(objResult.Value);
-        Assert.Equal("Subscription.DemoUpgradeDisabled", problem.Title);
+        Assert.Equal("Subscription.PaymentsDisabled", problem.Title);
     }
 
     [Fact]

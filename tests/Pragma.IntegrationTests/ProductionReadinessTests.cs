@@ -122,7 +122,7 @@ public class ProductionReadinessTests
             cfgJson.RootElement.GetProperty("allowDemoUpgrade").GetBoolean().Should().BeFalse();
         }
 
-        // Registered user in Production/Staging cannot call POST /api/subscription/upgrade -> 403
+        // Registered user in Production/Staging cannot open a sandbox checkout -> 403
         var prodClient = _prodFactory.CreateClient();
         var regPw = $"ProdSt!{Guid.NewGuid():N}1a";
         var regRes = await prodClient.PostAsJsonAsync("/api/v1/auth/register", new RegisterRequestDto(
@@ -131,9 +131,11 @@ public class ProductionReadinessTests
         var auth = (await regRes.Content.ReadFromJsonAsync<AuthResponseDto>())!;
         prodClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
 
-        var upgradeRes = await prodClient.PostAsync("/api/subscription/upgrade", null);
-        upgradeRes.StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await upgradeRes.Content.ReadAsStringAsync()).Should().Contain("Subscription.DemoUpgradeDisabled");
+        var checkoutRes = await prodClient.PostAsJsonAsync("/api/subscription/checkout", new { plan = "monthly" });
+        checkoutRes.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await checkoutRes.Content.ReadAsStringAsync()).Should().Contain("Subscription.PaymentsDisabled");
+
+        (await prodClient.PostAsync("/api/subscription/upgrade", null)).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -151,7 +153,7 @@ public class ProductionReadinessTests
         // 2. Demo accounts were NOT created in Production
         using var scope = _bootFactory.Services.CreateScope();
         var userMgr = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        (await userMgr.FindByEmailAsync("student@pragma.edu.az")).Should().BeNull();
+        (await userMgr.FindByEmailAsync("aytac@pragma.edu.az")).Should().BeNull();
         (await userMgr.FindByEmailAsync("teacher@pragma.edu.az")).Should().BeNull();
         (await userMgr.FindByEmailAsync("admin@pragma.edu.az")).Should().BeNull();
     }

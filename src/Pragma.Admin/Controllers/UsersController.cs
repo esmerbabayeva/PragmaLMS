@@ -179,10 +179,10 @@ public class UsersController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        var ok = await _apiClient.ResetUserPasswordAsync(id, newPassword);
+        var (ok, error) = await _apiClient.ResetUserPasswordAsync(id, newPassword);
         if (!ok)
         {
-            TempData["Error"] = "Şifrə sıfırlanarkən xəta baş verdi.";
+            TempData["Error"] = error;
         }
         else
         {
@@ -202,10 +202,10 @@ public class UsersController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        var ok = await _apiClient.AssignUserRolesAsync(id, roles);
+        var (ok, error) = await _apiClient.AssignUserRolesAsync(id, roles);
         if (!ok)
         {
-            TempData["Error"] = "Rollar təyin edilərkən xəta baş verdi (sonuncu Admin-in hüququ alına bilməz).";
+            TempData["Error"] = error;
         }
         else
         {
@@ -219,10 +219,10 @@ public class UsersController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Delete(Guid id)
     {
-        var ok = await _apiClient.DeleteUserAsync(id);
+        var (ok, error) = await _apiClient.DeleteUserAsync(id);
         if (!ok)
         {
-            TempData["Error"] = "İstifadəçi silinərkən xəta baş verdi (sonuncu Admin və ya öz hesabınız silinə bilməz).";
+            TempData["Error"] = error;
         }
         else
         {

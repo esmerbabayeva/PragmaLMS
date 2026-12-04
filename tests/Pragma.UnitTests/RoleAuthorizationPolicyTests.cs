@@ -137,62 +137,57 @@ public class RoleAuthorizationPolicyTests
     }
 
     [Fact]
-    public async Task Admin_AdjustStudentGrade_UpdatesEnrollmentAndWritesAuditLog()
+    public async Task Admin_AdjustStudentGrade_WritesCohortGradeEntriesAndAuditLog()
     {
-        // Arrange
         var context = CreateInMemoryContext();
-        var userManager = MockUserManager();
-        var roleManager = MockRoleManager();
         var auditService = new Mock<IAuditLogService>();
-        var adminService = new AdminService(userManager.Object, roleManager.Object, context, auditService.Object);
+        var gradeService = new AcademicGradeService(context, new Mock<IUserLookupService>().Object);
+        var adminService = new AdminService(MockUserManager().Object, MockRoleManager().Object, context, auditService.Object,
+            academicGradeService: gradeService);
 
         var course = new Course { Title = "Test Kurs", Slug = "test-kurs-" + Guid.NewGuid().ToString("N")[..8] };
+        var cohort = new Cohort { Name = "Qrup", CourseId = course.Id, TeacherId = Guid.NewGuid() };
+        var studentId = Guid.NewGuid();
+        var enrollment = new Enrollment { CourseId = course.Id, StudentId = studentId, MiniProjectGrade = 60m };
         context.Courses.Add(course);
-
-        var enrollment = new Enrollment
-        {
-            CourseId = course.Id,
-            Course = course,
-            StudentId = Guid.NewGuid(),
-            MiniProjectGrade = 60m,
-            FinalGrade = 65m,
-            AbsentCount = 2,
-            LateCount = 1
-        };
+        context.Cohorts.Add(cohort);
+        context.CohortEnrollments.Add(new CohortEnrollment { CohortId = cohort.Id, StudentId = studentId });
         context.Enrollments.Add(enrollment);
         await context.SaveChangesAsync();
 
         var adminId = Guid.NewGuid();
-        var dto = new AdjustGradeDto(
-            enrollment.Id,
-            MiniProjectGrade: 85m,
-            FinalGrade: 90m,
-            AbsentCount: 1,
-            LateCount: 0,
-            Reason: "Apellyasiya nəticəsi təsdiqləndi."
-        );
+        var dto = new AdjustGradeDto(enrollment.Id, MiniProjectGrade: 85m, FinalGrade: 90m, AbsentCount: null, LateCount: null,
+            Reason: "Apellyasiya nəticəsi təsdiqləndi.");
 
-        // Act
         var result = await adminService.AdjustStudentGradeAsync(dto, adminId, "admin@pragma.edu.az");
 
-        // Assert
         Assert.True(result.IsSuccess);
-        var updated = await context.Enrollments.FindAsync(enrollment.Id);
-        Assert.NotNull(updated);
-        Assert.Equal(85m, updated.MiniProjectGrade);
-        Assert.Equal(90m, updated.FinalGrade);
-        Assert.Equal(1, updated.AbsentCount);
+        var entries = await context.CohortGradeEntries.Where(g => g.CohortId == cohort.Id && g.StudentId == studentId).ToListAsync();
+        Assert.Equal(85m, entries.Single(g => g.ComponentType == GradeComponentType.MiniProject).Score);
+        Assert.Equal(90m, entries.Single(g => g.ComponentType == GradeComponentType.Final).Score);
+        Assert.Equal(60m, (await context.Enrollments.FindAsync(enrollment.Id))!.MiniProjectGrade);
 
-        // Audit log çağırışı yoxlanılır
         auditService.Verify(a => a.LogAsync(
             adminId,
             "admin@pragma.edu.az",
             "GradeAdjusted",
-            "Enrollment",
-            enrollment.Id.ToString(),
+            "CohortEnrollment",
+            It.IsAny<string>(),
             It.Is<string>(d => d.Contains("Apellyasiya nəticəsi təsdiqləndi")),
             null,
             default), Times.Once);
+    }
+
+    [Fact]
+    public async Task Admin_AdjustStudentGrade_AttendanceCounts_AreRejected()
+    {
+        var context = CreateInMemoryContext();
+        var adminService = new AdminService(MockUserManager().Object, MockRoleManager().Object, context, new Mock<IAuditLogService>().Object);
+
+        var result = await adminService.AdjustStudentGradeAsync(
+            new AdjustGradeDto(Guid.NewGuid(), null, null, AbsentCount: 1, LateCount: 0, Reason: "Səbəb"), Guid.NewGuid(), "admin@pragma.edu.az");
+
+        Assert.Equal("Attendance.UseAttendanceEndpoint", result.Error.Code);
     }
 
     // ==========================================
@@ -261,6 +256,26 @@ public class RoleAuthorizationPolicyTests
         // Assert: 403 Forbidden
         Assert.False(result.IsSuccess);
         Assert.Equal("Course.Forbidden", result.Error.Code);
+    }
+
+    [Fact]
+    public async Task ManageUnenrollStudent_SoftDeletesEnrollment()
+    {
+        var context = CreateInMemoryContext();
+        var enrollmentService = new EnrollmentService(context);
+        var instructorId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        var course = new Course { Title = "Unenroll Kursu", Slug = "unenroll-kursu", InstructorId = instructorId, Status = CourseStatus.Published };
+        context.Courses.Add(course);
+        context.Enrollments.Add(new Enrollment { CourseId = course.Id, StudentId = studentId, EnrolledAtUtc = DateTime.UtcNow });
+        await context.SaveChangesAsync();
+
+        var result = await enrollmentService.ManageUnenrollStudentAsync(course.Id, studentId, instructorId, isAdmin: false);
+
+        Assert.True(result.IsSuccess);
+        var row = await context.Enrollments.IgnoreQueryFilters().SingleAsync(e => e.CourseId == course.Id && e.StudentId == studentId);
+        Assert.True(row.IsDeleted);
+        Assert.False(await context.Enrollments.AnyAsync(e => e.CourseId == course.Id && e.StudentId == studentId));
     }
 
     // ==========================================
