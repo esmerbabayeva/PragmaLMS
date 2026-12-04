@@ -53,7 +53,7 @@ public class DailyLiveRoomProvider : ILiveRoomProvider
 
         try
         {
-            var expUnix = new DateTimeOffset(expireAtUtc).ToUnixTimeSeconds();
+            var expUnix = UtcTime.ToUnixSeconds(expireAtUtc);
             var payload = new
             {
                 name = roomName,
@@ -112,7 +112,7 @@ public class DailyLiveRoomProvider : ILiveRoomProvider
 
         try
         {
-            var expUnix = new DateTimeOffset(expireAtUtc).ToUnixTimeSeconds();
+            var expUnix = UtcTime.ToUnixSeconds(expireAtUtc);
             var payload = new
             {
                 properties = new
