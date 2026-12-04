@@ -1637,7 +1637,7 @@
                                                 <span class="w-6 h-6 rounded-full bg-emerald-600/10 text-emerald-600 dark:text-emerald-400 font-bold flex items-center justify-center" aria-hidden="true"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-user"></use></svg></span>
                                                 <span class="font-bold text-xs text-neutral-900 dark:text-white" x-text="fn.authorTeacherName || 'Müəllim'"></span>
                                                 <span x-show="fn.gradeComponent" class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-neutral-200 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 font-semibold"
-                                                      x-text="fn.gradeComponent === 1 ? t('lbl_component_mini') : (fn.gradeComponent === 2 ? t('lbl_component_final') : t('lbl_component_general'))"></span>
+                                                      x-text="gradeComponentLabel(fn.gradeComponent)"></span>
                                             </div>
                                             <span class="text-[11px] font-mono text-neutral-400" x-text="formatDateShort(fn.createdAtUtc)"></span>
                                         </div>
@@ -1680,7 +1680,7 @@
                                                 <td class="py-2.5 px-3 text-neutral-500" x-text="getDayName(rec.date)"></td>
                                                 <td class="py-2.5 px-3 text-center">
                                                     <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold"
-                                                          :class="rec.status === 1 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' : (rec.status === 2 ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300' : (rec.status === 3 ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300' : 'bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'))"
+                                                          :class="rec.status === 1 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' : (rec.status === 2 ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300' : (rec.status === 4 ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300' : 'bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'))"
                                                           x-text="getAttendanceStatusName(rec.status)"></span>
                                                 </td>
                                                 <td class="py-2.5 px-3 text-neutral-400 italic text-[11px]" x-text="rec.note || '-'"></td>
@@ -5355,8 +5355,8 @@
                     <label class="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1" x-text="t('lbl_note_component')">Aid olduğu komponent:</label>
                     <select x-model="noteForm.gradeComponent" class="w-full px-3 py-1.5 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-[#161618] text-xs text-neutral-900 dark:text-white focus:border-emerald-500">
                         <option :value="null" x-text="t('lbl_component_general')">Ümumi</option>
-                        <option :value="1" x-text="t('lbl_component_mini')">Mini Layihə</option>
-                        <option :value="2" x-text="t('lbl_component_final')">Final</option>
+                        <option :value="2" x-text="t('lbl_component_mini')">Mini Layihə</option>
+                        <option :value="3" x-text="t('lbl_component_final')">Final</option>
                     </select>
                 </div>
 
@@ -5405,7 +5405,7 @@
                                         <span x-text="n.type === 2 ? t('tab_note_private') : t('tab_note_feedback')"></span>
                                     </span>
                                     <span x-show="n.gradeComponent" class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-neutral-200 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 font-semibold"
-                                          x-text="n.gradeComponent === 1 ? t('lbl_component_mini') : (n.gradeComponent === 2 ? t('lbl_component_final') : t('lbl_component_general'))"></span>
+                                          x-text="gradeComponentLabel(n.gradeComponent)"></span>
                                 </div>
                                 <div class="flex items-center gap-2">
                                     <span class="text-[11px] text-neutral-400 font-mono" x-text="formatDateShort(n.createdAtUtc)"></span>
@@ -6622,6 +6622,7 @@
                         "lbl_component_final": "Final",
                         "lbl_component_general": "Ümumi",
                         "lbl_component_mini": "Mini Layihə",
+                        "lbl_component_quiz": "Quiz",
                         "lbl_correct_answers": "Düzgün cavab:",
                         "lbl_course_progress": "Kurs üzrə tərəqqi",
                         "lbl_courses_unit": "kurs",
@@ -7477,6 +7478,7 @@
                         "lbl_component_final": "Final",
                         "lbl_component_general": "General",
                         "lbl_component_mini": "Mini Project",
+                        "lbl_component_quiz": "Quiz",
                         "lbl_correct_answers": "Correct answers:",
                         "lbl_course_progress": "Course Progress",
                         "lbl_courses_unit": "courses",
@@ -8332,6 +8334,7 @@
                         "lbl_component_final": "Финальный",
                         "lbl_component_general": "Общий",
                         "lbl_component_mini": "Мини-проект",
+                        "lbl_component_quiz": "Квиз",
                         "lbl_correct_answers": "Правильные ответы:",
                         "lbl_course_progress": "Прогресс по курсу",
                         "lbl_courses_unit": "курса",
@@ -14620,12 +14623,21 @@
                     return azDays[day];
                 },
 
+                gradeComponentLabel(component) {
+                    switch (Number(component)) {
+                        case 1: return this.t('lbl_component_quiz');
+                        case 2: return this.t('lbl_component_mini');
+                        case 3: return this.t('lbl_component_final');
+                        default: return this.t('lbl_component_general');
+                    }
+                },
+
                 getAttendanceStatusName(status) {
                     const s = Number(status);
                     if (s === 1) return this.t('lbl_status_present') || 'İştirak';
                     if (s === 2) return this.t('lbl_status_absent') || 'Qayıb';
-                    if (s === 3) return this.t('lbl_status_late') || 'Gecikmə';
-                    if (s === 4) return this.t('lbl_status_excused') || 'Üzrlü';
+                    if (s === 3) return this.t('lbl_status_excused') || 'Üzrlü';
+                    if (s === 4) return this.t('lbl_status_late') || 'Gecikmə';
                     return '-';
                 },
 
