@@ -183,6 +183,13 @@ Limit aşıldıqda `429` + `ProblemDetails` (`code: RateLimit.TooManyRequests`, 
 
 Konfiqurasiya dəyəri mühit dəyişənindən üstündür. Açarlar heç vaxt koda və ya `appsettings.json`-a yazılmır.
 
+**JaaS açarı olmadıqda (fallback):**
+* `JaaS:AppId` və ya `JaaS:PrivateKey` boşdursa (və `Daily:ApiKey` yoxdursa), API startup-da xəbərdarlıq loqlayır və açıq `https://meet.jit.si/<otaq>` linkini tokensiz qaytarır.
+* Portal otağı səhifəyə daxil etmir: «Canlı dərs bu səhifəyə daxil edilə bilmədi (JaaS konfiqurasiya olunmayıb). Otağı yeni tabda açın.» mesajı və «Yeni tabda aç» düyməsi göstərilir.
+* Müəllim səhifədə «otaqdadır» vəziyyətində qalır və heartbeat göndərməyə davam edir, ona görə tələbənin «Qoşul» düyməsi aktiv olur və dərs davamiyyəti işləyir.
+* Məhdudiyyətlər: meet.jit.si-də moderator rolu JWT ilə verilmir (otağı ilk açan, adətən meet.jit.si hesabı ilə daxil olan şəxs moderator olur). Bulud qeydi yoxdur, qeyd linki müəllim tərəfindən `RecordingUrl` kimi əl ilə əlavə olunur.
+* «Qeydi İzlə» pəncərəsi YouTube linklərini daxili pleyerdə, birbaşa video fayllarını (`.mp4`, `.webm`) `<video>` ilə oynadır. Digər platformalar üçün «Yeni tabda aç» düyməsi göstərilir.
+
 ---
 
 ## 🚀 Quraşdırma və İşə Salma

@@ -426,6 +426,9 @@ using (var scope = app.Services.CreateScope())
     var userManager = services.GetRequiredService<UserManager<ApplicationUser>>();
     var roleManager = services.GetRequiredService<RoleManager<ApplicationRole>>();
 
+    if (services.GetRequiredService<ILiveRoomProvider>() is JitsiLiveRoomProvider { IsJaasEnabled: false })
+        logger.LogWarning("JaaS açarları (JaaS:AppId, JaaS:PrivateKey) təyin olunmayıb: canlı dərslər açıq meet.jit.si otağı ilə yeni tabda açılacaq.");
+
     if (context.Database.IsInMemory())
     {
         await context.Database.EnsureCreatedAsync();
