@@ -84,6 +84,21 @@ public record ChangePasswordResultDto(
     DateTime? RefreshTokenExpiresUtc = null
 );
 
+public record PasswordSessionResponseDto(
+    bool Success,
+    string? AccessToken,
+    int? ExpiresInMinutes,
+    DateTime? ExpiresUtc,
+    DateTime? RefreshTokenExpiresUtc)
+{
+    public static PasswordSessionResponseDto From(ChangePasswordResultDto result) => new(
+        result.Success,
+        result.AccessToken,
+        result.ExpiresInMinutes,
+        result.ExpiresUtc,
+        result.RefreshTokenExpiresUtc);
+}
+
 // GET /api/v1/account/preferences
 public record AccountPreferencesDto(
     string PreferredLanguage,

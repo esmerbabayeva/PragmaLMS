@@ -16,7 +16,14 @@ public record AuthResponseDto(
     string AccessToken,
     int ExpiresInMinutes,
     UserDto User,
-    string? RefreshToken = null,
     DateTime? ExpiresUtc = null,
     DateTime? RefreshTokenExpiresUtc = null
-);
+)
+{
+    public static AuthResponseDto From(TokenResultDto tokens) => new(
+        tokens.AccessToken,
+        tokens.ExpiresInMinutes,
+        tokens.User,
+        tokens.ExpiresUtc,
+        tokens.RefreshTokenExpiresUtc);
+}

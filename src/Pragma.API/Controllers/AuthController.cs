@@ -201,7 +201,6 @@ public class AuthController : BaseApiController
             AccessToken: tokenResult.AccessToken,
             ExpiresInMinutes: tokenResult.ExpiresInMinutes,
             User: new UserDto(user.Id, user.Email!, user.FirstName, user.LastName, user.FullName, user.ProfilePictureUrl, roles, user.IsPro && (user.ProExpiresAtUtc == null || user.ProExpiresAtUtc > DateTime.UtcNow), user.IsPendingInstructorApproval),
-            RefreshToken: tokenResult.RefreshToken,
             ExpiresUtc: tokenResult.ExpiresUtc,
             RefreshTokenExpiresUtc: tokenResult.RefreshTokenExpiresUtc
         );
@@ -259,7 +258,6 @@ public class AuthController : BaseApiController
             AccessToken: tokenResult.AccessToken,
             ExpiresInMinutes: tokenResult.ExpiresInMinutes,
             User: new UserDto(user.Id, user.Email!, user.FirstName, user.LastName, user.FullName, user.ProfilePictureUrl, roles, user.IsPro && (user.ProExpiresAtUtc == null || user.ProExpiresAtUtc > DateTime.UtcNow), user.IsPendingInstructorApproval),
-            RefreshToken: tokenResult.RefreshToken,
             ExpiresUtc: tokenResult.ExpiresUtc,
             RefreshTokenExpiresUtc: tokenResult.RefreshTokenExpiresUtc
         );
@@ -270,6 +268,8 @@ public class AuthController : BaseApiController
     [EnableRateLimiting("auth")]
     [HttpPost("google")]
     [HttpPost("google-login")]
+    [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> GoogleLogin(
         [FromBody] GoogleLoginRequestDto request,
         CancellationToken ct)
@@ -289,7 +289,7 @@ public class AuthController : BaseApiController
         }
 
         SetRefreshTokenCookie(result.Value);
-        return Ok(result.Value);
+        return Ok(AuthResponseDto.From(result.Value));
     }
 
     [EnableRateLimiting("auth")]
@@ -313,6 +313,8 @@ public class AuthController : BaseApiController
 
     [EnableRateLimiting("auth")]
     [HttpPost("passwordless/verify")]
+    [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> PasswordlessVerify(
         [FromBody] PasswordlessVerifyDto dto,
         CancellationToken ct)
@@ -329,21 +331,16 @@ public class AuthController : BaseApiController
         }
 
         SetRefreshTokenCookie(result.Value);
-        return Ok(result.Value);
+        return Ok(AuthResponseDto.From(result.Value));
     }
 
     [EnableRateLimiting("auth")]
     [HttpPost("refresh")]
-    public async Task<IActionResult> RefreshToken(
-        [FromBody] RefreshTokenRequestDto? dto,
-        CancellationToken ct)
+    [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> RefreshToken(CancellationToken ct)
     {
-        var rawToken = dto?.RefreshToken;
-        if (string.IsNullOrWhiteSpace(rawToken))
-        {
-            Request.Cookies.TryGetValue("pragma_rt", out rawToken);
-        }
-
+        var rawToken = ReadRefreshTokenCookie();
         if (string.IsNullOrWhiteSpace(rawToken))
         {
             return HandleResult(Result<TokenResultDto>.Failure(Error.Unauthorized("Auth.RefreshTokenMissing", "Refresh token is missing.")));
@@ -357,20 +354,13 @@ public class AuthController : BaseApiController
         }
 
         SetRefreshTokenCookie(result.Value);
-        return Ok(result.Value);
+        return Ok(AuthResponseDto.From(result.Value));
     }
 
     [HttpPost("logout")]
-    public async Task<IActionResult> Logout(
-        [FromBody] RefreshTokenRequestDto? dto,
-        CancellationToken ct)
+    public async Task<IActionResult> Logout(CancellationToken ct)
     {
-        var rawToken = dto?.RefreshToken;
-        if (string.IsNullOrWhiteSpace(rawToken))
-        {
-            Request.Cookies.TryGetValue("pragma_rt", out rawToken);
-        }
-
+        var rawToken = ReadRefreshTokenCookie();
         if (!string.IsNullOrWhiteSpace(rawToken))
         {
             await _tokenService.RevokeRefreshTokenAsync(rawToken, ct);
@@ -420,6 +410,9 @@ public class AuthController : BaseApiController
         };
         Response.Cookies.Append("pragma_rt", tokens.RefreshToken, cookieOptions);
     }
+
+    private string? ReadRefreshTokenCookie() =>
+        Request.Cookies.TryGetValue("pragma_rt", out var rawToken) ? rawToken : null;
 
     private void ClearRefreshTokenCookie()
     {

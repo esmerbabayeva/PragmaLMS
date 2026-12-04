@@ -211,10 +211,10 @@ public class AccountController : BaseApiController
     /// </summary>
     [HttpPut("password")]
     [EnableRateLimiting("auth")]
-    [ProducesResponseType(typeof(ChangePasswordResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(PasswordSessionResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
-    public async Task<ActionResult<ChangePasswordResultDto>> ChangePassword(
+    public async Task<ActionResult<PasswordSessionResponseDto>> ChangePassword(
         [FromBody] ChangePasswordRequest request, CancellationToken ct)
     {
         var userId = _currentUserService.UserId;
@@ -238,10 +238,11 @@ public class AccountController : BaseApiController
             Request.Headers.UserAgent.ToString(),
             ct);
 
-        if (result.IsSuccess)
-            SetRefreshTokenCookie(result.Value);
+        if (result.IsFailure)
+            return HandleResult(result);
 
-        return HandleResult(result);
+        SetRefreshTokenCookie(result.Value);
+        return Ok(PasswordSessionResponseDto.From(result.Value));
     }
 
     /// <summary>
@@ -249,11 +250,11 @@ public class AccountController : BaseApiController
     /// </summary>
     [HttpPost("set-password")]
     [EnableRateLimiting("auth")]
-    [ProducesResponseType(typeof(ChangePasswordResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(PasswordSessionResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<ChangePasswordResultDto>> SetInitialPassword(
+    public async Task<ActionResult<PasswordSessionResponseDto>> SetInitialPassword(
         [FromBody] SetInitialPasswordRequest request, CancellationToken ct)
     {
         var userId = _currentUserService.UserId;
@@ -280,10 +281,11 @@ public class AccountController : BaseApiController
             Request.Headers.UserAgent.ToString(),
             ct);
 
-        if (result.IsSuccess)
-            SetRefreshTokenCookie(result.Value);
+        if (result.IsFailure)
+            return HandleResult(result);
 
-        return HandleResult(result);
+        SetRefreshTokenCookie(result.Value);
+        return Ok(PasswordSessionResponseDto.From(result.Value));
     }
 
     /// <summary>
@@ -347,9 +349,9 @@ public class AccountController : BaseApiController
     /// Bütün digər cihazlardan çıxış. Cari brauzer sessiyası qalır və yeni token cütü qaytarılır.
     /// </summary>
     [HttpPost("logout-other-devices")]
-    [ProducesResponseType(typeof(ChangePasswordResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(PasswordSessionResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
-    public async Task<ActionResult<ChangePasswordResultDto>> LogoutOtherDevices(
+    public async Task<ActionResult<PasswordSessionResponseDto>> LogoutOtherDevices(
         [FromBody] LogoutOtherDevicesRequest? request, CancellationToken ct)
     {
         var userId = _currentUserService.UserId;
@@ -368,10 +370,11 @@ public class AccountController : BaseApiController
             Request.Headers.UserAgent.ToString(),
             ct);
 
-        if (result.IsSuccess)
-            SetRefreshTokenCookie(result.Value);
+        if (result.IsFailure)
+            return HandleResult(result);
 
-        return HandleResult(result);
+        SetRefreshTokenCookie(result.Value);
+        return Ok(PasswordSessionResponseDto.From(result.Value));
     }
 
     /// <summary>
