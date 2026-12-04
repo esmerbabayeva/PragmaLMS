@@ -10401,9 +10401,18 @@
                     }
                 },
 
+                clearNotificationPollerTimer() {
+                    clearInterval(notificationPoller.timer);
+                    notificationPoller.timer = null;
+                    if (notificationPoller.visibilityHandler) {
+                        document.removeEventListener('visibilitychange', notificationPoller.visibilityHandler);
+                        notificationPoller.visibilityHandler = null;
+                    }
+                },
+
                 startPortalNotificationPolling() {
                     if (!this.token) return;
-                    this.stopPortalNotificationPolling();
+                    this.clearNotificationPollerTimer();
                     this.startNotificationHub();
                     const poll = () => {
                         if (document.visibilityState === 'visible') this.refreshUnreadNotificationCount();
@@ -10426,12 +10435,7 @@
                 },
 
                 stopPortalNotificationPolling() {
-                    clearInterval(notificationPoller.timer);
-                    notificationPoller.timer = null;
-                    if (notificationPoller.visibilityHandler) {
-                        document.removeEventListener('visibilitychange', notificationPoller.visibilityHandler);
-                        notificationPoller.visibilityHandler = null;
-                    }
+                    this.clearNotificationPollerTimer();
                     this.stopNotificationHub();
                 },
 

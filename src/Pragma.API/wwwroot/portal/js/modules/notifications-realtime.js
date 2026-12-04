@@ -7,6 +7,7 @@
     const hubState = {
         connection: null,
         activeToken: '',
+        failedToken: '',
         intentionallyStopped: false,
         fallbackWarned: false,
         opChain: Promise.resolve()
@@ -25,10 +26,13 @@
         return hubState.opChain;
     }
 
-    async function stopInternal(self) {
+    async function stopInternal(self, resetFailure = false) {
         hubState.intentionallyStopped = true;
         hubState.activeToken = '';
-        hubState.fallbackWarned = false;
+        if (resetFailure) {
+            hubState.failedToken = '';
+            hubState.fallbackWarned = false;
+        }
         if (self) self.signalRConnected = false;
         const prev = hubState.connection;
         hubState.connection = null;
@@ -46,7 +50,7 @@
                 return enqueue(async () => {
                     const token = self.token || '';
                     if (!token) {
-                        await stopInternal(self);
+                        await stopInternal(self, true);
                         return;
                     }
 
@@ -58,16 +62,18 @@
 
                     const HubConnectionState = root.signalR.HubConnectionState || {};
                     if (
-                        hubState.connection &&
-                        hubState.activeToken === token &&
-                        hubState.connection.state !== HubConnectionState.Disconnected
+                        (hubState.connection &&
+                            hubState.activeToken === token &&
+                            hubState.connection.state !== HubConnectionState.Disconnected) ||
+                        hubState.failedToken === token
                     ) {
                         return;
                     }
 
-                    await stopInternal(self);
+                    await stopInternal(self, false);
                     hubState.intentionallyStopped = false;
                     hubState.activeToken = token;
+                    hubState.failedToken = '';
 
                     const silentLogger = {
                         log(logLevel) {
@@ -124,12 +130,14 @@
                             return;
                         }
                         hubState.fallbackWarned = false;
+                        hubState.failedToken = '';
                         self.signalRConnected = true;
                     } catch (_) {
                         if (hubState.connection === conn) {
                             hubState.connection = null;
                             hubState.activeToken = '';
                         }
+                        hubState.failedToken = token;
                         self.signalRConnected = false;
                         await conn.stop().catch(() => {});
                         warnOnce('[SignalR] Real-time connection failed; using polling fallback.');
@@ -139,7 +147,7 @@
 
             stopNotificationHub() {
                 const self = this;
-                return enqueue(() => stopInternal(self));
+                return enqueue(() => stopInternal(self, true));
             },
 
             handleRealtimeNotification(payload) {
