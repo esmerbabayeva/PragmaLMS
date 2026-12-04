@@ -159,6 +159,7 @@
 | Metod | Route | İcazə | Təyinat |
 | :--- | :--- | :--- | :--- |
 | POST/GET/PUT/DELETE | `api/lessons/{lessonId}/quiz` · `api/quizzes/{id}` | `CanManageQuiz` / `CanTakeQuiz` | Quiz CRUD, quiz açma, göndərmə (`submit`) və cəhdlər |
+> **Ardıcıl irəliləmə (quiz kilidi):** quizi olan dərsdən sonrakı dərslər tələbə quizi keçid balı ilə (seed: 60%) keçənə qədər kilidlidir — `GET api/lessons/{id}`, `video-position`, `toggle-complete`, quiz açma/göndərmə `403 Lesson.Locked` qaytarır; quiz dərsini `toggle-complete` ilə tamamlamaq `409 Lesson.QuizRequired`, quiz keçiləndə dərs avtomatik tamamlanır. `MaxAttempts = 0` limitsiz cəhd deməkdir. `GET courses/{id}/progress` cavabına `lockedLessonIds`, `unlockHint`, `allQuizzesPassed` əlavə olunub; self-paced sertifikat bütün quizlər keçilmədən verilmir (`Certificate.QuizzesRequired`). Qayda yalnız Student roluna tətbiq olunur.
 | POST/GET/PUT/DELETE | `api/quiz-templates` · `{id}` | `CanManageQuiz` | Quiz şablonlarının idarə olunması |
 | POST/GET/PUT/DELETE | `api/quiz-assignments` · `my-assigned` · `{id}/take` · `submit` | `CanManageQuiz` / `CanTakeQuiz` | Kohortlara quiz təyinatı və tələbənin imtahan verməsi |
 

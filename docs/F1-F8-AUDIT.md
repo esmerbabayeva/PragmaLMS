@@ -20,6 +20,8 @@ Canlı yoxlama (API 5298, seed hesabları) yalnız 3 nöqtə üçün edilib — 
 | D3 | Demo seed | 🟡 Qismən | Seeder: 4 quiz, 9 QuizAttempt, 3 sertifikat, kohortlar, elanlar | Rəy/reytinq 0, LessonProgress 0, LessonResource 0; 7 video ID-dən 6-sı YouTube-da əlçatmaz (404) | Orta | S |
 | D4 | Avtomatlaşdırılmış testlər | 🟡 Qismən | 497 unit + 167 integration; F1/F3/F8 yaxşı əhatəli | F7 üçün 0 test, reorder üçün 0, quiz auto-grading üçün birbaşa test zəif (1), tərəqqi üçün yalnız validator testi | Orta | M |
 
+> **Audit sonrası əlavə (quiz əsaslı irəliləmə):** hər 2-3 dərsdən sonra bölmə quizi (seed: Frontend və AI kurslarında 2-ci dərsdə, C#-da 4-cü dərsdə yekun quiz; keçid 60%, limitsiz cəhd). Quizdən sonrakı dərslər quiz keçilənə qədər kilidlidir (`LessonGatingService`, server tərəfində), quiz keçiləndə dərs tamamlanır, self-paced sertifikat bütün quizlər keçilmədən verilmir. Instructor kurrikulum qurucusundan dərsə quiz əlavə edə/silə bilir. Testlər: `QuizGatedProgressionTests.cs` (6), `QuizGatedProgressionIntegrationTests.cs` (1), `CurriculumBuilderIntegrationTests.cs`.
+
 ## B) Ətraflı tapıntılar
 
 ### F1 — Qeydiyyat və paneller (🟡)
