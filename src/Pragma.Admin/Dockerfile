@@ -7,11 +7,13 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
 COPY ["src/Pragma.Domain/Pragma.Domain.csproj", "src/Pragma.Domain/"]
+COPY ["src/Pragma.Application/Pragma.Application.csproj", "src/Pragma.Application/"]
 COPY ["src/Pragma.Admin/Pragma.Admin.csproj", "src/Pragma.Admin/"]
 
 RUN dotnet restore "src/Pragma.Admin/Pragma.Admin.csproj"
 
 COPY ["src/Pragma.Domain/", "src/Pragma.Domain/"]
+COPY ["src/Pragma.Application/", "src/Pragma.Application/"]
 COPY ["src/Pragma.Admin/", "src/Pragma.Admin/"]
 
 WORKDIR "/src/src/Pragma.Admin"
